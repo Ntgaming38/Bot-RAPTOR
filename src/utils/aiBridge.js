@@ -11,6 +11,9 @@
 //   - leased quá LEASE_MS chưa trả lời → quay lại pending.
 //   - chờ quá MAX_WAIT_MS (tính từ createdAt) → fallback Gemini; fallback
 //     cũng không được (thiếu key/API lỗi) → expired (đóng, không trả lời).
+// Typing: aiChat gọi sendTyping một lần lúc enqueue (phủ ~10s đầu); vòng lặp
+// typing riêng (TYPING_MS) trong module này làm mới cho mọi kênh còn item
+// mở, để "RAPTOR đang nhập" hiện liền mạch tới khi câu trả lời được đăng.
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
@@ -20,6 +23,7 @@ const FILE = path.join(__dirname, '..', '..', 'data', 'ai-bridge.json');
 const LEASE_MS = 120_000;
 const MAX_WAIT_MS = 240_000;
 const SWEEP_MS = 15_000;
+const TYPING_MS = 8_000;
 const PRUNE_MS = 7 * 24 * 3600_000;
 const OPEN_STATES = ['pending', 'leased'];
 
@@ -278,12 +282,56 @@ async function tick(client) {
   if (expired.length) await processFallbacks(client, expired);
 }
 
+// ── Vòng lặp typing ────────────────────────────────────────────────────────
+// Discord chỉ giữ chỉ báo "đang nhập" ~10s sau mỗi sendTyping(). Trong lúc
+// item còn mở (pending | leased) — tức nick 2 chưa trả lời xong — mỗi lượt
+// refreshTypingOnce làm mới typing cho mọi kênh còn item mở. Item cuối của
+// kênh đóng (answered | fallback | expired) thì kênh tự biến mất khỏi danh
+// sách mở ở lượt kế tiếp: typing dừng tự nhiên, không cần timer riêng theo
+// từng item/kênh nên không rò rỉ.
+async function openChannelPairs() {
+  if (useMongo()) {
+    const { AiBridgeItem } = require('../db');
+    const rows = await AiBridgeItem.find({ state: { $in: OPEN_STATES } }).select('guildId channelId').lean().catch(() => []);
+    return rows.map((r) => ({ guildId: String(r.guildId), channelId: String(r.channelId) }));
+  }
+  return loadItems()
+    .filter((i) => OPEN_STATES.includes(i.state))
+    .map((i) => ({ guildId: String(i.guildId), channelId: String(i.channelId) }));
+}
+
+async function resolveChannel(client, guildId, channelId) {
+  const fromClient = client.channels?.cache?.get(channelId)
+    || (client.channels?.fetch ? await client.channels.fetch(channelId).catch(() => null) : null);
+  if (fromClient) return fromClient;
+  const guild = client.guilds?.cache?.get(guildId)
+    || (client.guilds?.fetch ? await client.guilds.fetch(guildId).catch(() => null) : null);
+  if (!guild) return null;
+  return guild.channels?.cache?.get(channelId)
+    || (guild.channels?.fetch ? await guild.channels.fetch(channelId).catch(() => null) : null);
+}
+
+async function refreshTypingOnce(client) {
+  if (!client) return;
+  const pairs = await openChannelPairs().catch(() => []);
+  const seen = new Set();
+  for (const { guildId, channelId } of pairs) {
+    if (seen.has(channelId)) continue;
+    seen.add(channelId);
+    try {
+      const ch = await resolveChannel(client, guildId, channelId);
+      if (ch && typeof ch.sendTyping === 'function') await ch.sendTyping();
+    } catch {}
+  }
+}
+
 let started = false;
 function startLoop(client) {
   if (started) return;
   started = true;
   setTimeout(() => tick(client).catch(() => {}), 20_000);
   setInterval(() => tick(client).catch(() => {}), SWEEP_MS);
+  setInterval(() => { refreshTypingOnce(client).catch(() => {}); }, TYPING_MS);
   console.log('🌉 Đã bật cầu nối AI (nick 2) — quét hàng đợi mỗi 15s, quá 4 phút thì Gemini dự phòng');
 }
 
@@ -337,6 +385,7 @@ function registerRoutes(app, { getClient } = {}) {
 module.exports = {
   enqueue, countPending, countFallback24h, getItem, leasePending, closeItem,
   sweepExpired, processFallbacks, deliverAnswer, tick, startLoop,
+  refreshTypingOnce, openChannelPairs,
   registerRoutes, secretConfigured, publicItem,
-  LEASE_MS, MAX_WAIT_MS, SWEEP_MS,
+  LEASE_MS, MAX_WAIT_MS, SWEEP_MS, TYPING_MS,
 };
