@@ -231,6 +231,7 @@ async function main() {
   try { await require('./utils/tempVoice').reconcile(client); } catch (e) { console.warn('[tempVoice]', e?.message); }
   try { require('./utils/healthWatch').start(client); } catch (e) { console.warn('[healthWatch]', e?.message); }
   try { require('./utils/socialFeed').startWatcher(client); } catch (e) { console.warn('[socialFeed]', e?.message); }
+  try { require('./utils/aiBridge').startLoop(client); } catch (e) { console.warn('[aiBridge]', e?.message); }
 
   // Nút "Khởi động lại bot" trên dashboard: thoát tiến trình để Botkeep tự chạy lại
   setInterval(() => {

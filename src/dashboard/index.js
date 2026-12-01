@@ -1468,7 +1468,16 @@ function mount(app) {
     const aiChat = require('../utils/aiChat');
     const st = await require('../utils/guildSettings').getGuildSettings(req.params.gid);
     const cfg = aiChat.cfgOf(st);
-    res.json({ ...cfg, keySet: aiChat.keyConfigured() });
+    let bridge = null;
+    try {
+      const aiBridge = require('../utils/aiBridge');
+      bridge = {
+        secretSet: aiBridge.secretConfigured(),
+        pending: await aiBridge.countPending(req.params.gid),
+        fallback24h: await aiBridge.countFallback24h(req.params.gid),
+      };
+    } catch {}
+    res.json({ ...cfg, keySet: aiChat.keyConfigured(), bridge });
   });
 
   app.put('/dashboard/api/guilds/:gid/aichat', guard, async (req, res) => {
@@ -1478,10 +1487,15 @@ function mount(app) {
       channelId: String(b.channelId || '') || null,
       persona: String(b.persona || '').trim().slice(0, 1000) || null,
       model: String(b.model || '').trim().slice(0, 60) || null,
+      provider: b.provider === 'bridge' ? 'bridge' : 'gemini',
     };
     await require('../utils/guildSettings').saveGuildSettings(req.params.gid, { aiChatCfg: cfg });
     res.json({ ok: true, ...cfg });
   });
+
+  // Cầu nối AI cho nick 2 (endpoint /ai-bridge/* — xác thực bằng
+  // AI_BRIDGE_SECRET, không dùng session dashboard; xem utils/aiBridge.js)
+  try { require('../utils/aiBridge').registerRoutes(app, { getClient: () => client }); } catch (e) { console.warn('[aiBridge] không gắn được endpoint:', e?.message); }
 
   // ===== Khởi động lại bot (từ dashboard) =====
   app.post('/dashboard/api/guilds/:gid/bot/restart', guard, async (req, res) => {

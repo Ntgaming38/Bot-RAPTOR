@@ -448,6 +448,28 @@ const feedStateSchema = new mongoose.Schema({
 });
 const FeedState = mongoose.models.FeedState || mongoose.model('FeedState', feedStateSchema);
 
+// === Hàng đợi cầu nối AI (Muse nick 2 trả lời thay Gemini — utils/aiBridge.js) ===
+const aiBridgeItemSchema = new mongoose.Schema({
+  itemId: { type: String, required: true, unique: true, index: true },
+  guildId: { type: String, required: true, index: true },
+  channelId: { type: String, required: true },
+  messageId: { type: String, default: null },
+  authorId: { type: String, required: true },
+  authorName: { type: String, default: null },
+  content: { type: String, required: true },
+  context: { type: String, default: null },
+  state: { type: String, default: 'pending', index: true }, // pending|leased|answered|expired|fallback
+  via: { type: String, default: null }, // 'nick2' | 'gemini-fallback'
+  replyText: { type: String, default: null },
+  createdAt: { type: Number, required: true },
+  leasedAt: { type: Number, default: null },
+  answeredAt: { type: Number, default: null },
+  closedAt: { type: Date, default: null },
+});
+aiBridgeItemSchema.index({ state: 1, createdAt: 1 });
+aiBridgeItemSchema.index({ closedAt: 1 }, { expireAfterSeconds: 7 * 24 * 3600 });
+const AiBridgeItem = mongoose.models.AiBridgeItem || mongoose.model('AiBridgeItem', aiBridgeItemSchema);
+
 // === Kênh voice tạm (module kiểu VoiceMaster) ===
 const tempChannelSchema = new mongoose.Schema({
   guildId: { type: String, required: true, index: true },
@@ -470,4 +492,4 @@ const socialProfileSchema = new mongoose.Schema({
 socialProfileSchema.index({ guildId: 1, userId: 1 }, { unique: true });
 const SocialProfile = mongoose.models.SocialProfile || mongoose.model('SocialProfile', socialProfileSchema);
 
-module.exports = { mongoose, connectDB, isMongo, storageMode, Level, Giveaway, Ticket, TicketRating, WelcomeSettings, LeaderboardSettings, GuildSettings, AnnounceSettings, StatsSettings, RolePanel, GoodbyeSettings, LogSettings, Warn, RoleBoard, TicketCounter, ClosedTicket, TicketBlacklist, TempRole, ActivityEvent, Reminder, MusicQueue, InviteStat, QuestProgress, Playlist, FeedState, TempChannel, SocialProfile, CustomCommand, RenameKey, RenameGrant };
+module.exports = { mongoose, connectDB, isMongo, storageMode, Level, Giveaway, Ticket, TicketRating, WelcomeSettings, LeaderboardSettings, GuildSettings, AnnounceSettings, StatsSettings, RolePanel, GoodbyeSettings, LogSettings, Warn, RoleBoard, TicketCounter, ClosedTicket, TicketBlacklist, TempRole, ActivityEvent, Reminder, MusicQueue, InviteStat, QuestProgress, Playlist, FeedState, AiBridgeItem, TempChannel, SocialProfile, CustomCommand, RenameKey, RenameGrant };
