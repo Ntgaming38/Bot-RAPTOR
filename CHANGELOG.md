@@ -104,3 +104,42 @@ không bị đụng).
 _Các thay đổi trước khi có quy tắc này không đánh số phiên bản: cầu nối AI
 cho nick 2 (commit 88ee077), vá "đang nhập" liền mạch ở chế độ Bridge
 (commit 654184a)._
+
+## 1.0.6 — 2026-12-03
+
+- AI từng đếm và liệt kê người trong phòng thoại riêng. Số đếm và danh sách mới chỉ dùng phòng mà vai trò @everyone có quyền xem. Phòng chưa xác định được quyền cũng bị loại.
+- Khi Gemini bận, tin nhắn hợp lệ được xếp hàng theo thứ tự trong từng kênh. Tối đa 3 kênh chạy cùng lúc, 5 tin chờ mỗi kênh và 50 tin chờ toàn bot. Bot báo khi hàng đợi đầy hoặc người dùng gửi trong thời gian chờ 4 giây.
+- Muse và Gemini dự phòng cùng phải chuyển yêu cầu sang trạng thái đang gửi trước khi đăng. Nếu tiến trình dừng giữa lúc gửi, yêu cầu hết hạn sau 4 phút để tránh đăng lại một tin có thể đã đến Discord.
+- Kiểm chứng bằng `npm test` với dữ liệu Discord và phản hồi AI giả lập, bao gồm hai lượt trả lời Muse cạnh tranh với Gemini trên kho JSON.
+
+## 1.0.7 — 2026-12-03
+
+**Tình huống:** bản vá 1.0.1–1.0.2 chưa đủ. Bằng chứng Console Botkeep
+(lần chạy 1.0.5, 03/12): bộ phát YouTube (extractor v3) hỏng từ gốc trên
+mạng của host — phiên Innertube không bao giờ tạo nổi (lỗi tràn header,
+`innertube` luôn rỗng) và cả worker phát nhạc `simple-ytdl-core` cũng sập
+ngay lúc khởi động vì cùng lỗi đó. Hệ quả thật khi sư phụ thử `/play`:
+tìm bằng tên bài phải chờ extractor chết hẳn mới vòng qua SoundCloud,
+chọn bài trong bảng chọn thì chết ở bước phát với lỗi `Cancelled` (extractor
+chết vẫn bị `QueryType.AUTO` gọi tới và làm hỏng lượt phát); link YouTube
+trực tiếp không phát được dù `YOUTUBE_COOKIE` đã nạp (03/12) — vì đường
+chính vẫn cố qua extractor trước.
+
+**Cách sửa:** bỏ qua extractor khi nó đã chết; yt-dlp (đã có cookie) làm
+đường chính cho YouTube:
+- `src/music/helpers.js`: thêm `isYoutubeExtractorDead(player)` — extractor
+  có mặt nhưng `innertube == null` thì coi như chết.
+- `src/commands/music/play.js`: link YouTube chạy yt-dlp TRƯỚC (tách khối
+  dự phòng thành hàm dùng chung, không chạy yt-dlp hai lần cho một yêu
+  cầu); extractor chỉ còn là đường cuối khi yt-dlp hỏng.
+- `src/music/suggest.js`: tìm từ khóa bỏ qua hẳn lượt tìm YouTube khi
+  extractor chết — hiện bảng chọn SoundCloud ngay bằng truy vấn gốc; các
+  truy vấn nới lỏng cũng không quay lại YouTube. `playUrl` phát theo đúng
+  nguồn (`engineForUrl`): link SoundCloud phát bằng engine SoundCloud,
+  link YouTube được yt-dlp phân giải sang link trực tiếp trước khi phát —
+  áp dụng cho cả bảng chọn, autoplay và phát lại từ lịch sử.
+
+**Kiểm chứng:** harness `test-music-ytdlp-first.js` 26/26, `test-music-suggest.js`
+41/41, `test-music-autoplay.js` 39/39, `test-aibridge.js` 10/10,
+`test/ai.test.js` của bản 1.0.6 đạt 3/3 trên cây gộp. Chờ sư phụ thử lại
+`/play` (link YouTube + tên bài) trên bản live để chốt.

@@ -4,6 +4,40 @@ const { embed, errorEmbed } = require('../../utils/embeds');
 const { requireVoice, friendlyPlayError, playerOf } = require('../../music/helpers');
 const { resolvePlayable, isSearchEngine } = require('../../music/sources');
 
+// Đường dự phòng yt-dlp: lấy link audio trực tiếp rồi phát như link thường.
+// Trả kết quả followUp nếu phát được, null nếu hỏng (để đường chính đi tiếp).
+// Giữ nguyên format embed "(dự phòng)" như trước; volume mặc định của server
+// vẫn do đường chính (player.play trực tiếp) áp dụng như cũ.
+async function tryYtdlpPlay(player, interaction, channel, resolved) {
+  try {
+    console.log('[play] thử đường dự phòng yt-dlp...');
+    const { resolveDirectUrl } = require('../../music/fallback');
+    const direct = await resolveDirectUrl(resolved.query);
+    const res2 = await player.play(channel, direct.url, {
+      nodeOptions: { metadata: { channel: interaction.channel } },
+      requestedBy: interaction.user,
+      searchEngine: QueryType.AUTO,
+    });
+    const track2 = res2?.track;
+    return interaction.followUp({
+      embeds: [embed({
+        title: '🎶 Đã thêm vào hàng chờ',
+        description: [
+          `**${track2?.cleanTitle || track2?.title || direct.title || 'Bài hát'}**`,
+          `Tác giả: ${track2?.author || direct.author || '?'}`,
+          `Thời lượng: ${track2?.duration || direct.duration || '?'}`,
+          `Nguồn: ${resolved.label} (dự phòng)`,
+        ].join('\n'),
+        thumbnail: track2?.thumbnail || direct.thumbnail,
+        footer: `Yêu cầu bởi ${interaction.user.tag}`,
+      })],
+    });
+  } catch (e2) {
+    console.error('[play-fallback]', e2?.message);
+    return null;
+  }
+}
+
 module.exports = {
   group: 'nhạc',
   data: new SlashCommandBuilder()
@@ -31,6 +65,16 @@ module.exports = {
         return !!(q0?.currentTrack || q0?.current);
       } catch { return false; }
     })();
+    // Link YouTube: extractor YouTube đang chết trên host này (tạo phiên
+    // Innertube luôn fail, chờ rất lâu mới ra 0 kết quả) → đi THẲNG đường
+    // yt-dlp (có cookie) cho nhanh. yt-dlp hỏng mới rơi xuống đường extractor
+    // như cũ; cờ ytdlpTried chặn không cho catch chạy lại yt-dlp lần 2.
+    let ytdlpTried = false;
+    if (resolved.adapter === 'youtube') {
+      ytdlpTried = true;
+      const done = await tryYtdlpPlay(player, interaction, channel, resolved);
+      if (done) return;
+    }
     try {
       // Adapter tìm kiếm (từ khóa thường hoặc "sc <tên>"): suggest.js search
       // trước để hiện bảng chọn bài, hoặc gợi ý nới lỏng khi không thấy bài nào.
@@ -87,33 +131,9 @@ module.exports = {
         }
       }
       // Extractor chính không ra kết quả (hay gặp ở SoundCloud) → thử yt-dlp lấy link trực tiếp
-      if (noResult && (resolved.adapter === 'soundcloud' || resolved.adapter === 'youtube')) {
-        try {
-          console.log('[play] thử đường dự phòng yt-dlp...');
-          const { resolveDirectUrl } = require('../../music/fallback');
-          const direct = await resolveDirectUrl(resolved.query);
-          const res2 = await player.play(channel, direct.url, {
-            nodeOptions: { metadata: { channel: interaction.channel } },
-            requestedBy: interaction.user,
-            searchEngine: QueryType.AUTO,
-          });
-          const track2 = res2?.track;
-          return interaction.followUp({
-            embeds: [embed({
-              title: '🎶 Đã thêm vào hàng chờ',
-              description: [
-                `**${track2?.cleanTitle || track2?.title || direct.title || 'Bài hát'}**`,
-                `Tác giả: ${track2?.author || direct.author || '?'}`,
-                `Thời lượng: ${track2?.duration || direct.duration || '?'}`,
-                `Nguồn: ${resolved.label} (dự phòng)`,
-              ].join('\n'),
-              thumbnail: track2?.thumbnail || direct.thumbnail,
-              footer: `Yêu cầu bởi ${interaction.user.tag}`,
-            })],
-          });
-        } catch (e2) {
-          console.error('[play-fallback]', e2?.message);
-        }
+      if (noResult && !ytdlpTried && (resolved.adapter === 'soundcloud' || resolved.adapter === 'youtube')) {
+        const done = await tryYtdlpPlay(player, interaction, channel, resolved);
+        if (done) return;
       }
       const msg = friendlyPlayError(e);
       if (interaction.deferred) await interaction.followUp({ embeds: [errorEmbed(msg)] }).catch(() => {});

@@ -15,7 +15,7 @@ const crypto = require('node:crypto');
 const { ActionRowBuilder, StringSelectMenuBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 const { QueryType } = require('discord-player');
 const { embed, errorEmbed } = require('../utils/embeds');
-const { playerOf, friendlyPlayError, trackTitle } = require('./helpers');
+const { playerOf, friendlyPlayError, trackTitle, isYoutubeExtractorDead } = require('./helpers');
 
 const PICK_TTL_MS = 60_000;           // hạn chọn bài trong bảng picker
 const ADD_TTL_MS = 5 * 60_000;        // hạn bấm nút "thêm bài liên quan"
@@ -70,6 +70,20 @@ function relaxedQueries(query, failedEngine) {
   const short = q.split(/\s+/).slice(0, 4).join(' ');
   if (short !== q) push(short, failedEngine);
   return out;
+}
+
+// Phân loại URL để playUrl chọn đường phát (hàm thuần — có test):
+//  'soundcloud' → phát thẳng bằng engine SoundCloud
+//  'youtube'    → KHÔNG đưa cho extractor (đang chết trên host): resolve qua
+//                 yt-dlp lấy link trực tiếp trước, hỏng mới quay về AUTO
+//  'auto'       → QueryType.AUTO như cũ
+const SC_URL_RE = /(soundcloud\.com|snd\.sc)/i;
+const YT_URL_RE = /(youtube\.com|youtu\.be|music\.youtube\.com)/i;
+function engineForUrl(url) {
+  const u = String(url || '');
+  if (SC_URL_RE.test(u)) return 'soundcloud';
+  if (YT_URL_RE.test(u)) return 'youtube';
+  return 'auto';
 }
 
 // Options cho select menu chọn bài: tối đa 5, value = chỉ số trong danh sách
@@ -142,18 +156,38 @@ function engineLabel(engine) {
   return 'nguồn khác';
 }
 
-// Phát 1 URL (QueryType.AUTO) + áp volume mặc định của server khi là phiên mới
-// (cùng logic với đường phát trực tiếp trong play.js).
+// Phát 1 URL, chọn đường theo nguồn của URL (engineForUrl):
+//  - SoundCloud: engine SOUNDCLOUD thẳng (AUTO sẽ đụng cả extractor YouTube
+//    đã chết và có thể bị nó kéo fail "Cancelled").
+//  - YouTube: resolve qua yt-dlp (có cookie) lấy link audio trực tiếp rồi
+//    phát link đó bằng AUTO; yt-dlp hỏng thì phát link gốc bằng AUTO như cũ.
+//  - Còn lại: AUTO như cũ.
+// Kèm áp volume mặc định của server khi là phiên mới (cùng logic với đường
+// phát trực tiếp trong play.js).
 async function playUrl(player, { voiceChannel, url, requestedBy, textChannel, guildId }) {
   let wasActive = false;
   try {
     const q0 = player.nodes?.get?.(guildId);
     wasActive = !!(q0?.currentTrack || q0?.current);
   } catch {}
-  const res = await player.play(voiceChannel, url, {
+  let playTarget = url;
+  let searchEngine = QueryType.AUTO;
+  const kind = engineForUrl(url);
+  if (kind === 'soundcloud') {
+    searchEngine = QueryType.SOUNDCLOUD;
+  } else if (kind === 'youtube') {
+    try {
+      const { resolveDirectUrl } = require('./fallback');
+      const direct = await resolveDirectUrl(url);
+      if (direct?.url) playTarget = direct.url;
+    } catch (e) {
+      console.error('[playUrl] yt-dlp resolve lỗi, phát link gốc:', e?.message);
+    }
+  }
+  const res = await player.play(voiceChannel, playTarget, {
     nodeOptions: { metadata: { channel: textChannel } },
     requestedBy,
-    searchEngine: QueryType.AUTO,
+    searchEngine,
   });
   try {
     const st = await require('../utils/guildSettings').getGuildSettings(guildId).catch(() => null);
@@ -311,7 +345,11 @@ async function handlePickSelect(interaction, client) {
 async function tryRelaxedSuggestions(interaction, client, { channel, resolved }) {
   const player = playerOf(client);
   if (!player) return false;
+  const ytDead = isYoutubeExtractorDead(player);
   for (const c of relaxedQueries(resolved.query, resolved.searchEngine)) {
+    // Extractor YouTube đã chết: bỏ qua các ứng viên tìm trên YouTube —
+    // mỗi lần thử đều phải chờ nó tạo phiên lại rồi mới fail, rất lâu.
+    if (ytDead && c.searchEngine === QueryType.YOUTUBE_SEARCH) continue;
     let tracks = [];
     try {
       const r = await player.search(c.query, { requestedBy: interaction.user, searchEngine: c.searchEngine });
@@ -337,6 +375,13 @@ async function tryRelaxedSuggestions(interaction, client, { channel, resolved })
 async function handleKeywordPlay(interaction, client, { channel, resolved }) {
   const player = playerOf(client);
   if (!player) return false;
+  // Tìm trên YouTube mà extractor YouTube đã chết (innertube null): bỏ qua
+  // hẳn lần tìm YouTube (chắc chắn 0 kết quả sau một lúc chờ dài), đi thẳng
+  // vào gợi ý nới lỏng — ứng viên đầu tiên của luồng nới lỏng là nguyên văn
+  // truy vấn trên SoundCloud.
+  if (resolved.searchEngine === QueryType.YOUTUBE_SEARCH && isYoutubeExtractorDead(player)) {
+    return tryRelaxedSuggestions(interaction, client, { channel, resolved });
+  }
   let tracks = [];
   try {
     const r = await player.search(resolved.query, { requestedBy: interaction.user, searchEngine: resolved.searchEngine });
@@ -479,6 +524,7 @@ module.exports = {
   cleanTitleForSearch,
   relaxedQueries,
   buildPickOptions,
+  engineForUrl,
   truncate,
   pickStore,
   addStore,

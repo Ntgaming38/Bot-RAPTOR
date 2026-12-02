@@ -466,7 +466,7 @@ const aiBridgeItemSchema = new mongoose.Schema({
   authorName: { type: String, default: null },
   content: { type: String, required: true },
   context: { type: String, default: null },
-  state: { type: String, default: 'pending', index: true }, // pending|leased|answered|expired|fallback
+  state: { type: String, default: 'pending', index: true }, // pending|leased|sending|answered|expired|fallback
   via: { type: String, default: null }, // 'nick2' | 'gemini-fallback'
   replyText: { type: String, default: null },
   createdAt: { type: Number, required: true },

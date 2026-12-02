@@ -95,4 +95,35 @@ function playerOf(client) {
   }
 }
 
-module.exports = { requireVoice, requireSameVoice, getQueue, currentOf, upcomingOf, trackTitle, friendlyPlayError, playerOf };
+const YOUTUBEI_IDENTIFIER = 'com.retrouser955.discord-player.discord-player-youtubei';
+
+// Kiểm tra "sức khỏe" của YoutubeExtractor: trên host Botkeep, bước tạo phiên
+// Innertube luôn chết (undici HeadersOverflowError) nên instance nằm mãi với
+// innertube === null — mọi lần đụng vào nó đều phải chờ nó thử lại rồi mới fail.
+// Trả true CHỈ khi chắc chắn có instance và innertube đang null/undefined;
+// không có instance, store lạ, hay bất cứ nghi ngờ nào khác → false (đi đường cũ).
+function isYoutubeExtractorDead(player) {
+  try {
+    const store = player?.extractors?.store;
+    if (!store) return false;
+    let ext = null;
+    if (typeof store.get === 'function') {
+      try { ext = store.get(YOUTUBEI_IDENTIFIER) || null; } catch {}
+    }
+    if (!ext) {
+      let values = [];
+      if (typeof store.values === 'function') values = [...store.values()];
+      else if (Array.isArray(store)) values = store;
+      ext = values.find((x) => {
+        const id = x?.identifier || x?.constructor?.identifier || '';
+        return String(id).toLowerCase().includes('youtubei');
+      }) || null;
+    }
+    if (!ext) return false;
+    return ext.innertube == null;
+  } catch {
+    return false;
+  }
+}
+
+module.exports = { requireVoice, requireSameVoice, getQueue, currentOf, upcomingOf, trackTitle, friendlyPlayError, playerOf, isYoutubeExtractorDead };

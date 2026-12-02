@@ -153,26 +153,30 @@ async function leasePending(limit = 5, now = Date.now()) {
   return picked.map((p) => ({ ...p }));
 }
 
-async function closeItem(id, { state, via = null, replyText = null }) {
-  const now = Date.now();
-  const patch = {
-    state,
-    via,
-    replyText: replyText ? String(replyText).slice(0, 2000) : null,
-    answeredAt: now,
-    closedAt: new Date(now),
-  };
+// Mongo uses a conditional write. The JSON backend performs its entire
+// read/modify/write synchronously in the single bot process.
+async function transition(id, fromStates, patch) {
   if (useMongo()) {
     const { AiBridgeItem } = require('../db');
-    await AiBridgeItem.updateOne({ itemId: String(id) }, { $set: patch });
-    return AiBridgeItem.findOne({ itemId: String(id) }).lean().catch(() => null);
+    return AiBridgeItem.findOneAndUpdate(
+      { itemId: String(id), state: { $in: fromStates } },
+      { $set: patch }, { new: true },
+    ).lean();
   }
   const items = loadItems();
-  const it = items.find((i) => i.itemId === String(id));
-  if (!it) return null;
-  Object.assign(it, patch, { closedAt: new Date(now).toISOString() });
+  const item = items.find(i => i.itemId === String(id) && fromStates.includes(i.state));
+  if (!item) return null;
+  Object.assign(item, patch);
   saveItems(items);
-  return it;
+  return item;
+}
+
+function closeItem(id, { state, via = null, replyText = null }, fromStates = OPEN_STATES) {
+  const now = Date.now();
+  return transition(id, fromStates, {
+    state, via, replyText: replyText && String(replyText).slice(0, 2000),
+    answeredAt: now, closedAt: new Date(now),
+  });
 }
 
 // Một lượt quét: trả item leased hết hạn về pending; gom item quá hạn tổng
@@ -185,6 +189,9 @@ async function sweepExpired(now = Date.now()) {
   let expired = [];
   if (useMongo()) {
     const { AiBridgeItem } = require('../db');
+    // A crashed sender may already have posted. Expire its claim without replay.
+    await AiBridgeItem.updateMany({ state: 'sending', leasedAt: { $lte: now - MAX_WAIT_MS } },
+      { $set: { state: 'expired', closedAt: new Date(now) } });
     expired = await AiBridgeItem.find({ state: { $in: OPEN_STATES }, createdAt: { $lte: deadline } }).sort({ createdAt: 1 }).lean().catch(() => []);
     const stale = await AiBridgeItem.find({ state: 'leased', leasedAt: { $lte: now - LEASE_MS }, createdAt: { $gt: deadline } }).lean().catch(() => []);
     for (const s of stale) {
@@ -197,7 +204,12 @@ async function sweepExpired(now = Date.now()) {
   expired = items.filter((i) => OPEN_STATES.includes(i.state) && i.createdAt <= deadline)
     .sort((a, b) => a.createdAt - b.createdAt)
     .map((i) => ({ ...i }));
+  let staleSending = false;
   for (const it of items) {
+    if (it.state === 'sending' && it.leasedAt <= now - MAX_WAIT_MS) {
+      Object.assign(it, { state: 'expired', closedAt: new Date(now) });
+      staleSending = true;
+    }
     if (it.state === 'leased' && (it.leasedAt || 0) <= now - LEASE_MS && it.createdAt > deadline) {
       it.state = 'pending';
       it.leasedAt = null;
@@ -206,7 +218,7 @@ async function sweepExpired(now = Date.now()) {
   }
   // Dọn item đã đóng quá 7 ngày (Mongo có TTL index làm việc này).
   const kept = items.filter((i) => !i.closedAt || new Date(i.closedAt).getTime() > now - PRUNE_MS);
-  if (requeued || kept.length !== items.length) saveItems(kept);
+  if (staleSending || requeued || kept.length !== items.length) saveItems(kept);
   return { requeued, expired };
 }
 
@@ -244,6 +256,20 @@ async function deliverAnswer(client, item, rawText) {
   return { ok: true, answer };
 }
 
+async function sendOnce(client, item, text, via) {
+  const claimed = await transition(item.itemId, OPEN_STATES, { state: 'sending', leasedAt: Date.now() });
+  if (!claimed) return 'closed';
+  const delivered = await deliverAnswer(client, claimed, text);
+  if (!delivered.ok) {
+    // No Discord send was attempted. A later worker can safely retry.
+    await transition(item.itemId, ['sending'], { state: 'pending', leasedAt: null });
+    return 'failed';
+  }
+  const state = via === 'nick2' ? 'answered' : 'fallback';
+  await closeItem(item.itemId, { state, via, replyText: delivered.answer }, ['sending']);
+  return 'sent';
+}
+
 // ── Fallback Gemini cho item quá hạn ───────────────────────────────────────
 async function processFallbacks(client, items) {
   const aiChat = require('./aiChat');
@@ -263,13 +289,8 @@ async function processFallbacks(client, items) {
       const turns = [...aiChat.getHistory(key), userTurn].slice(-10);
       const ctx = guild ? await aiChat.buildServerContext(guild, item.content) : '';
       const raw = await aiChat.callModel(cfg, turns, ctx);
-      const delivered = await deliverAnswer(client, item, raw);
-      if (delivered.ok) {
-        await closeItem(item.itemId, { state: 'fallback', via: 'gemini-fallback', replyText: delivered.answer });
-        console.log('[aiBridge]', `fallback Gemini đã trả lời item ${item.itemId} (guild ${item.guildId})`);
-      } else {
-        await closeItem(item.itemId, { state: 'expired' });
-      }
+      const result = await sendOnce(client, item, raw, 'gemini-fallback');
+      if (result === 'failed') await closeItem(item.itemId, { state: 'expired' });
     } catch (e) {
       console.warn('[aiBridge]', `fallback lỗi cho item ${item.itemId}:`, e?.message || e);
       await closeItem(item.itemId, { state: 'expired' }).catch(() => {});
@@ -373,9 +394,9 @@ function registerRoutes(app, { getClient } = {}) {
     if (!item) return res.status(404).json({ error: 'not-found' });
     if (!OPEN_STATES.includes(item.state)) return res.status(409).json({ error: 'closed', state: item.state });
     const client = typeof getClient === 'function' ? getClient() : null;
-    const delivered = await deliverAnswer(client, item, text).catch(() => ({ ok: false }));
-    if (!delivered.ok) return res.status(502).json({ error: 'deliver-failed' });
-    await closeItem(id, { state: 'answered', via: 'nick2', replyText: delivered.answer });
+    const result = await sendOnce(client, item, text, 'nick2').catch(() => 'failed');
+    if (result === 'closed') return res.status(409).json({ error: 'closed' });
+    if (result === 'failed') return res.status(502).json({ error: 'deliver-failed' });
     res.json({ ok: true });
   });
 

@@ -24,7 +24,30 @@ const history = new Map();   // `${guildId}:${channelId}` -> { turns: [], lastAt
 const lastUserAt = new Map(); // userId -> epoch ms
 const busyChannels = new Set();
 const lastErrorAt = new Map(); // channelId -> epoch ms (chống spam báo lỗi)
-let inFlight = 0;
+const pendingReplies = [];
+const MAX_ACTIVE_CHANNELS = 3;
+const MAX_WAITING_PER_CHANNEL = 5;
+const MAX_WAITING_TOTAL = 50;
+
+function drainReplies() {
+  while (busyChannels.size < MAX_ACTIVE_CHANNELS) {
+    const index = pendingReplies.findIndex(job => !busyChannels.has(job.channelId));
+    if (index < 0) return;
+    const [job] = pendingReplies.splice(index, 1);
+    busyChannels.add(job.channelId);
+    runGeminiReply(job.message, job.cfg, job.text)
+      .then(job.resolve, job.reject)
+      .finally(() => {
+        busyChannels.delete(job.channelId);
+        drainReplies();
+      });
+  }
+}
+
+function notifyUser(message, content) {
+  return message.reply({ content, allowedMentions: { parse: [], repliedUser: false } })
+    .then(() => true, () => false);
+}
 
 function keyConfigured() {
   return !!(process.env.AI_API_KEY || '').trim();
@@ -96,9 +119,9 @@ const MAX_RULES_CHARS = 2500;
 function visibleToEveryone(guild, channel) {
   try {
     const everyone = guild.roles?.everyone;
-    if (!everyone || typeof channel.permissionsFor !== 'function') return true;
+    if (!everyone || typeof channel?.permissionsFor !== 'function') return false;
     const p = channel.permissionsFor(everyone);
-    return !p || p.has('ViewChannel');
+    return Boolean(p?.has('ViewChannel'));
   } catch {
     return false;
   }
@@ -248,11 +271,11 @@ async function buildServerContext(guild, userText) {
     const statusOf = (m) => m.presence?.status || 'offline';
     const onlineHumans = humans.filter((m) => statusOf(m) !== 'offline');
     const count = (s) => onlineHumans.filter((m) => statusOf(m) === s).length;
-    const inVoice = members.filter((m) => m.voice?.channelId);
+    const inVoice = members.filter((m) => m.voice?.channelId && visibleToEveryone(guild, guild.channels?.cache?.get(m.voice.channelId)));
     const lines = [
       `Server "${guild.name}": ${members.length} thành viên (${humans.length} người, ${bots} bot). `
       + `Đang online ${onlineHumans.length} người (online ${count('online')}, treo máy ${count('idle')}, bận ${count('dnd')}), `
-      + `offline ${humans.length - onlineHumans.length} người. Đang trong kênh voice: ${inVoice.length} người.`,
+      + `offline ${humans.length - onlineHumans.length} người. Đang trong kênh voice công khai: ${inVoice.length} người.`,
     ];
     if (wantsMemberList(userText)) {
       if (onlineHumans.length) {
@@ -410,7 +433,9 @@ async function maybeReply(message, st) {
   if (!text) return false;
 
   const now = Date.now();
-  if (now - (lastUserAt.get(message.author.id) || 0) < USER_COOLDOWN_MS) return false;
+  if (now - (lastUserAt.get(message.author.id) || 0) < USER_COOLDOWN_MS) {
+    return notifyUser(message, 'Bạn nhắn hơi nhanh. Vui lòng thử lại sau 4 giây nhé.');
+  }
   // Chế độ bridge: xếp hàng cho nick 2 rồi kết thúc ngay — không giữ
   // busyChannels/inFlight (đó là khoá chống gọi model trùng của đường Gemini).
   // Cooldown theo người + khoá kênh chỉ định ở trên vẫn áp dụng nguyên vẹn.
@@ -437,10 +462,19 @@ async function maybeReply(message, st) {
       return false;
     }
   }
-  if (busyChannels.has(message.channelId) || inFlight >= 3) return false;
+  const channelId = message.channelId;
+  if (pendingReplies.length >= MAX_WAITING_TOTAL ||
+      pendingReplies.filter(job => job.channelId === channelId).length >= MAX_WAITING_PER_CHANNEL) {
+    return notifyUser(message, 'Hàng đợi AI đã đầy. Bạn thử gửi lại sau nhé.');
+  }
   lastUserAt.set(message.author.id, now);
-  busyChannels.add(message.channelId);
-  inFlight += 1;
+  return new Promise((resolve, reject) => {
+    pendingReplies.push({ channelId, message, cfg, text, resolve, reject });
+    drainReplies();
+  });
+}
+
+async function runGeminiReply(message, cfg, text) {
   const key = `${message.guild.id}:${message.channelId}`;
   const startedAt = Date.now();
   let typingTimer = null;
@@ -463,6 +497,7 @@ async function maybeReply(message, st) {
   } catch (e) {
     console.warn('[aichat]', `model=${cfg.model}`, e?.message || e);
     // Báo lỗi vào kênh tối đa 1 lần/phút để khỏi spam khi API sập/quá tải
+    const now = Date.now();
     if (now - (lastErrorAt.get(message.channelId) || 0) > 60_000) {
       lastErrorAt.set(message.channelId, now);
       const msg = e?.status === 429
@@ -473,8 +508,7 @@ async function maybeReply(message, st) {
     return false;
   } finally {
     if (typingTimer) clearInterval(typingTimer);
-    busyChannels.delete(message.channelId);
-    inFlight -= 1;
+
   }
 }
 
