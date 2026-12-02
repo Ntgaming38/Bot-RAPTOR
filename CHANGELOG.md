@@ -1,0 +1,68 @@
+# Ghi chú bản vá — Bot-RAPTOR
+
+Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của phiên bản
+(1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
+ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
+
+## 1.0.1 — 2026-12-02
+
+**Tình huống:** YouTube đổi cấu trúc trình phát; thư viện phát YouTube cũ
+không còn đọc được (console Botkeep báo lỗi trích xuất chữ ký giải mã).
+Hệ quả: `/play` bằng link YouTube, hoặc bài chỉ có trên YouTube, đều trả
+về "Không tìm thấy bài này". Đường SoundCloud không bị ảnh hưởng.
+
+**Cách sửa:** (commit ac02571 + bản vá phiên bản này)
+- Nâng `discord-player-youtubei` 2.0.0 → 3.1.4 (lõi `youtubei.js` 16.0.1 → 18.3.0).
+- Thêm `simple-ytdl-core` ^1.2.2 — bản mới dùng nhưng không tự khai báo.
+- Đổi tên `YoutubeiExtractor` → `YoutubeExtractor` trong `src/index.js`
+  theo tên xuất mới của thư viện.
+
+**Kiểm chứng:** nạp thử đúng cách bot đăng ký extractor (đạt), tìm kiếm
+SoundCloud vẫn ra kết quả, bộ test harness xanh. Đã sync lên Botkeep
+(09:55 02/12, panel cài lại 342 gói, console sạch lỗi giải mã cũ) — NHƯNG
+phát YouTube thật vẫn chưa được: hai lượt `/play` thử lúc 10:02–10:03 đều
+lỗi "Không tìm thấy bài này". Log chốt hai nguyên nhân nằm ở mạng của host:
+(1) phiên YouTube của thư viện mới không tạo nổi (lỗi tràn header khi gọi
+YouTube, `innertube` rỗng); (2) đường dự phòng yt-dlp bị YouTube chặn bằng
+"Sign in to confirm you're not a bot" vì chưa có cookie. Cách gỡ nằm ở
+bản 1.0.2.
+
+## 1.0.2 — 2026-12-02
+
+**Tình huống:** như trên — yt-dlp dự phòng bị YouTube yêu cầu đăng nhập,
+mà bot chưa có cơ chế nhận cookie.
+
+**Cách sửa:**
+- `src/music/fallback.js`: đọc biến môi trường `YOUTUBE_COOKIE` (admin tự
+  dán vào panel Botkeep, không qua chat), chấp nhận chuỗi header cookie
+  hoặc nguyên văn cookies.txt; tự đổi sang file `data/yt-cookies.txt`
+  (quyền 0600) và truyền cho yt-dlp mỗi lần chạy dự phòng.
+- Bộ phát chính vốn đã nhận cùng biến `YOUTUBE_COOKIE` này từ trước.
+
+**Kiểm chứng:** chờ admin dán cookie + thử lại `/play` bằng link YouTube.
+Khuyến cáo dùng tài khoản Google phụ cho cookie này.
+
+## 1.0.3 — 2026-12-02
+
+**Tình huống:** `/play` bằng từ khóa phát thẳng kết quả đầu tiên (hay
+trúng bài lạ), không tìm thấy thì báo lỗi cụt, và nghe xong không có gợi
+ý bài tiếp theo.
+
+**Cách sửa:** thêm `src/music/suggest.js` và nối vào `/play` + sự kiện
+bắt đầu phát:
+- Tìm bằng từ khóa: hiện danh sách 5 bài cho người gọi chọn (hết 60 giây
+  bot tự phát bài đầu tiên).
+- Không tìm thấy: bot tự nới cách tìm (đổi nguồn sang SoundCloud, bỏ dấu
+  tiếng Việt, rút ngắn từ khóa) rồi gợi ý các bài gần giống để chọn.
+- Bài bắt đầu phát: gợi ý tối đa 3 bài liên quan kèm nút bấm thêm vào
+  hàng chờ (giới hạn 1 lần mỗi 2 phút mỗi server, bỏ qua khi hàng chờ
+  đã dài).
+
+**Kiểm chứng:** test harness `test-music-suggest` 41/41 đạt; các bộ test
+cầu nối AI vẫn xanh. Chờ xác nhận trực tiếp trên server sau khi sync.
+
+---
+
+_Các thay đổi trước khi có quy tắc này không đánh số phiên bản: cầu nối AI
+cho nick 2 (commit 88ee077), vá "đang nhập" liền mạch ở chế độ Bridge
+(commit 654184a)._

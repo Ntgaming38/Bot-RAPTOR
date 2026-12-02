@@ -144,6 +144,7 @@ async function main() {
 
   // Lưu hàng đợi nhạc để tự phát tiếp sau khi bot khởi động lại
   const musicPersist = require('./utils/musicPersist');
+  const musicSuggest = require('./music/suggest');
   const trackInfo = (t) => (t ? { url: t.url, title: t.title } : null);
   const saveQueue = (queue) => {
     try {
@@ -162,6 +163,8 @@ async function main() {
   player.events.on(GuildQueueEvent.PlayerStart, (queue, track) => {
     queue.metadata?.channel?.send(`▶️ Đang phát: **${track.cleanTitle || track.title}** — yêu cầu bởi ${track.requestedBy}`).catch(() => {});
     saveQueue(queue);
+    // Gợi ý bài liên quan kèm nút thêm vào hàng chờ (chạy nền, lỗi tự nuốt trong module)
+    try { musicSuggest.suggestRelated(queue, track); } catch {}
   });
   player.events.on(GuildQueueEvent.AudioTrackAdd, (queue) => saveQueue(queue));
   player.events.on(GuildQueueEvent.PlayerError, (queue, error) => {

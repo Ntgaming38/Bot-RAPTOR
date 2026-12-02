@@ -31,10 +31,12 @@ module.exports = {
       return;
     }
 
-    // 2) Chọn loại ticket (select menu) + priority ticket + select-menu role + menu trợ giúp /help
-    if (interaction.isStringSelectMenu() && (interaction.customId === 'ticket-select' || interaction.customId === 'ticket-priority' || interaction.customId.startsWith('rps:') || interaction.customId.startsWith('help:'))) {
+    // 2) Chọn loại ticket (select menu) + priority ticket + select-menu role + menu trợ giúp /help + bảng chọn bài nhạc
+    if (interaction.isStringSelectMenu() && (interaction.customId === 'ticket-select' || interaction.customId === 'ticket-priority' || interaction.customId.startsWith('rps:') || interaction.customId.startsWith('help:') || interaction.customId.startsWith('musicpick:'))) {
       try {
-        if (interaction.customId.startsWith('help:')) {
+        if (interaction.customId.startsWith('musicpick:')) {
+          await require('../music/suggest').handlePickSelect(interaction, client);
+        } else if (interaction.customId.startsWith('help:')) {
           await require('../utils/helpMenu').handleSelect(interaction);
         } else if (interaction.customId === 'ticket-priority') {
           await require('../utils/ticketsPro').handlePriority(interaction);
@@ -103,6 +105,10 @@ module.exports = {
     if (interaction.isButton()) {
       const id = interaction.customId || '';
       try {
+        if (id.startsWith('musicadd:')) {
+          await require('../music/suggest').handleAddButton(interaction, client);
+          return;
+        }
         if (id.startsWith('tv:')) {
           await require('../utils/tempVoice').handleButton(interaction);
           return;

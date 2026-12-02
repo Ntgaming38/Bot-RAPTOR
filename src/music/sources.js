@@ -89,8 +89,14 @@ function resolvePlayable(query) {
   return { adapter: adapter.id, label: adapter.label, ...out };
 }
 
+// Engine dạng "tìm bằng từ khóa" (không phải link/URL/file trực tiếp) —
+// các engine này đi qua bảng chọn bài + gợi ý của music/suggest.js.
+function isSearchEngine(engine) {
+  return engine === QueryType.YOUTUBE_SEARCH || engine === QueryType.SOUNDCLOUD_SEARCH;
+}
+
 function describeSources() {
   return ADAPTERS.map((a) => `• **${a.label}** (\`${a.id}\`)`).join('\n');
 }
 
-module.exports = { ADAPTERS, resolvePlayable, describeSources, FILE_RE, URL_RE };
+module.exports = { ADAPTERS, resolvePlayable, describeSources, isSearchEngine, FILE_RE, URL_RE };

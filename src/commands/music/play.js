@@ -1,7 +1,8 @@
 const { SlashCommandBuilder } = require('discord.js');
+const { QueryType } = require('discord-player');
 const { embed, errorEmbed } = require('../../utils/embeds');
 const { requireVoice, friendlyPlayError, playerOf } = require('../../music/helpers');
-const { resolvePlayable } = require('../../music/sources');
+const { resolvePlayable, isSearchEngine } = require('../../music/sources');
 
 module.exports = {
   group: 'nhạc',
@@ -31,6 +32,17 @@ module.exports = {
       } catch { return false; }
     })();
     try {
+      // Adapter tìm kiếm (từ khóa thường hoặc "sc <tên>"): suggest.js search
+      // trước để hiện bảng chọn bài, hoặc gợi ý nới lỏng khi không thấy bài nào.
+      // Không thấy ở mọi đường → ném lỗi No results để rơi xuống catch chung
+      // (yt-dlp dự phòng → lỗi thân thiện) như đường cũ.
+      if (isSearchEngine(resolved.searchEngine)) {
+        const done = await require('../../music/suggest').handleKeywordPlay(interaction, client, { channel, resolved });
+        if (done) return;
+        const ne = new Error('No results');
+        ne.suggestTried = true; // catch khỏi chạy lại gợi ý nới lỏng lần nữa
+        throw ne;
+      }
       const res = await player.play(channel, resolved.query, {
         nodeOptions: { metadata: { channel: interaction.channel } },
         requestedBy: interaction.user,
@@ -63,14 +75,23 @@ module.exports = {
       });
     } catch (e) {
       console.error('[play]', e?.message);
-      // Extractor chính không ra kết quả (hay gặp ở SoundCloud) → thử yt-dlp lấy link trực tiếp
       const noResult = /No results|Empty|Noresult/i.test(e?.message || '');
+      // Đường trực tiếp mà ra lỗi không-thấy-bài trên engine tìm kiếm:
+      // thử gợi ý nới lỏng trước (yt-dlp vẫn là đường cuối, lỗi thân thiện sau cùng)
+      if (noResult && !e?.suggestTried && isSearchEngine(resolved.searchEngine)) {
+        try {
+          const suggested = await require('../../music/suggest').tryRelaxedSuggestions(interaction, client, { channel, resolved });
+          if (suggested) return;
+        } catch (e3) {
+          console.error('[play-suggest]', e3?.message);
+        }
+      }
+      // Extractor chính không ra kết quả (hay gặp ở SoundCloud) → thử yt-dlp lấy link trực tiếp
       if (noResult && (resolved.adapter === 'soundcloud' || resolved.adapter === 'youtube')) {
         try {
           console.log('[play] thử đường dự phòng yt-dlp...');
           const { resolveDirectUrl } = require('../../music/fallback');
           const direct = await resolveDirectUrl(resolved.query);
-          const { QueryType } = require('discord-player');
           const res2 = await player.play(channel, direct.url, {
             nodeOptions: { metadata: { channel: interaction.channel } },
             requestedBy: interaction.user,
