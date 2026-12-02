@@ -1,10 +1,11 @@
 {
   "name": "discord-bot-24-7",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "Bot Discord chạy 24/24 - dễ mở rộng thêm chức năng",
   "main": "src/index.js",
   "type": "commonjs",
   "scripts": {
+    "test": "node --test test/ai.test.js",
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
     "deploy": "node src/deploy-commands.js",

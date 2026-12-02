@@ -104,3 +104,10 @@ không bị đụng).
 _Các thay đổi trước khi có quy tắc này không đánh số phiên bản: cầu nối AI
 cho nick 2 (commit 88ee077), vá "đang nhập" liền mạch ở chế độ Bridge
 (commit 654184a)._
+
+## 1.0.6 — 2026-12-03
+
+- AI từng đếm và liệt kê người trong phòng thoại riêng. Số đếm và danh sách mới chỉ dùng phòng mà vai trò @everyone có quyền xem. Phòng chưa xác định được quyền cũng bị loại.
+- Khi Gemini bận, tin nhắn hợp lệ được xếp hàng theo thứ tự trong từng kênh. Tối đa 3 kênh chạy cùng lúc, 5 tin chờ mỗi kênh và 50 tin chờ toàn bot. Bot báo khi hàng đợi đầy hoặc người dùng gửi trong thời gian chờ 4 giây.
+- Muse và Gemini dự phòng cùng phải chuyển yêu cầu sang trạng thái đang gửi trước khi đăng. Nếu tiến trình dừng giữa lúc gửi, yêu cầu hết hạn sau 4 phút để tránh đăng lại một tin có thể đã đến Discord.
+- Kiểm chứng bằng `npm test` với dữ liệu Discord và phản hồi AI giả lập, bao gồm hai lượt trả lời Muse cạnh tranh với Gemini trên kho JSON.
