@@ -145,6 +145,8 @@ async function main() {
   // Lưu hàng đợi nhạc để tự phát tiếp sau khi bot khởi động lại
   const musicPersist = require('./utils/musicPersist');
   const musicSuggest = require('./music/suggest');
+  const musicHistory = require('./music/history');
+  const musicAutoplay = require('./music/autoplay');
   const trackInfo = (t) => (t ? { url: t.url, title: t.title } : null);
   const saveQueue = (queue) => {
     try {
@@ -163,6 +165,8 @@ async function main() {
   player.events.on(GuildQueueEvent.PlayerStart, (queue, track) => {
     queue.metadata?.channel?.send(`▶️ Đang phát: **${track.cleanTitle || track.title}** — yêu cầu bởi ${track.requestedBy}`).catch(() => {});
     saveQueue(queue);
+    // Ghi lịch sử nghe (cho /history + bài gốc để autoplay tìm bài liên quan)
+    try { musicHistory.record(queue.guild.id, track).catch(() => {}); } catch {}
     // Gợi ý bài liên quan kèm nút thêm vào hàng chờ (chạy nền, lỗi tự nuốt trong module)
     try { musicSuggest.suggestRelated(queue, track); } catch {}
   });
@@ -180,7 +184,6 @@ async function main() {
   });
   const emptyTimers = new Map();
   player.events.on(GuildQueueEvent.Empty, (queue) => {
-    queue.metadata?.channel?.send('📭 Hết nhạc trong hàng chờ, bot sẽ ở lại 60s rồi out.').catch(() => {});
     const gid = queue.guild.id;
     musicPersist.clear(gid);
     if (emptyTimers.has(gid)) clearTimeout(emptyTimers.get(gid));
@@ -193,6 +196,17 @@ async function main() {
     }, 60_000);
     if (t.unref) t.unref();
     emptyTimers.set(gid, t);
+    // Tự phát nối tiếp: nếu server đã bật /autoplay thì thử phát bài liên quan
+    // trước — phát được thì huỷ hẹn giờ rời kênh và không báo "hết nhạc" nữa.
+    (async () => {
+      let started = false;
+      try { started = await musicAutoplay.tryAutoplay(client, queue); } catch {}
+      if (started) {
+        if (emptyTimers.get(gid) === t) { clearTimeout(t); emptyTimers.delete(gid); }
+      } else {
+        queue.metadata?.channel?.send('📭 Hết nhạc trong hàng chờ, bot sẽ ở lại 60s rồi out.').catch(() => {});
+      }
+    })();
   });
 
   // Khôi phục giveaway đang dở sau khi restart (24/24)

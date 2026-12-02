@@ -109,6 +109,10 @@ module.exports = {
           await require('../music/suggest').handleAddButton(interaction, client);
           return;
         }
+        if (id.startsWith('historyplay:')) {
+          await require('../music/history').handlePlayButton(interaction, client);
+          return;
+        }
         if (id.startsWith('tv:')) {
           await require('../utils/tempVoice').handleButton(interaction);
           return;

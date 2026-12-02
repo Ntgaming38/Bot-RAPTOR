@@ -171,6 +171,7 @@ const guildSettingsSchema = new mongoose.Schema({
   autoCloseHours: Number,
   defaultPriority: { type: String, default: null },
   musicDefaultVolume: Number,
+  musicAutoplay: Boolean,
   giveawayChannelId: { type: String, default: null },
   giveawayWinners: Number,
   giveawayDuration: { type: String, default: null },
@@ -407,6 +408,13 @@ const musicQueueSchema = new mongoose.Schema({
 });
 const MusicQueue = mongoose.models.MusicQueue || mongoose.model('MusicQueue', musicQueueSchema);
 
+// === Lịch sử nghe nhạc theo server (25 bài gần nhất, cho /history + autoplay) ===
+const musicHistorySchema = new mongoose.Schema({
+  guildId: { type: String, required: true, unique: true },
+  entries: { type: Array, default: [] },
+});
+const MusicHistory = mongoose.models.MusicHistory || mongoose.model('MusicHistory', musicHistorySchema);
+
 // === Thống kê mời thành viên (role theo link mời) ===
 const inviteStatSchema = new mongoose.Schema({
   guildId: { type: String, required: true, index: true },
@@ -492,4 +500,4 @@ const socialProfileSchema = new mongoose.Schema({
 socialProfileSchema.index({ guildId: 1, userId: 1 }, { unique: true });
 const SocialProfile = mongoose.models.SocialProfile || mongoose.model('SocialProfile', socialProfileSchema);
 
-module.exports = { mongoose, connectDB, isMongo, storageMode, Level, Giveaway, Ticket, TicketRating, WelcomeSettings, LeaderboardSettings, GuildSettings, AnnounceSettings, StatsSettings, RolePanel, GoodbyeSettings, LogSettings, Warn, RoleBoard, TicketCounter, ClosedTicket, TicketBlacklist, TempRole, ActivityEvent, Reminder, MusicQueue, InviteStat, QuestProgress, Playlist, FeedState, AiBridgeItem, TempChannel, SocialProfile, CustomCommand, RenameKey, RenameGrant };
+module.exports = { mongoose, connectDB, isMongo, storageMode, Level, Giveaway, Ticket, TicketRating, WelcomeSettings, LeaderboardSettings, GuildSettings, AnnounceSettings, StatsSettings, RolePanel, GoodbyeSettings, LogSettings, Warn, RoleBoard, TicketCounter, ClosedTicket, TicketBlacklist, TempRole, ActivityEvent, Reminder, MusicQueue, MusicHistory, InviteStat, QuestProgress, Playlist, FeedState, AiBridgeItem, TempChannel, SocialProfile, CustomCommand, RenameKey, RenameGrant };

@@ -377,6 +377,25 @@ async function handleKeywordPlay(interaction, client, { channel, resolved }) {
 
 // ── Tính năng 3: gợi ý bài liên quan khi bài mới bắt đầu phát ───────────────
 
+// Tìm bài liên quan tới 1 bài (SoundCloud): tìm "tác giả + tiêu đề đã gỡ nhiễu",
+// loại chính bài đó + trùng URL, trả tối đa `limit` bản chụp (url/title/author/...).
+// Dùng chung cho gợi ý liên quan (suggestRelated) và tự phát nối tiếp (autoplay).
+async function findRelatedTracks(player, track, limit = MAX_RELATED) {
+  if (!player?.search || !track) return [];
+  const q = `${track.author || ''} ${cleanTitleForSearch(track.title)}`.trim();
+  if (!q) return [];
+  const r = await player.search(q, { requestedBy: track.requestedBy || undefined, searchEngine: QueryType.SOUNDCLOUD_SEARCH }).catch(() => null);
+  const seen = new Set([track.url]);
+  const rel = [];
+  for (const t of r?.tracks || []) {
+    if (!t?.url || seen.has(t.url)) continue;
+    seen.add(t.url);
+    rel.push(snapshotTrack(t));
+    if (rel.length >= limit) break;
+  }
+  return rel;
+}
+
 // Được PlayerStart (index.js) gọi chạy nền — mọi lỗi đều tự nuốt.
 async function suggestRelated(queue, track) {
   try {
@@ -394,17 +413,7 @@ async function suggestRelated(queue, track) {
     if (upcoming >= 3) return; // hàng chờ đã nhiều bài thì thôi
     const player = queue.player || playerOf(null);
     if (!player?.search) return;
-    const q = `${track.author || ''} ${cleanTitleForSearch(track.title)}`.trim();
-    if (!q) return;
-    const r = await player.search(q, { requestedBy: track.requestedBy || undefined, searchEngine: QueryType.SOUNDCLOUD_SEARCH }).catch(() => null);
-    const seen = new Set([track.url]);
-    const rel = [];
-    for (const t of r?.tracks || []) {
-      if (!t?.url || seen.has(t.url)) continue;
-      seen.add(t.url);
-      rel.push(snapshotTrack(t));
-      if (rel.length >= MAX_RELATED) break;
-    }
+    const rel = await findRelatedTracks(player, track, MAX_RELATED);
     if (!rel.length) return;
     const nonce = setPending(addStore, { guildId, tracks: rel, expiresAt: Date.now() + ADD_TTL_MS });
     const row = new ActionRowBuilder().addComponents(
@@ -463,6 +472,8 @@ module.exports = {
   handlePickSelect,
   handleAddButton,
   suggestRelated,
+  findRelatedTracks,
+  playUrl,
   // Hàm thuần + kho chờ — cho test
   stripDiacritics,
   cleanTitleForSearch,

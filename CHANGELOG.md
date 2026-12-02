@@ -61,6 +61,24 @@ bắt đầu phát:
 **Kiểm chứng:** test harness `test-music-suggest` 41/41 đạt; các bộ test
 cầu nối AI vẫn xanh. Chờ xác nhận trực tiếp trên server sau khi sync.
 
+## 1.0.4 — 2026-12-02
+
+**Tình huống:** hàng chờ hết là bot im lặng chờ người gọi bài; muốn nghe
+lại bài vừa phát thì phải tìm lại từ đầu.
+
+**Cách sửa:**
+- Thêm `/autoplay` (bật/tắt/trạng thái, lưu theo server, mặc định tắt):
+  khi bật, hết hàng chờ mà phòng voice còn người nghe thì bot tự lấy bài
+  liên quan tới bài vừa phát để phát tiếp (tránh lặp 10 bài gần nhất;
+  tự dừng khi phòng trống, không còn bài liên quan, hoặc lỗi 3 lần liền).
+- Thêm `/history`: bot ghi lại 25 bài gần nhất của server (lưu bền qua
+  khởi động lại), lệnh hiện 10 bài mới nhất kèm nút phát lại cho 5 bài
+  gần nhất.
+
+**Kiểm chứng:** test harness `test-music-autoplay` 39/39 đạt (gồm kiểm
+chứng lưu-cài-đặt đọc lại đúng và tổng số lệnh 63 → 65); các bộ test cũ
+vẫn xanh. Chờ xác nhận trực tiếp trên server sau khi sync.
+
 ---
 
 _Các thay đổi trước khi có quy tắc này không đánh số phiên bản: cầu nối AI

@@ -54,6 +54,7 @@ function baseFromEnv() {
     autoCloseHours: 0,
     defaultPriority: 'medium',
     musicDefaultVolume: null,
+    musicAutoplay: false,
     giveawayChannelId: null,
     language: 'vi',
     timezone: 'Asia/Ho_Chi_Minh',
