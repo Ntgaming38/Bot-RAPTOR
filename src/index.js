@@ -8,9 +8,12 @@ const ffmpegPath = require('ffmpeg-static');
 const config = require('./config');
 const { loadCommands } = require('./deploy-commands');
 
-// Tự động chống crash khi chạy 24/24
-process.on('unhandledRejection', (err) => console.error('[unhandledRejection]', err));
-process.on('uncaughtException', (err) => console.error('[uncaughtException]', err));
+// Tự động chống crash khi chạy 24/24.
+// formatErr lọc bí mật (token/cookie...) khỏi object lỗi trước khi in —
+// object lỗi của extractor từng kéo theo cookie YouTube vào Console (1.0.5).
+const { formatErr } = require('./utils/redact');
+process.on('unhandledRejection', (err) => console.error('[unhandledRejection]', formatErr(err)));
+process.on('uncaughtException', (err) => console.error('[uncaughtException]', formatErr(err)));
 
 async function main() {
   if (!config.token) {

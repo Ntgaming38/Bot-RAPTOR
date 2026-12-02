@@ -39,7 +39,9 @@ mà bot chưa có cơ chế nhận cookie.
   (quyền 0600) và truyền cho yt-dlp mỗi lần chạy dự phòng.
 - Bộ phát chính vốn đã nhận cùng biến `YOUTUBE_COOKIE` này từ trước.
 
-**Kiểm chứng:** chờ admin dán cookie + thử lại `/play` bằng link YouTube.
+**Kiểm chứng:** cookie đã được nạp vào Botkeep Environment ngày
+03/12/2026 (xuất từ Chrome của admin qua cookies.txt, dán nguyên văn),
+bot đã khởi động lại. Chờ thử lại `/play` bằng link YouTube trên server.
 Khuyến cáo dùng tài khoản Google phụ cho cookie này.
 
 ## 1.0.3 — 2026-12-02
@@ -77,7 +79,25 @@ lại bài vừa phát thì phải tìm lại từ đầu.
 
 **Kiểm chứng:** test harness `test-music-autoplay` 39/39 đạt (gồm kiểm
 chứng lưu-cài-đặt đọc lại đúng và tổng số lệnh 63 → 65); các bộ test cũ
-vẫn xanh. Chờ xác nhận trực tiếp trên server sau khi sync.
+vẫn xanh. Đã sync và xác nhận trực tiếp trên server 2026-12-02: console
+load đúng 65 lệnh, bot online.
+
+## 1.0.5 — 2026-12-03
+
+**Tình huống:** sau khi nạp YOUTUBE_COOKIE (02→03/12), phát hiện lúc khởi
+động, object lỗi của bộ phát YouTube bị in nguyên vào Console — và object
+đó chứa cả options của extractor, tức cookie bị lộ trong log cho bất kỳ
+ai xem được Console.
+
+**Cách sửa:** thêm `src/utils/redact.js`: gom các giá trị bí mật từ env
+(token Discord, Mongo URI, khóa AI, bí mật cầu nối, token Telegram,
+cookie YouTube — cả từng giá trị cookie riêng lẻ) và thay bằng `***`
+trong mọi log lỗi; hai handler lỗi toàn cục trong `src/index.js` giờ in
+lỗi qua bộ lọc này.
+
+**Kiểm chứng:** test harness `test-redact` 11/11 đạt (che cả chuỗi env,
+từng cookie riêng lẻ, và object lỗi đúng ca rò rỉ thật; nội dung thường
+không bị đụng).
 
 ---
 
