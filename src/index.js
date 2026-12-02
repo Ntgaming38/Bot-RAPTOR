@@ -3,7 +3,7 @@ const path = require('node:path');
 const { Client, Collection, GatewayIntentBits, Partials } = require('discord.js');
 const { Player, GuildQueueEvent } = require('discord-player');
 const { DefaultExtractors } = require('@discord-player/extractor');
-const { YoutubeiExtractor } = require('discord-player-youtubei');
+const { YoutubeExtractor } = require('discord-player-youtubei');
 const ffmpegPath = require('ffmpeg-static');
 const config = require('./config');
 const { loadCommands } = require('./deploy-commands');
@@ -134,10 +134,10 @@ async function main() {
 
   await player.extractors.loadMulti(DefaultExtractors).catch(e => console.warn('[extractors]', e.message));
   try {
-    await player.extractors.register(YoutubeiExtractor, {
+    await player.extractors.register(YoutubeExtractor, {
       ...(config.youtubeCookie ? { cookie: config.youtubeCookie } : {}),
     });
-    console.log('🎵 YoutubeiExtractor đã sẵn sàng');
+    console.log('🎵 YoutubeExtractor đã sẵn sàng');
   } catch (e) {
     console.warn('[youtubei] Không load được YouTube extractor (vẫn phát được SoundCloud/link trực tiếp):', e.message);
   }
