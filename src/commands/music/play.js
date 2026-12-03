@@ -3,21 +3,41 @@ const { QueryType } = require('discord-player');
 const { embed, errorEmbed } = require('../../utils/embeds');
 const { requireVoice, friendlyPlayError, playerOf } = require('../../music/helpers');
 const { resolvePlayable, isSearchEngine } = require('../../music/sources');
+const { logMusicEvent } = require('../../music/diag');
 
-// Đường dự phòng yt-dlp: lấy link audio trực tiếp rồi phát như link thường.
+// Đường dự phòng yt-dlp (bản vá 1.0.8): lấy metadata bằng yt-dlp rồi phát
+// TRACK dựng từ metadata đó — lúc track chạy, hook onBeforeCreateStream
+// (src/index.js) cấp ỐNG yt-dlp cho track YouTube thay vì để discord-player
+// tự tải link googlevideo (đường đó chết ngay trên host này). Dựng track /
+// phát track hỏng -> quay về cách cũ: phát link audio trực tiếp bằng AUTO.
 // Trả kết quả followUp nếu phát được, null nếu hỏng (để đường chính đi tiếp).
 // Giữ nguyên format embed "(dự phòng)" như trước; volume mặc định của server
 // vẫn do đường chính (player.play trực tiếp) áp dụng như cũ.
 async function tryYtdlpPlay(player, interaction, channel, resolved) {
   try {
     console.log('[play] thử đường dự phòng yt-dlp...');
-    const { resolveDirectUrl } = require('../../music/fallback');
+    const { resolveDirectUrl, makeYtdlpTrack } = require('../../music/fallback');
     const direct = await resolveDirectUrl(resolved.query);
-    const res2 = await player.play(channel, direct.url, {
-      nodeOptions: { metadata: { channel: interaction.channel } },
-      requestedBy: interaction.user,
-      searchEngine: QueryType.AUTO,
-    });
+    let res2 = null;
+    const track = makeYtdlpTrack(player, resolved.query, direct, interaction.user);
+    if (track) {
+      try {
+        res2 = await player.play(channel, track, {
+          nodeOptions: { metadata: { channel: interaction.channel } },
+          requestedBy: interaction.user,
+        });
+      } catch (e) {
+        console.error('[play-fallback] phát track ống yt-dlp lỗi, quay về link trực tiếp:', e?.message);
+        res2 = null;
+      }
+    }
+    if (!res2) {
+      res2 = await player.play(channel, direct.url, {
+        nodeOptions: { metadata: { channel: interaction.channel } },
+        requestedBy: interaction.user,
+        searchEngine: QueryType.AUTO,
+      });
+    }
     const track2 = res2?.track;
     return interaction.followUp({
       embeds: [embed({
@@ -57,6 +77,8 @@ module.exports = {
     } catch (e) {
       return interaction.reply({ embeds: [errorEmbed(friendlyPlayError(e))], ephemeral: true });
     }
+    // Ghi chẩn đoán bền (Console Botkeep không giữ log runtime)
+    logMusicEvent({ type: 'attempt', guildId: interaction.guildId, url: resolved.query, source: resolved.adapter, detail: `searchEngine=${resolved.searchEngine}` });
 
     await interaction.deferReply();
     const wasActive = (() => {

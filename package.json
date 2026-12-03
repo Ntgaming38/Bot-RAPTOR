@@ -1,6 +1,6 @@
 {
   "name": "discord-bot-24-7",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "description": "Bot Discord ch\u1ea1y 24/24 - d\u1ec5 m\u1edf r\u1ed9ng th\u00eam ch\u1ee9c n\u0103ng",
   "main": "src/index.js",
   "type": "commonjs",

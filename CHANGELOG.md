@@ -141,5 +141,44 @@ chính vẫn cố qua extractor trước.
 
 **Kiểm chứng:** harness `test-music-ytdlp-first.js` 26/26, `test-music-suggest.js`
 41/41, `test-music-autoplay.js` 39/39, `test-aibridge.js` 10/10,
-`test/ai.test.js` của bản 1.0.6 đạt 3/3 trên cây gộp. Chờ sư phụ thử lại
-`/play` (link YouTube + tên bài) trên bản live để chốt.
+`test/ai.test.js` của bản 1.0.6 đạt 3/3 trên cây gộp. Kiểm chứng live
+03/12: đường từ khóa/SoundCloud ĐÃ CHỐT — ảnh chụp của sư phụ 08:29 cho
+thấy chọn bài → phát ngay, gợi ý bài liên quan + nút thêm chạy tốt. Đường
+link YouTube chưa kịp chốt: một bài mashup (nguồn chưa xác định) báo
+"Đang phát" rồi chết lặng, bot rời kênh — và Console web của Botkeep
+không giữ log runtime nên không bắt được lỗi (xem bản 1.0.8).
+
+## 1.0.8 — 2026-12-03
+
+**Tình huống:** tiếp vụ mashup ở bản 1.0.7 — bot báo "Đang phát" rồi stream
+chết ngay, hàng chờ trống, bot rời kênh, không một dòng lỗi nào bắt được:
+Console web của Botkeep chỉ giữ log khởi động, hai lượt canh trực tiếp
+(08:45–08:49 và 08:50–08:59) đều không trùng lúc phát. Nghi vấn chính
+(chưa có bằng chứng chốt): link trực tiếp googlevideo do yt-dlp phân giải
+chết trong đường stream của player (host này vốn có lỗi tràn header với
+các endpoint Google). Không thể cứ đoán mò — bản này vừa đổi đường phát
+vừa bắt bot tự để lại bằng chứng.
+
+**Cách sửa:**
+- Phát YouTube bằng LUỒNG yt-dlp: `src/music/fallback.js` thêm
+  `createYtdlpStream` (spawn yt-dlp `-o -` kèm cookie) và `makeYtdlpTrack`;
+  luồng được cấp qua hook toàn cục `onBeforeCreateStream` đăng ký trong
+  `src/index.js` — track YouTube tới lượt phát là yt-dlp tự tải bằng đường
+  mạng của nó, không qua HTTP stack của player. Hỏng ở bất kỳ tầng nào thì
+  rơi về đường cũ (link trực tiếp → extractor) như trước.
+- Nhật ký lỗi nhạc bền vững: `src/music/diag.js` ghi mọi lượt thử phát và
+  mọi lỗi player vào `data/music-diag.json` (giữ 100 mục gần nhất); xem
+  lại ở thẻ "🩺 Lỗi nhạc gần đây" trên dashboard (API owner
+  `/dashboard/api/owner/music-diag`).
+- Bot tự báo trong kênh chat khi một bài lỗi phát: PlayerError đăng
+  "⚠️ Bài ... bị lỗi phát (<lý do>) — bot bỏ qua bài này." (chống spam:
+  tối đa 1 tin mỗi 30 giây mỗi server) thay cho tin chung chung cũ.
+
+**Kiểm chứng:** harness `test-music-diag-pipe.js` 24/24 đạt (ghi/đọc nhật
+ký, giới hạn 100 mục, bộ tham số yt-dlp, dò đường dẫn binary),
+`test-music-suggest.js` 41/41, `test-music-autoplay.js` 39/39,
+`test-music-ytdlp-first.js` 26/26, `test-aibridge.js` 10/10 trên cây cuối.
+Đường ống yt-dlp được kiểm chứng theo tài liệu + mã của discord-player
+7.2.0 đã cài (hook `onBeforeCreateStream`); phát thật chốt trên Botkeep
+khi sư phụ thử lại — từ bản này, nếu còn gãy thì lý do tự hiện trong kênh
+chat và trong nhật ký dashboard.

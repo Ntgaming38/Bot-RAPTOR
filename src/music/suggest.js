@@ -16,6 +16,7 @@ const { ActionRowBuilder, StringSelectMenuBuilder, ButtonBuilder, ButtonStyle } 
 const { QueryType } = require('discord-player');
 const { embed, errorEmbed } = require('../utils/embeds');
 const { playerOf, friendlyPlayError, trackTitle, isYoutubeExtractorDead } = require('./helpers');
+const { logMusicEvent } = require('./diag');
 
 const PICK_TTL_MS = 60_000;           // hạn chọn bài trong bảng picker
 const ADD_TTL_MS = 5 * 60_000;        // hạn bấm nút "thêm bài liên quan"
@@ -159,8 +160,10 @@ function engineLabel(engine) {
 // Phát 1 URL, chọn đường theo nguồn của URL (engineForUrl):
 //  - SoundCloud: engine SOUNDCLOUD thẳng (AUTO sẽ đụng cả extractor YouTube
 //    đã chết và có thể bị nó kéo fail "Cancelled").
-//  - YouTube: resolve qua yt-dlp (có cookie) lấy link audio trực tiếp rồi
-//    phát link đó bằng AUTO; yt-dlp hỏng thì phát link gốc bằng AUTO như cũ.
+//  - YouTube: yt-dlp lấy metadata -> dựng Track (url giữ link YouTube gốc) ->
+//    phát Track; lúc track chạy, hook onBeforeCreateStream cấp ỐNG yt-dlp
+//    (bản vá 1.0.8). Dựng/phát Track hỏng -> phát link audio trực tiếp bằng
+//    AUTO như cũ; yt-dlp hỏng hẳn -> phát link gốc bằng AUTO như cũ.
 //  - Còn lại: AUTO như cũ.
 // Kèm áp volume mặc định của server khi là phiên mới (cùng logic với đường
 // phát trực tiếp trong play.js).
@@ -170,33 +173,59 @@ async function playUrl(player, { voiceChannel, url, requestedBy, textChannel, gu
     const q0 = player.nodes?.get?.(guildId);
     wasActive = !!(q0?.currentTrack || q0?.current);
   } catch {}
-  let playTarget = url;
-  let searchEngine = QueryType.AUTO;
   const kind = engineForUrl(url);
-  if (kind === 'soundcloud') {
-    searchEngine = QueryType.SOUNDCLOUD;
-  } else if (kind === 'youtube') {
+  logMusicEvent({ type: 'attempt', guildId, url, source: kind, detail: 'playUrl' });
+  const applyVolume = async (res) => {
     try {
-      const { resolveDirectUrl } = require('./fallback');
+      const st = await require('../utils/guildSettings').getGuildSettings(guildId).catch(() => null);
+      const dv = st?.musicDefaultVolume;
+      if (!wasActive && Number.isFinite(dv)) {
+        const q = res?.queue || player.nodes?.get?.(guildId);
+        if (q?.node?.setVolume) q.node.setVolume(Math.min(100, Math.max(0, dv)));
+      }
+    } catch {}
+  };
+  if (kind === 'youtube') {
+    try {
+      const { resolveDirectUrl, makeYtdlpTrack } = require('./fallback');
       const direct = await resolveDirectUrl(url);
-      if (direct?.url) playTarget = direct.url;
+      const track = makeYtdlpTrack(player, url, direct, requestedBy);
+      if (track) {
+        try {
+          const res = await player.play(voiceChannel, track, {
+            nodeOptions: { metadata: { channel: textChannel } },
+            requestedBy,
+          });
+          await applyVolume(res);
+          return res;
+        } catch (e) {
+          console.error('[playUrl] phát track ống yt-dlp lỗi, quay về link trực tiếp:', e?.message);
+        }
+      }
+      if (direct?.url) {
+        const res = await player.play(voiceChannel, direct.url, {
+          nodeOptions: { metadata: { channel: textChannel } },
+          requestedBy,
+          searchEngine: QueryType.AUTO,
+        });
+        await applyVolume(res);
+        return res;
+      }
     } catch (e) {
       console.error('[playUrl] yt-dlp resolve lỗi, phát link gốc:', e?.message);
     }
+  }
+  let playTarget = url;
+  let searchEngine = QueryType.AUTO;
+  if (kind === 'soundcloud') {
+    searchEngine = QueryType.SOUNDCLOUD;
   }
   const res = await player.play(voiceChannel, playTarget, {
     nodeOptions: { metadata: { channel: textChannel } },
     requestedBy,
     searchEngine,
   });
-  try {
-    const st = await require('../utils/guildSettings').getGuildSettings(guildId).catch(() => null);
-    const dv = st?.musicDefaultVolume;
-    if (!wasActive && Number.isFinite(dv)) {
-      const q = res?.queue || player.nodes?.get?.(guildId);
-      if (q?.node?.setVolume) q.node.setVolume(Math.min(100, Math.max(0, dv)));
-    }
-  } catch {}
+  await applyVolume(res);
   return res;
 }
 

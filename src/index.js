@@ -1,7 +1,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { Client, Collection, GatewayIntentBits, Partials } = require('discord.js');
-const { Player, GuildQueueEvent } = require('discord-player');
+const { Player, GuildQueueEvent, onBeforeCreateStream } = require('discord-player');
 const { DefaultExtractors } = require('@discord-player/extractor');
 const { YoutubeExtractor } = require('discord-player-youtubei');
 const ffmpegPath = require('ffmpeg-static');
@@ -150,6 +150,30 @@ async function main() {
   const musicSuggest = require('./music/suggest');
   const musicHistory = require('./music/history');
   const musicAutoplay = require('./music/autoplay');
+  const musicDiag = require('./music/diag');
+  const musicFallback = require('./music/fallback');
+
+  // Đường ống yt-dlp cho track YouTube (bản vá 1.0.8): hook toàn cục của
+  // discord-player v7 — hàng chờ nào tạo sau mốc này cũng nhận hook. Track có
+  // URL YouTube -> cấp Readable là stdout của yt-dlp (tiến trình riêng tải
+  // audio, né tầng HTTP của discord-player vốn chết với link googlevideo
+  // trên host này). Track khác / ống hỏng -> trả null để player đi đường
+  // extractor như cũ. Hook TUYỆT ĐỐI không ném lỗi: ném là player hủy lượt
+  // phát ngay bằng lỗi đó thay vì thử extractor.
+  try {
+    onBeforeCreateStream(async (track) => {
+      try {
+        const url = track?.url;
+        if (!url || musicSuggest.engineForUrl(url) !== 'youtube') return null;
+        return musicFallback.createYtdlpStream(url);
+      } catch {
+        return null;
+      }
+    });
+    console.log('🎵 Đã bật đường ống yt-dlp cho track YouTube (onBeforeCreateStream)');
+  } catch (e) {
+    console.warn('[ytdlp-pipe] không bật được hook:', e?.message);
+  }
   const trackInfo = (t) => (t ? { url: t.url, title: t.title } : null);
   const saveQueue = (queue) => {
     try {
@@ -174,20 +198,54 @@ async function main() {
     try { musicSuggest.suggestRelated(queue, track); } catch {}
   });
   player.events.on(GuildQueueEvent.AudioTrackAdd, (queue) => saveQueue(queue));
+  // Báo lỗi phát trong kênh: tối đa 1 tin mỗi server mỗi 30 giây (tránh spam
+  // khi cả danh sách cùng hỏng). Lỗi vẫn ghi đủ vào diag bền + console.
+  const errorNoticeAt = new Map();
   player.events.on(GuildQueueEvent.PlayerError, (queue, error) => {
     // Lỗi audio (link chết, YouTube chặn, mạng...): báo + tự skip sang bài kế
     console.error('[PlayerError]', error?.message);
-    queue.metadata?.channel?.send('❌ Lỗi phát bài này, tự bỏ qua...').catch(() => {});
+    const cur = queue.currentTrack || queue.current;
+    musicDiag.logMusicEvent({
+      type: 'playerError',
+      guildId: queue.guild?.id,
+      title: cur?.title || null,
+      url: cur?.url || null,
+      source: cur?.raw?.source || cur?.source || null,
+      detail: error?.message || String(error),
+    });
+    try {
+      const gid = queue.guild?.id;
+      const now = Date.now();
+      if (gid && now - (errorNoticeAt.get(gid) || 0) >= 30_000) {
+        errorNoticeAt.set(gid, now);
+        const title = String(cur?.cleanTitle || cur?.title || '').slice(0, 80);
+        const reason = String(error?.message || 'không rõ').replace(/\s+/g, ' ').slice(0, 120);
+        const text = title
+          ? `⚠️ Bài "${title}" bị lỗi phát (${reason}) — bot bỏ qua bài này.`
+          : `⚠️ Một bài trong hàng chờ bị lỗi phát (${reason}) — bot bỏ qua bài này.`;
+        queue.metadata?.channel?.send(text).catch(() => {});
+      }
+    } catch {}
     try {
       if (queue.node?.skip) queue.node.skip();
     } catch {}
   });
   player.events.on(GuildQueueEvent.Error, (queue, error) => {
     console.error('[QueueError]', error?.message);
+    const cur = queue.currentTrack || queue.current;
+    musicDiag.logMusicEvent({
+      type: 'error',
+      guildId: queue.guild?.id,
+      title: cur?.title || null,
+      url: cur?.url || null,
+      source: cur?.raw?.source || cur?.source || null,
+      detail: error?.message || String(error),
+    });
   });
   const emptyTimers = new Map();
   player.events.on(GuildQueueEvent.Empty, (queue) => {
     const gid = queue.guild.id;
+    musicDiag.logMusicEvent({ type: 'empty-leave', guildId: gid, detail: 'Hàng chờ trống — bot rời kênh sau 60s nếu không có autoplay' });
     musicPersist.clear(gid);
     if (emptyTimers.has(gid)) clearTimeout(emptyTimers.get(gid));
     const t = setTimeout(() => {

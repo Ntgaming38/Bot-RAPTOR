@@ -1,0 +1,63 @@
+// Tiện ích THUẦN cho đường ống yt-dlp (bản vá 1.0.8): dựng tham số dòng lệnh
+// + định vị binary yt-dlp. Module này CHỈ dùng fs/path — không require gói
+// youtube-dl-exec — để test nạp được mà không thực thi wrapper, và để
+// fallback.js dùng chung cho cả resolveDirectUrl lẫn ống phát trực tiếp.
+//
+// Cách gói youtube-dl-exec đặt binary (đọc từ src/constants.js của gói):
+//   YOUTUBE_DL_PATH = <YOUTUBE_DL_DIR>/<YOUTUBE_DL_FILE>
+//   YOUTUBE_DL_DIR mặc định = <thư mục gói>/bin (đổi được qua env YOUTUBE_DL_DIR)
+//   YOUTUBE_DL_FILE = <YOUTUBE_DL_FILENAME|yt-dlp> (+ ".exe" trên Windows)
+// Resolver dưới đây bám đúng bố cục đó nhưng kiểm tra file thật bằng fs.
+
+const fs = require('node:fs');
+const path = require('node:path');
+
+// Tham số cho chế độ PHÁT ỐNG: audio tốt nhất ra stdout ("-o -"), không tải
+// playlist, im lặng tối đa để stdout chỉ có dữ liệu audio.
+function buildYtdlpArgs(url, cookiesPath) {
+  const args = [
+    String(url),
+    '-f', 'bestaudio/best',
+    '-o', '-',
+    '--no-playlist',
+    '--quiet',
+    '--no-warnings',
+    '--buffer-size', '16K',
+  ];
+  if (cookiesPath) args.push('--cookies', String(cookiesPath));
+  return args;
+}
+
+// Thư mục của gói youtube-dl-exec đã cài. require.resolve CHỈ tra đường dẫn
+// (đọc package.json như dữ liệu), không thực thi mã của gói.
+function defaultPackageDir() {
+  try {
+    return path.dirname(require.resolve('youtube-dl-exec/package.json'));
+  } catch {
+    return null;
+  }
+}
+
+// Trả đường dẫn binary yt-dlp nếu file tồn tại, ngược lại null.
+// pkgDirOverride: cho test tiêm thư mục giả.
+function resolveYtdlpBinaryPath(pkgDirOverride) {
+  try {
+    const pkgDir = pkgDirOverride || defaultPackageDir();
+    if (!pkgDir) return null;
+    const binDir = process.env.YOUTUBE_DL_DIR || path.join(pkgDir, 'bin');
+    const base = process.env.YOUTUBE_DL_FILENAME || 'yt-dlp';
+    const names = [base];
+    if (process.platform === 'win32' && !base.toLowerCase().endsWith('.exe')) names.unshift(`${base}.exe`);
+    for (const name of names) {
+      const p = path.join(binDir, name);
+      try {
+        if (fs.existsSync(p)) return p;
+      } catch {}
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+module.exports = { buildYtdlpArgs, resolveYtdlpBinaryPath, defaultPackageDir };

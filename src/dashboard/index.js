@@ -4,6 +4,7 @@ const session = require('express-session');
 const config = require('../config');
 const views = require('./views');
 const renameGrants = require('../utils/renameGrants');
+const musicDiag = require('../music/diag');
 
 const API = 'https://discord.com/api/v10';
 const MANAGE_GUILD = 0x20n;
@@ -462,6 +463,16 @@ function mount(app) {
     const removed = await renameGrants.revokeUser(req.params.uid);
     if (removed) console.log(`[dashboard] Chủ bot ${u.username} (${u.id}) đã thu hồi quyền đổi biệt danh của user ${req.params.uid}.`);
     res.json({ ok: true, removed });
+  });
+
+  // --- Chẩn đoán nhạc gần đây — chỉ chủ bot (data/music-diag.json) ---
+  app.get('/dashboard/api/owner/music-diag', async (req, res) => {
+    if (!(await requireOwner(req, res))) return;
+    const errors = musicDiag.recentMusicEvents(100)
+      .filter((e) => e && (e.type === 'playerError' || e.type === 'error' || e.type === 'stream-dead'))
+      .slice(-5)
+      .reverse();
+    res.json(errors);
   });
 
   app.get('/dashboard/api/guilds/:gid/meta', guard, async (req, res) => {
