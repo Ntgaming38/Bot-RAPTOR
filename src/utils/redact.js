@@ -52,4 +52,35 @@ function formatErr(err) {
   }
 }
 
-module.exports = { redactText, formatErr };
+// Bọc toàn bộ console.* qua bộ lọc bí mật (phòng thủ nhiều lớp, bản 1.0.9).
+//
+// Vì sao cần thêm lớp này: bản 1.0.5 mới lọc ở hai handler lỗi toàn cục của
+// bot, nhưng THƯ VIỆN cũng tự in log — discord-player khi extractor kích
+// hoạt lỗi sẽ tự console.error(...args) nguyên cả object context + extractor
+// (kèm options chứa cookie) rồi mới tới handler của bot. Bọc console từ đầu
+// thì bất kỳ dòng nào — của bot hay của thư viện — cũng qua redact trước.
+// Chuỗi thường chỉ chạy redactText (không inspect lại, tránh đổi định dạng);
+// object thì inspect bằng đúng tùy chọn của formatErr rồi mới lọc.
+let consoleRedactionInstalled = false;
+function installConsoleRedaction() {
+  if (consoleRedactionInstalled) return false;
+  consoleRedactionInstalled = true;
+  for (const level of ['log', 'info', 'warn', 'error', 'debug']) {
+    const original = console[level];
+    if (typeof original !== 'function') continue;
+    console[level] = function (...args) {
+      const safe = args.map((a) => {
+        if (typeof a === 'string') return redactText(a);
+        try {
+          return redactText(util.inspect(a, { depth: 4, maxArrayLength: 20 }));
+        } catch {
+          return redactText(String(a ?? ''));
+        }
+      });
+      return original.apply(console, safe);
+    };
+  }
+  return true;
+}
+
+module.exports = { redactText, formatErr, installConsoleRedaction };

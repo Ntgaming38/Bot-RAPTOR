@@ -182,3 +182,38 @@ ký, giới hạn 100 mục, bộ tham số yt-dlp, dò đường dẫn binary),
 7.2.0 đã cài (hook `onBeforeCreateStream`); phát thật chốt trên Botkeep
 khi sư phụ thử lại — từ bản này, nếu còn gãy thì lý do tự hiện trong kênh
 chat và trong nhật ký dashboard.
+
+## 1.0.9 — 2026-12-03
+
+**Tình huống:** bản 1.0.8 lên sóng thì cookie YouTube LẠI in ra Console —
+lần này không qua handler lỗi của bot (đã lọc ở 1.0.5). Truy tận gốc trong
+mã của discord-player: lớp phát sự kiện của thư viện tự in toàn bộ tham số
+ra console khi một sự kiện bắt buộc (`error` của `player.extractors`)
+không có listener — mà code mình chưa từng gắn listener đó. Mỗi lần
+extractor YouTube kích hoạt lỗi (vụ tràn header), nó phát `error` kèm
+object ngữ cảnh chứa options (có cookie) → thư viện in nguyên object ra
+log, kèm cảnh báo `UnhandledEventsWarning`. Một cơ chế gây cả hai triệu
+chứng.
+
+**Cách sửa:**
+- Gắn listener `error` cho `player.extractors` và `player` trong
+  `src/index.js` TRƯỚC khi đăng ký extractor — handler chỉ in định danh +
+  thông điệp lỗi, không in object. Hết dump, hết cảnh báo (đã mô phỏng lại
+  bằng chính class của thư viện: không listener → dump y hệt production;
+  có listener → một dòng log sạch).
+- Gỡ hẳn cookie khỏi đăng ký YoutubeExtractor (`register(..., {})`) và bỏ
+  field `youtubeCookie` trong `src/config.js`: từ 1.0.7 bot không dùng
+  extractor để phát YouTube nữa; `YOUTUBE_COOKIE` giờ chỉ còn được
+  `src/music/fallback.js` đọc cho các đường yt-dlp (grep toàn repo xác
+  nhận).
+- Phòng thủ thêm: `installConsoleRedaction()` trong `src/utils/redact.js`
+  bọc toàn bộ `console.*` ngay đầu `src/index.js` — mọi đầu ra (kể cả của
+  thư viện) đều qua bộ lọc che bí mật trước khi in.
+
+**Kiểm chứng:** `test-redact.js` 19/19 (11 cũ + 8 mới cho lớp bọc console:
+dump kiểu extractor bị che, dòng sạch giữ nguyên, gắn hai lần không bọc
+trùng); `test-music-diag-pipe` 24/24, `test-music-suggest` 41/41,
+`test-music-autoplay` 39/39, `test-music-ytdlp-first` 26/26,
+`test-aibridge` 10/10. Sau sync sẽ soi Console lần chạy mới: không được
+còn dump `ExtractorExecutionContext`, không còn `UnhandledEventsWarning`,
+không còn dấu cookie.

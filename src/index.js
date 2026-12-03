@@ -1,3 +1,10 @@
+// Lọc bí mật khỏi log — PHẢI chạy trước mọi require khác: bọc console.* qua
+// bộ lọc để cả log của thư viện (không chỉ của bot) cũng không in ra bí mật.
+// Vụ rò cookie 1.0.9: discord-player tự dump object extractor (kèm options
+// chứa cookie) vào Console khi kích hoạt lỗi, ngoài tầm hai handler dưới đây.
+const { formatErr, installConsoleRedaction } = require('./utils/redact');
+installConsoleRedaction();
+
 const fs = require('node:fs');
 const path = require('node:path');
 const { Client, Collection, GatewayIntentBits, Partials } = require('discord.js');
@@ -11,7 +18,6 @@ const { loadCommands } = require('./deploy-commands');
 // Tự động chống crash khi chạy 24/24.
 // formatErr lọc bí mật (token/cookie...) khỏi object lỗi trước khi in —
 // object lỗi của extractor từng kéo theo cookie YouTube vào Console (1.0.5).
-const { formatErr } = require('./utils/redact');
 process.on('unhandledRejection', (err) => console.error('[unhandledRejection]', formatErr(err)));
 process.on('uncaughtException', (err) => console.error('[uncaughtException]', formatErr(err)));
 
@@ -135,11 +141,27 @@ async function main() {
   });
   client.player = player;
 
+  // ExtractorExecutionContext (player.extractors) và Player đều khai 'error'
+  // là sự kiện BẮT BUỘC có listener trong discord-player v7: thiếu listener
+  // thì emitter tự console.error(...args) — in nguyên object context +
+  // extractor kèm options — và cảnh báo UnhandledEventsWarning. Đó chính là
+  // đường đã in cookie ra Console ở bản 1.0.9. Gắn listener TRƯỚC khi đăng
+  // ký extractor; handler chỉ in tên extractor + message lỗi, không in object.
+  player.extractors.on('error', (ctx, extractor, err) => {
+    console.error('[extractors]', extractor?.identifier || 'extractor', 'lỗi:', err?.message || err);
+  });
+  player.on('error', (err) => {
+    console.error('[player]', err?.message || err);
+  });
+
   await player.extractors.loadMulti(DefaultExtractors).catch(e => console.warn('[extractors]', e.message));
   try {
-    await player.extractors.register(YoutubeExtractor, {
-      ...(config.youtubeCookie ? { cookie: config.youtubeCookie } : {}),
-    });
+    // KHÔNG truyền YOUTUBE_COOKIE cho extractor nữa (bản 1.0.9): thư viện
+    // này tự dump options của nó (kèm mọi bí mật bên trong) vào log khi
+    // kích hoạt lỗi. Cookie chỉ còn dùng ở các đường yt-dlp trong
+    // src/music/fallback.js — từ bản 1.0.7/1.0.8 bot đã bỏ qua extractor
+    // này cho mọi lượt phát YouTube nên extractor không cần cookie.
+    await player.extractors.register(YoutubeExtractor, {});
     console.log('🎵 YoutubeExtractor đã sẵn sàng');
   } catch (e) {
     console.warn('[youtubei] Không load được YouTube extractor (vẫn phát được SoundCloud/link trực tiếp):', e.message);

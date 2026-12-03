@@ -29,10 +29,10 @@ module.exports = {
   embedColor: process.env.EMBED_COLOR || '#5865F2',
 
   // === NHẠC ===
-  // Cookie YouTube (tùy chọn nhưng NÊN có để phát YouTube ổn định).
-  // Cách lấy: đăng nhập youtube.com → F12 → Application → Cookies → copy giá trị.
-  // Có thể để trống, bot vẫn phát được SoundCloud / link trực tiếp.
-  youtubeCookie: process.env.YOUTUBE_COOKIE || null,
+  // Biến YOUTUBE_COOKIE không đọc ở đây nữa (bản 1.0.9): nó được
+  // src/music/fallback.js đọc trực tiếp từ env cho các đường yt-dlp, và
+  // TUYỆT ĐỐI không truyền vào options của thư viện nào (extractor từng
+  // tự dump options kèm cookie vào log).
   maxVolume: parseInt(process.env.MAX_VOLUME || '100', 10),
   // Tắt YouTube khi extractor hỏng/IP bị chặn: bot tự tìm SoundCloud thay thế.
   // Bật lại khi đã sửa: YOUTUBE_ENABLED=true
