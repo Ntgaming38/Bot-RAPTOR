@@ -4,6 +4,26 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.10 — 2026-12-14
+
+**Tình huống:** Botkeep account #2 bị đình chỉ (2026-12-13), Bot-RAPTOR
+down từ 09:28 13/12, kháng nghị chưa có hồi âm. Sư phụ chốt đưa bot lên
+Solare (tài khoản Gen.G_VN), chia đôi gói với TCG_Manager. Nhưng Solare
+chạy cố định `index.js` ở gốc server sau `npm install`, trong khi bot vào
+từ `src/index.js` và chỉ đọc biến `PORT` (mặc định 3000) — còn Pterodactyl
+cấp cổng qua `SERVER_PORT`. Không có file gốc thì server mới không khởi
+động được.
+
+**Cách sửa:**
+- Thêm `index.js` ở gốc repo: nếu chưa có `PORT` mà có `SERVER_PORT` thì
+  gán `PORT = SERVER_PORT`, rồi nạp `src/index.js`. Chạy local/Botkeep
+  (không có `SERVER_PORT`) giữ nguyên hành vi cũ.
+
+**Kiểm chứng:** `node --check index.js` đạt; bộ test harness chạy lại
+xanh (xem dưới). Sau khi trỏ Git Repo Solare vào main: server khởi động,
+bot online ℝ𝔸ℙ𝕋𝕆ℝ#0697, 65 lệnh, MongoDB connected, keep-alive đúng cổng
+được cấp.
+
 ## 1.0.1 — 2026-12-02
 
 **Tình huống:** YouTube đổi cấu trúc trình phát; thư viện phát YouTube cũ
