@@ -12,7 +12,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn } = require('node:child_process');
 const ytdl = require('youtube-dl-exec');
-const { buildYtdlpArgs, resolveYtdlpBinaryPath } = require('./ytdlpBin');
+const { buildYtdlpArgs, resolveYtdlpBinaryPath, YTDLP_EXTRACTOR_ARGS } = require('./ytdlpBin');
 const diag = require('./diag');
 
 const TIMEOUT_MS = 25000;
@@ -73,6 +73,9 @@ async function resolveDirectUrl(query) {
       dumpSingleJson: true,
       noWarnings: true,
       noPlaylist: true,
+      // 1.0.11: cùng client android,web như ống phát (xem ytdlpBin.js) —
+      // client web mặc định không còn trả định dạng tải được.
+      extractorArgs: YTDLP_EXTRACTOR_ARGS,
       ...(cookieFile ? { cookies: cookieFile } : {}),
     });
     const url = pickAudioUrl(info);

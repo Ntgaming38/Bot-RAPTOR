@@ -4,6 +4,30 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.11 — 2026-12-14
+
+**Tình huống:** Sau khi đưa bot lên Solare (1.0.10), `/play` YouTube tìm
+được tên bài, bot vào voice rồi out ra ngay, không có nhạc. Console Solare
+07:41 JST: yt-dlp thất bại 4 lần với lỗi `Requested format is not
+available` (2 video khác nhau) — cả đường lấy metadata lẫn ống phát đều
+dùng client web mặc định của YouTube, client này không còn trả định dạng
+tải được. Không phải lỗi kết nối voice (log không có lỗi voice nào).
+
+**Cách sửa:**
+- Nâng `youtube-dl-exec` ^3.1.14 → ^3.1.20 (kèm `allowScripts` tương ứng)
+  để lấy binary yt-dlp mới nhất.
+- Thêm `--extractor-args youtube:player_client=android,web` cho cả hai
+  đường yt-dlp: ống phát trực tiếp (`buildYtdlpArgs` trong
+  `src/music/ytdlpBin.js`, hằng `YTDLP_EXTRACTOR_ARGS` dùng chung) và lấy
+  metadata (`resolveDirectUrl` trong `src/music/fallback.js` qua option
+  `extractorArgs` của youtube-dl-exec) — client android vẫn trả định dạng
+  cổ điển tải được, web chỉ làm dự phòng.
+
+**Kiểm chứng:** `node --check` các file sửa; bộ test harness chạy lại
+xanh (xem dưới). Kiểm chứng thực tế còn chờ: đồng bộ Solare + restart,
+rồi `/play` một link YouTube và nghe thử trong voice (bot phải ở lại
+phòng và phát ra tiếng, không chỉ nhắn "Đang phát").
+
 ## 1.0.10 — 2026-12-14
 
 **Tình huống:** Botkeep account #2 bị đình chỉ (2026-12-13), Bot-RAPTOR

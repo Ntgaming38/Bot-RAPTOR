@@ -12,6 +12,13 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
+// YouTube (bản vá 1.0.11): client web mặc định không còn trả định dạng tải
+// được cho nhiều video ("Requested format is not available") — client
+// android vẫn trả định dạng cổ điển, dùng trước rồi mới rơi xuống web.
+// Dùng chung cho cả ống phát trực tiếp (buildYtdlpArgs) và đường lấy
+// metadata (resolveDirectUrl trong fallback.js).
+const YTDLP_EXTRACTOR_ARGS = 'youtube:player_client=android,web';
+
 // Tham số cho chế độ PHÁT ỐNG: audio tốt nhất ra stdout ("-o -"), không tải
 // playlist, im lặng tối đa để stdout chỉ có dữ liệu audio.
 function buildYtdlpArgs(url, cookiesPath) {
@@ -23,6 +30,7 @@ function buildYtdlpArgs(url, cookiesPath) {
     '--quiet',
     '--no-warnings',
     '--buffer-size', '16K',
+    '--extractor-args', YTDLP_EXTRACTOR_ARGS,
   ];
   if (cookiesPath) args.push('--cookies', String(cookiesPath));
   return args;
@@ -60,4 +68,4 @@ function resolveYtdlpBinaryPath(pkgDirOverride) {
   }
 }
 
-module.exports = { buildYtdlpArgs, resolveYtdlpBinaryPath, defaultPackageDir };
+module.exports = { buildYtdlpArgs, resolveYtdlpBinaryPath, defaultPackageDir, YTDLP_EXTRACTOR_ARGS };
