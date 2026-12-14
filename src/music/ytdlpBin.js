@@ -25,10 +25,9 @@ const YTDLP_EXTRACTOR_ARGS = 'youtube:player_client=tv_embedded,web';
 
 // Tham số cho chế độ PHÁT ỐNG: audio tốt nhất ra stdout ("-o -"), không tải
 // playlist, im lặng tối đa để stdout chỉ có dữ liệu audio.
-function buildYtdlpArgs(url, cookiesPath) {
+function buildYtdlpArgs(url, cookiesPath, retry = false) {
   const args = [
-    String(url),
-    '-f', 'bestaudio/best',
+    '-f', retry ? 'bestaudio[ext=m4a]/bestaudio/best' : 'bestaudio/best',
     '-o', '-',
     '--no-playlist',
     '--quiet',
@@ -37,6 +36,7 @@ function buildYtdlpArgs(url, cookiesPath) {
     '--extractor-args', YTDLP_EXTRACTOR_ARGS,
   ];
   if (cookiesPath) args.push('--cookies', String(cookiesPath));
+  args.push('--', String(url));
   return args;
 }
 

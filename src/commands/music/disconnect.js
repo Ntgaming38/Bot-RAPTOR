@@ -1,7 +1,7 @@
 const { SlashCommandBuilder } = require('discord.js');
 const { successEmbed, errorEmbed } = require('../../utils/embeds');
 const { getQueue } = require('../../music/helpers');
-const { cancelAloneTimer } = require('../../music/voiceGuard');
+const { cancelAloneTimer, leaveVoice } = require('../../music/voiceGuard');
 
 module.exports = {
   group: 'nhạc',
@@ -17,7 +17,7 @@ module.exports = {
     }
     try {
       cancelAloneTimer(interaction.guildId);
-      if (queue?.delete) queue.delete();
+      if (queue?.delete) leaveVoice(queue, 'Người nghe dùng /disconnect.');
       await interaction.reply({ embeds: [successEmbed('👋 Đã rời kênh voice.')] });
     } catch (e) {
       await interaction.reply({ embeds: [errorEmbed('Không rời được: ' + e.message)], ephemeral: true });

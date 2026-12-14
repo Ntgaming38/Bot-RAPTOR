@@ -469,7 +469,7 @@ function mount(app) {
   app.get('/dashboard/api/owner/music-diag', async (req, res) => {
     if (!(await requireOwner(req, res))) return;
     const errors = musicDiag.recentMusicEvents(100)
-      .filter((e) => e && (e.type === 'playerError' || e.type === 'error' || e.type === 'stream-dead'))
+      .filter((e) => e && ['playerError', 'error', 'stream-dead', 'disconnect', 'fallback'].includes(e.type))
       .slice(-5)
       .reverse();
     res.json(errors);

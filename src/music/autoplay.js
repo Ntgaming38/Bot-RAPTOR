@@ -1,4 +1,4 @@
-// Tự phát nối tiếp (/autoplay): khi hàng chờ cạn (sự kiện Empty ở index.js)
+// Tự phát nối tiếp (/autoplay): khi hàng chờ cạn (EmptyQueue trong voiceGuard.js)
 // mà server đang BẬT chế độ này, bot tự tìm bài liên quan tới bài vừa nghe
 // (cùng máy tìm với gợi ý liên quan trong suggest.js) và phát tiếp — miễn là
 // vẫn còn người thật trong kênh voice. Trạng thái bật/tắt lưu theo server ở
@@ -64,10 +64,13 @@ async function tryAutoplay(client, queue) {
     const recent = history.recentUrls(entries, 10);
     const pick = related.find((t) => t?.url && !recent.has(t.url));
     if (!pick) return false; // không có bài liên quan mới — dừng, không tính là lỗi
+    // Khi tìm xong có thể đã có người gọi bài mới hoặc dùng /disconnect.
+    if (queue.deleted || queue.isPlaying() || queue.tracks.size || !countHumans(queue)) return false;
     const textChannel = queue.metadata?.channel || null;
     await playUrl(player, {
       voiceChannel: queue.channel,
       url: pick.url,
+      knownTrack: pick,
       requestedBy: client?.user || undefined,
       textChannel,
       guildId,

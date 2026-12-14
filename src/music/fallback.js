@@ -10,10 +10,11 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { spawn } = require('node:child_process');
+const childProcess = require('node:child_process');
 const ytdl = require('youtube-dl-exec');
 const { buildYtdlpArgs, resolveYtdlpBinaryPath, YTDLP_EXTRACTOR_ARGS } = require('./ytdlpBin');
 const diag = require('./diag');
+const { redactText } = require('../utils/redact');
 
 const TIMEOUT_MS = 25000;
 
@@ -66,83 +67,97 @@ function pickAudioUrl(info) {
   return (prog || audio[audio.length - 1]).url;
 }
 
-async function resolveDirectUrl(query) {
-  const job = (async () => {
-    const cookieFile = ensureCookieFile();
-    const info = await ytdl(String(query).trim(), {
-      dumpSingleJson: true,
-      noWarnings: true,
-      noPlaylist: true,
-      // 1.0.12: cùng client tv_embedded,web như ống phát (xem ytdlpBin.js) —
-      // android (1.0.11) chỉ trả storyboard, không có audio.
-      extractorArgs: YTDLP_EXTRACTOR_ARGS,
-      ...(cookieFile ? { cookies: cookieFile } : {}),
-    });
-    const url = pickAudioUrl(info);
-    if (!url) throw new Error('No results');
-    return {
-      url,
-      title: info.title || null,
-      author: info.artist || info.uploader || null,
-      duration: info.duration_string || (info.duration ? `${Math.floor(info.duration / 60)}:${String(Math.floor(info.duration % 60)).padStart(2, '0')}` : null),
-      thumbnail: info.thumbnail || null,
-    };
-  })();
-  const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('fallback timeout')), TIMEOUT_MS));
-  return Promise.race([job, timeout]);
+async function resolveDirectUrl(query, { metadataOnly = false } = {}) {
+  const cookieFile = ensureCookieFile();
+  const info = await ytdl(String(query).trim(), {
+    dumpSingleJson: true,
+    noWarnings: true,
+    noPlaylist: true,
+    extractorArgs: YTDLP_EXTRACTOR_ARGS,
+    // Vẫn lấy tên bài để tìm bản thay thế nếu YouTube không trả audio.
+    ...(metadataOnly ? { ignoreNoFormatsError: true } : {}),
+    ...(cookieFile ? { cookies: cookieFile } : {}),
+  }, { timeout: TIMEOUT_MS, killSignal: 'SIGKILL' });
+  const url = pickAudioUrl(info);
+  if (metadataOnly ? !info?.title : !url) throw new Error('No results');
+  return {
+    url,
+    title: info.title || null,
+    author: info.artist || info.uploader || null,
+    duration: info.duration_string || (info.duration ? `${Math.floor(info.duration / 60)}:${String(Math.floor(info.duration % 60)).padStart(2, '0')}` : null),
+    thumbnail: info.thumbnail || null,
+  };
 }
 
-// ── Đường ống yt-dlp (bản vá 1.0.8) ─────────────────────────────────────────
-// Link audio trực tiếp của googlevideo chết ngay trong tầng HTTP của
-// discord-player trên host này (nghi vấn undici HeadersOverflow với endpoint
-// Google) trong khi link SoundCloud phát bình thường. Cách né: để yt-dlp
-// (tiến trình riêng, tầng mạng riêng) tải audio và ĐỔ VÀO ỐNG — discord-player
-// chỉ nhận Readable qua hook onBeforeCreateStream (xem src/index.js), không
-// còn tự đi lấy dữ liệu từ googlevideo nữa.
-//
-// Trả Readable (stdout của yt-dlp) hoặc null nếu không spawn được — bên gọi
-// thấy null thì rơi xuống đường cũ (extractor / link trực tiếp).
-function createYtdlpStream(youtubeUrl) {
-  const url = String(youtubeUrl || '').trim();
-  try {
-    if (!url) return null;
+// Chờ dữ liệu ở chế độ paused. Đưa phần đọc thử về đầu để FFmpeg nhận đủ
+// header của tệp. Chỉ lấy stdout của tiến trình chưa qua bước xác minh này
+// sẽ khiến một luồng 0 byte bị hiểu nhầm là đã phát hết bài.
+function createYtdlpStream(url, { retry = false, signal, guildId, title } = {}) {
+  return new Promise((resolve, reject) => {
+    signal?.throwIfAborted();
     const bin = resolveYtdlpBinaryPath();
-    if (!bin) {
-      diag.logMusicEvent({ type: 'stream-dead', url, source: 'ytdlp-pipe', detail: 'Không tìm thấy binary yt-dlp trong gói youtube-dl-exec' });
-      return null;
-    }
-    const args = buildYtdlpArgs(url, cookiesFilePath());
-    const child = spawn(bin, args, { stdio: ['ignore', 'pipe', 'pipe'] });
-    const stream = child.stdout;
-    let killed = false;
-    const kill = () => {
-      if (killed) return;
-      killed = true;
-      try { child.kill('SIGKILL'); } catch {}
-    };
-    // Stream bị hủy/đóng (skip bài, dừng phát, hết bài...) -> giết yt-dlp ngay
-    // để không còn tiến trình tải mồ côi.
-    if (stream) {
-      stream.once('close', kill);
-      stream.once('error', kill);
-    }
-    // Nuốt stderr (giữ ~200 ký tự cuối cho chẩn đoán) để ống stderr không tắc.
-    let tail = '';
-    child.stderr?.on('data', (d) => { tail = (tail + String(d)).slice(-200); });
-    child.on('error', (e) => {
-      diag.logMusicEvent({ type: 'stream-dead', url, source: 'ytdlp-pipe', detail: `spawn yt-dlp lỗi: ${e?.message || e}` });
-      try { stream.destroy(e instanceof Error ? e : new Error(String(e))); } catch {}
+    if (!bin) throw new Error('Thiếu chương trình yt-dlp');
+    const child = childProcess.spawn(bin, buildYtdlpArgs(url, cookiesFilePath(), retry), {
+      stdio: ['ignore', 'pipe', 'pipe'],
     });
-    child.on('exit', (code) => {
-      if (code && code !== 0) {
-        diag.logMusicEvent({ type: 'stream-dead', url, source: 'ytdlp-pipe', detail: `yt-dlp thoát mã ${code}${tail ? `: ${tail.trim()}` : ''}` });
+    const stream = child.stdout;
+    let tail = '';
+    let ready = false;
+    let stopped = false;
+    const timer = setTimeout(() => fail('Quá thời gian chờ dữ liệu âm thanh'), TIMEOUT_MS);
+    const abort = () => ready ? stop() : fail('Đã dừng phát');
+
+    function stop() {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', abort);
+      if (stopped) return;
+      stopped = true;
+      stream.destroy();
+      if (child.exitCode === null && !child.signalCode) child.kill('SIGKILL');
+    }
+
+    function fail(reason) {
+      if (stopped) return;
+      stop();
+      const message = redactText(reason).replace(/https?:\/\/\S+/gi, '[link]');
+      if (!ready) return reject(new Error(message));
+      diag.logMusicEvent({ type: 'stream-dead', guildId, title, url, source: 'ytdlp-pipe', detail: message });
+    }
+
+    function onReadable() {
+      const head = stream.read(16 * 1024);
+      if (!head) return;
+      if (/^\s*(?:<!doctype|<html|ERROR:)/i.test(head.toString('utf8', 0, 64))) {
+        return fail('Nguồn trả về trang lỗi thay cho âm thanh');
+      }
+      stream.removeListener('readable', onReadable);
+      stream.unshift(head);
+      clearTimeout(timer);
+      ready = true;
+      resolve(stream);
+    }
+
+    signal?.addEventListener('abort', abort, { once: true });
+    child.stderr.on('data', data => { tail = (tail + data).slice(-800); });
+    child.once('error', error => fail(error.message));
+    stream.once('error', error => fail(error.message));
+    stream.on('readable', onReadable);
+    stream.once('close', () => {
+      if (stream.readableEnded) return;
+      if (ready) stop();
+      else fail('Ống âm thanh bị đóng trước khi phát');
+    });
+    child.once('close', (code, exitSignal) => {
+      if (stopped) return;
+      if (code !== 0 || !ready) {
+        const error = tail.split(/\r?\n/).find(line => line.includes('ERROR:'));
+        fail(error || tail.trim() || `yt-dlp không có âm thanh (mã ${code ?? exitSignal})`);
+      } else {
+        clearTimeout(timer);
+        signal?.removeEventListener('abort', abort);
       }
     });
-    return stream;
-  } catch (e) {
-    diag.logMusicEvent({ type: 'stream-dead', url, source: 'ytdlp-pipe', detail: e?.message || String(e) });
-    return null;
-  }
+  });
 }
 
 // Dựng 1 Track discord-player từ metadata yt-dlp (resolveDirectUrl) — url của

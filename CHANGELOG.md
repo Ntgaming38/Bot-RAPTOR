@@ -4,6 +4,30 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.13 — 2026-12-14
+
+**Tình huống.** Bot tìm thấy tên bài YouTube và vào voice, nhưng luồng
+yt-dlp có thể kết thúc mà chưa trả dữ liệu. discord-player 7.2.0 mặc định
+rời phòng ngay khi hết bài. RAPTOR nghe nhầm sự kiện `Empty` nên bộ đếm
+60 giây và tự phát nối tiếp không chạy.
+
+**Cách sửa**
+
+- Dùng `EmptyQueue`, tắt cơ chế rời ngay của thư viện và để RAPTOR chờ
+  60 giây khi hết bài hoặc hết người nghe. Bài mới hủy bộ đếm của hàng
+  chờ trống. Lệnh `/disconnect` vẫn rời ngay.
+- Giữ cấu hình YouTube của 1.0.12. Đọc thử đầu luồng trước khi giao cho
+  FFmpeg, thử lại một lần ưu tiên M4A khi mở luồng lỗi. Khi có tên bài,
+  tìm bản gần khớp trên SoundCloud, đối chiếu thời lượng nếu có và báo
+  nguồn thực tế cho người nghe. Không thêm bài thay thế lần thứ hai.
+- Ghi lỗi từng lần tải và lý do rời phòng vào nhật ký nhạc trên Dashboard.
+  Đồng bộ `package-lock.json` với `youtube-dl-exec` 3.1.20.
+
+**Kiểm chứng.** Chạy `npm test` với hàng chờ discord-player 7.2.0 và
+kết nối voice giả lập. Thử thêm lệnh `/play` với nguồn thử báo lỗi định
+dạng ở lượt đầu và trả WebM ở lượt sau. FFmpeg giải mã đủ 3 giây PCM.
+Cần xác nhận khả năng tải video YouTube thật từ mạng Solare và nghe trên Discord.
+
 ## 1.0.12 — 2026-12-14
 
 **Tình huống:** 1.0.11 không sửa được `/play` YouTube. Sư phụ thử

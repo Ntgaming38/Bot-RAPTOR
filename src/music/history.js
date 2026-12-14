@@ -4,6 +4,7 @@
 // Lệnh /history đọc từ kho này; nút `historyplay:<idx>` được
 // events/interactionCreate.js chuyển về handlePlayButton ở đây.
 
+const { MessageFlags } = require('discord.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const { writeJsonAtomic, readJson } = require('../utils/jsonStore');
@@ -138,18 +139,20 @@ async function handlePlayButton(interaction, client) {
   if (!player) {
     return interaction.reply({ embeds: [errorEmbed('Player nhạc chưa khởi tạo.')], ephemeral: true }).catch(() => {});
   }
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   try {
     await playUrl(player, {
       voiceChannel: vc,
       url: entry.url,
+      knownTrack: entry,
       requestedBy: interaction.user,
       textChannel: interaction.channel,
       guildId: interaction.guildId,
     });
-    await interaction.reply({ content: `🎶 Đã thêm **${truncate(entry.title, 100)}** vào hàng chờ`, ephemeral: true }).catch(() => {});
+    await interaction.editReply({ content: `🎶 Đã thêm **${truncate(entry.title, 100)}** vào hàng chờ` }).catch(() => {});
   } catch (e) {
     console.error('[historyplay]', e?.message);
-    await interaction.reply({ embeds: [errorEmbed(friendlyPlayError(e))], ephemeral: true }).catch(() => {});
+    await interaction.editReply({ embeds: [errorEmbed(friendlyPlayError(e))] }).catch(() => {});
   }
 }
 

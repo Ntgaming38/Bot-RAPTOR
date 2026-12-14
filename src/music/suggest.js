@@ -12,7 +12,7 @@
 //   nút    `musicadd:<nonce>:<idx>` → handleAddButton
 
 const crypto = require('node:crypto');
-const { ActionRowBuilder, StringSelectMenuBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
+const { ActionRowBuilder, StringSelectMenuBuilder, ButtonBuilder, ButtonStyle, MessageFlags } = require('discord.js');
 const { QueryType } = require('discord-player');
 const { embed, errorEmbed } = require('../utils/embeds');
 const { playerOf, friendlyPlayError, trackTitle, isYoutubeExtractorDead } = require('./helpers');
@@ -75,8 +75,7 @@ function relaxedQueries(query, failedEngine) {
 
 // Phân loại URL để playUrl chọn đường phát (hàm thuần — có test):
 //  'soundcloud' → phát thẳng bằng engine SoundCloud
-//  'youtube'    → KHÔNG đưa cho extractor (đang chết trên host): resolve qua
-//                 yt-dlp lấy link trực tiếp trước, hỏng mới quay về AUTO
+//  'youtube'    → tạo track giữ URL gốc, lấy âm thanh khi đến lượt
 //  'auto'       → QueryType.AUTO như cũ
 const SC_URL_RE = /(soundcloud\.com|snd\.sc)/i;
 const YT_URL_RE = /(youtube\.com|youtu\.be|music\.youtube\.com)/i;
@@ -145,6 +144,7 @@ function snapshotTrack(t) {
 }
 
 function sourceLabelOf(track, fallback) {
+  if (track?.bridgedTrack?.source === 'soundcloud') return 'SoundCloud (thay thế YouTube)';
   const id = String(track?.extractor?.identifier || '').toLowerCase();
   if (id.includes('soundcloud')) return 'SoundCloud';
   if (id.includes('youtube')) return 'YouTube';
@@ -157,17 +157,8 @@ function engineLabel(engine) {
   return 'nguồn khác';
 }
 
-// Phát 1 URL, chọn đường theo nguồn của URL (engineForUrl):
-//  - SoundCloud: engine SOUNDCLOUD thẳng (AUTO sẽ đụng cả extractor YouTube
-//    đã chết và có thể bị nó kéo fail "Cancelled").
-//  - YouTube: yt-dlp lấy metadata -> dựng Track (url giữ link YouTube gốc) ->
-//    phát Track; lúc track chạy, hook onBeforeCreateStream cấp ỐNG yt-dlp
-//    (bản vá 1.0.8). Dựng/phát Track hỏng -> phát link audio trực tiếp bằng
-//    AUTO như cũ; yt-dlp hỏng hẳn -> phát link gốc bằng AUTO như cũ.
-//  - Còn lại: AUTO như cũ.
-// Kèm áp volume mặc định của server khi là phiên mới (cùng logic với đường
-// phát trực tiếp trong play.js).
-async function playUrl(player, { voiceChannel, url, requestedBy, textChannel, guildId }) {
+// Hàng chờ chỉ chứa link gốc. Luồng YouTube được mở khi thực sự đến lượt.
+async function playUrl(player, { voiceChannel, url, requestedBy, textChannel, guildId, knownTrack }) {
   let wasActive = false;
   try {
     const q0 = player.nodes?.get?.(guildId);
@@ -185,52 +176,23 @@ async function playUrl(player, { voiceChannel, url, requestedBy, textChannel, gu
       }
     } catch {}
   };
+  const options = { nodeOptions: { metadata: { channel: textChannel } }, requestedBy };
+  let target = url;
   if (kind === 'youtube') {
-    try {
-      const { resolveDirectUrl, makeYtdlpTrack } = require('./fallback');
-      const direct = await resolveDirectUrl(url);
-      const track = makeYtdlpTrack(player, url, direct, requestedBy);
-      if (track) {
-        try {
-          const res = await player.play(voiceChannel, track, {
-            nodeOptions: { metadata: { channel: textChannel } },
-            requestedBy,
-          });
-          await applyVolume(res);
-          return res;
-        } catch (e) {
-          console.error('[playUrl] phát track ống yt-dlp lỗi, quay về link trực tiếp:', e?.message);
-        }
-      }
-      if (direct?.url) {
-        const res = await player.play(voiceChannel, direct.url, {
-          nodeOptions: { metadata: { channel: textChannel } },
-          requestedBy,
-          searchEngine: QueryType.AUTO,
-        });
-        await applyVolume(res);
-        return res;
-      }
-    } catch (e) {
-      console.error('[playUrl] yt-dlp resolve lỗi, phát link gốc:', e?.message);
-    }
+    const { youtubeTrack } = require('./youtube');
+    target = await youtubeTrack(player, url, requestedBy, guildId, knownTrack);
+  } else {
+    options.searchEngine = kind === 'soundcloud' ? QueryType.SOUNDCLOUD : QueryType.AUTO;
   }
-  let playTarget = url;
-  let searchEngine = QueryType.AUTO;
-  if (kind === 'soundcloud') {
-    searchEngine = QueryType.SOUNDCLOUD;
-  }
-  const res = await player.play(voiceChannel, playTarget, {
-    nodeOptions: { metadata: { channel: textChannel } },
-    requestedBy,
-    searchEngine,
-  });
+  const res = await player.play(voiceChannel, target, options);
+  if (res.track?.raw?.playbackError) throw new Error(res.track.raw.playbackError);
   await applyVolume(res);
   return res;
 }
 
 // Embed "🎶 Đã thêm vào hàng chờ" — cùng format với play.js
 function addedEmbed(track, { label, footerUser, note } = {}) {
+  track = track?.bridgedTrack || track;
   const lines = [
     `**${track?.cleanTitle || track?.title || 'Bài hát'}**`,
     `Tác giả: ${track?.author || '?'}`,
@@ -303,6 +265,7 @@ async function autoPlayFirst(client, nonce) {
     const res = await playUrl(player, {
       voiceChannel: vc,
       url: first.url,
+      knownTrack: first,
       requestedBy: entry.requester,
       textChannel: entry.textChannel,
       guildId: entry.guildId,
@@ -353,6 +316,7 @@ async function handlePickSelect(interaction, client) {
     const res = await playUrl(player, {
       voiceChannel: vc,
       url: picked.url,
+      knownTrack: picked,
       requestedBy: interaction.user,
       textChannel: interaction.channel,
       guildId: entry.guildId,
@@ -425,6 +389,7 @@ async function handleKeywordPlay(interaction, client, { channel, resolved }) {
       const res = await playUrl(player, {
         voiceChannel: channel,
         url: tracks[0].url,
+        knownTrack: tracks[0],
         requestedBy: interaction.user,
         textChannel: interaction.channel,
         guildId: interaction.guildId,
@@ -525,23 +490,27 @@ async function handleAddButton(interaction, client) {
   if (!player) {
     return interaction.reply({ embeds: [errorEmbed('Player nhạc chưa khởi tạo.')], ephemeral: true }).catch(() => {});
   }
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   try {
     await playUrl(player, {
       voiceChannel: vc,
       url: picked.url,
+      knownTrack: picked,
       requestedBy: interaction.user,
       textChannel: interaction.channel,
       guildId: interaction.guildId,
     });
-    await interaction.reply({ content: `🎶 Đã thêm **${truncate(picked.title, 100)}** vào hàng chờ`, ephemeral: true }).catch(() => {});
+    await interaction.editReply({ content: `🎶 Đã thêm **${truncate(picked.title, 100)}** vào hàng chờ` }).catch(() => {});
   } catch (e) {
     console.error('[musicadd]', e?.message);
-    await interaction.reply({ embeds: [errorEmbed(friendlyPlayError(e))], ephemeral: true }).catch(() => {});
+    await interaction.editReply({ embeds: [errorEmbed(friendlyPlayError(e))] }).catch(() => {});
   }
 }
 
 module.exports = {
   handleKeywordPlay,
+  addedEmbed,
+  sourceLabelOf,
   tryRelaxedSuggestions,
   handlePickSelect,
   handleAddButton,

@@ -1,8 +1,66 @@
 // Tự động rời voice khi không còn ai (kèm thời gian chờ để người ta quay lại).
-// Discord rate-limit rename... không liên quan — đây chỉ là timer rời kênh.
+const { GuildQueueEvent } = require('discord-player');
+const { logMusicEvent } = require('./diag');
 
 const ALONE_TIMEOUT_MS = 60_000;
 const timers = new Map(); // guildId -> timeout
+const leaveReasons = new WeakMap();
+
+function leaveVoice(queue, reason) {
+  leaveReasons.set(queue, reason);
+  queue.delete();
+}
+
+function registerVoiceGuard(client, musicPersist, autoplay) {
+  const { player } = client;
+  const idleTimers = new WeakMap();
+
+  function cancelIdle(queue) {
+    clearTimeout(idleTimers.get(queue));
+    idleTimers.delete(queue);
+  }
+
+  // discord-player 7 mặc định ngắt kết nối ngay khi hết bài hoặc hết người.
+  // Dùng chung chính sách này cho /play, playlist, lịch sử và khôi phục.
+  player.events.on(GuildQueueEvent.QueueCreate, (queue) => {
+    queue.options.leaveOnEnd = false;
+    queue.options.leaveOnEmpty = false;
+    queue.options.leaveOnEndCooldown = ALONE_TIMEOUT_MS;
+    queue.options.leaveOnEmptyCooldown = ALONE_TIMEOUT_MS;
+  });
+  player.events.on(GuildQueueEvent.AudioTrackAdd, cancelIdle);
+  player.events.on(GuildQueueEvent.AudioTracksAdd, cancelIdle);
+  player.events.on(GuildQueueEvent.PlayerStart, cancelIdle);
+  player.events.on(GuildQueueEvent.QueueDelete, (queue) => {
+    cancelIdle(queue);
+    cancelAloneTimer(queue.guild.id);
+    logMusicEvent({
+      type: 'disconnect', guildId: queue.guild.id,
+      detail: leaveReasons.get(queue) || 'Hàng chờ đã đóng hoặc bot mất kết nối voice.',
+    });
+    leaveReasons.delete(queue);
+  });
+  player.events.on(GuildQueueEvent.ConnectionDestroyed, (queue) => {
+    logMusicEvent({ type: 'disconnect', guildId: queue.guild.id, detail: 'Kết nối voice bị hủy.' });
+  });
+  player.events.on(GuildQueueEvent.EmptyQueue, async (queue) => {
+    const gid = queue.guild.id;
+    if (queue.deleted || player.nodes.get(gid) !== queue || idleTimers.has(queue)) return;
+    musicPersist.clear(gid);
+    const timer = setTimeout(() => {
+      if (idleTimers.get(queue) !== timer) return;
+      idleTimers.delete(queue);
+      if (player.nodes.get(gid) !== queue || queue.isPlaying() || queue.tracks.size || queue.currentTrack) return;
+      leaveVoice(queue, 'Hàng chờ đã trống 60 giây.');
+    }, ALONE_TIMEOUT_MS);
+    timer.unref?.();
+    idleTimers.set(queue, timer);
+    const started = await autoplay.tryAutoplay(client, queue).catch(() => false);
+    if (idleTimers.get(queue) !== timer) return;
+    if (started) return cancelIdle(queue);
+    queue.metadata?.channel?.send('📭 Hết nhạc. Bot sẽ rời phòng sau 60 giây nếu chưa có bài mới.').catch(() => {});
+  });
+}
 
 function aloneTimerKey(guildId) {
   return `alone:${guildId}`;
@@ -44,7 +102,7 @@ function watchAlone(client, guild) {
         })();
         if (!stillAlone) return;
         const textCh = queue?.metadata?.channel;
-        if (queue?.delete) queue.delete();
+        if (queue?.delete) leaveVoice(queue, 'Phòng voice không còn người nghe trong 60 giây.');
         textCh?.send?.('👋 Không còn ai trong voice nên bot out nhé!')?.catch?.(() => {});
       } catch {}
     }, ALONE_TIMEOUT_MS)
@@ -52,4 +110,4 @@ function watchAlone(client, guild) {
   if (timers.get(aloneTimerKey(gid))?.unref) timers.get(aloneTimerKey(gid)).unref();
 }
 
-module.exports = { watchAlone, cancelAloneTimer, ALONE_TIMEOUT_MS };
+module.exports = { registerVoiceGuard, leaveVoice, watchAlone, cancelAloneTimer, ALONE_TIMEOUT_MS };

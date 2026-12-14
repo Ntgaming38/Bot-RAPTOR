@@ -9,9 +9,10 @@
 
 const path = require('node:path');
 const { writeJsonAtomic, readJson } = require('../utils/jsonStore');
+const { redactText } = require('../utils/redact');
 
 const CAP = 100;
-const TYPES = new Set(['attempt', 'playerError', 'error', 'empty-leave', 'stream-dead']);
+const TYPES = new Set(['attempt', 'playerError', 'error', 'empty-leave', 'stream-dead', 'disconnect', 'fallback']);
 const DEFAULT_FILE = path.join(__dirname, '..', '..', 'data', 'music-diag.json');
 // MUSIC_DIAG_FILE: đổi đường file qua env (kiểm thử / môi trường lạ).
 let filePath = process.env.MUSIC_DIAG_FILE || DEFAULT_FILE;
@@ -20,6 +21,23 @@ function cleanStr(v, max) {
   if (v == null) return null;
   const s = String(v).replace(/\s+/g, ' ').trim();
   return s ? s.slice(0, max) : null;
+}
+
+function cleanUrl(input) {
+  const text = cleanStr(input, 500);
+  if (!text || !/^https?:/i.test(text)) return text;
+  try {
+    const url = new URL(text);
+    const id = url.searchParams.get('v');
+    url.search = '';
+    url.hash = '';
+    url.username = '';
+    url.password = '';
+    if (id && /(^|\.)youtube\.com$/i.test(url.hostname)) url.searchParams.set('v', id);
+    return url.href;
+  } catch {
+    return null;
+  }
 }
 
 // Ghi 1 sự kiện. entry: { type, guildId, title, url, source, detail }.
@@ -34,9 +52,9 @@ function logMusicEvent(entry) {
       type,
       guildId: entry.guildId != null ? String(entry.guildId) : null,
       title: cleanStr(entry.title, 200),
-      url: cleanStr(entry.url, 500),
+      url: cleanUrl(entry.url),
       source: cleanStr(entry.source, 60),
-      detail: cleanStr(entry.detail, 300),
+      detail: cleanStr(redactText(entry.detail).replace(/https?:\/\/\S+/gi, '[link]'), 300),
     };
     const cur = readJson(filePath, []);
     const list = Array.isArray(cur) ? cur : [];
