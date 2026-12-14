@@ -15,6 +15,13 @@ module.exports = {
   data: new SlashCommandBuilder().setName('skip').setDescription('Bỏ qua bài đang phát'),
   async execute(interaction, client) {
     if (!(await require('../../music/helpers').requireSameVoice(interaction))) return;
+    const st = await require('../../utils/commandPolicy').readPolicy(interaction.guildId);
+    const room = require('../../music/room');
+    if (!st) return interaction.reply({ content: 'Chưa đọc được cấu hình nhạc.', flags: MessageFlags.Ephemeral });
+    if ((st.musicDjRoleId || st.musicVote) && !room.privileged(interaction, st)) {
+      if (!await require('../../utils/commandPolicy').allowed(interaction, client, 'voteskip')) return;
+      return require('./voteskip').execute(interaction, client);
+    }
     const queue = getQueue(interaction, client);
     if (!queue || !(queue.currentTrack || queue.current)) {
       return interaction.reply({ embeds: [errorEmbed('Không có gì đang phát.')], flags: MessageFlags.Ephemeral });

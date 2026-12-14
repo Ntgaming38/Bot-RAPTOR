@@ -41,7 +41,8 @@ async function allowed(i, client, name) {
     const st = await readPolicy(i.guildId);
     if (!st && !['diagnose', 'botstatus', 'musiccheck', 'disconnect', 'errorlog'].includes(name)) {
       why = 'Chưa đọc được cấu hình server. Hãy thử lại sau vài giây.';
-    } else why = reason(st, cmd);
+    } else why = reason(st, cmd) || require('../music/room').restriction(i, name, st);
+    if (name === 'sleep' && st?.disabledCommands?.includes('disconnect')) why = 'Lệnh ngắt kết nối đang tắt.';
   }
   if (!why) return true;
   await i.reply({ content: why, flags: MessageFlags.Ephemeral });

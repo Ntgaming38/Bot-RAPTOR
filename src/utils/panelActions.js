@@ -6,7 +6,7 @@ const flags = MessageFlags.Ephemeral;
 
 // Chỉ chuyển tiếp các thao tác đã khai báo. Lệnh quản trị có tham số đối
 // tượng/kênh/role dùng liên kết slash để Discord tự kiểm tra và nhập liệu.
-const direct = new Set(['previous', 'pause', 'resume', 'queue', 'skip', 'shuffle', 'history', 'lyrics', 'nowplaying',
+const direct = new Set(['voteskip', 'previous', 'pause', 'resume', 'queue', 'skip', 'shuffle', 'history', 'lyrics', 'nowplaying',
   'musiccheck', 'musicstats', 'botstatus', 'errorlog', 'diagnose', 'changelog',
   'rank', 'roll', 'quests', 'colors', 'uptime', 'ping', 'botinfo', 'serverinfo', 'userinfo', 'avatar']);
 const confirm = new Set(['disconnect', 'clearqueue']);
@@ -16,6 +16,7 @@ const subcommands = new Map([
   ['ai', ['status', 'on', 'off', 'reset']], ['leaderboard', ['show']],
 ]);
 const inputs = new Map([
+  ['sleep', ['minutes', 'Hẹn giờ ngủ', 'Nhập 1–720 phút, 0 để hủy', 3]],
   ['play', ['song', 'Phát nhạc', 'Tên bài hoặc liên kết YouTube, SoundCloud', 500]],
   ['volume', ['volume', 'Âm lượng', 'Nhập số từ 0 đến ' + config.maxVolume, 4]],
   ['seek', ['time', 'Tua nhạc', 'Ví dụ 01:25 hoặc 85 giây (nhập 85)', 12]],
@@ -103,6 +104,10 @@ async function handle(i, client, id = i.customId) {
     const [key, , , max] = spec;
     let raw = i.fields.getTextInputValue(key).trim();
     if (!raw || raw.length > max) return deny();
+    if (key === 'minutes') {
+      if (!/^\d+$/.test(raw) || Number(raw) > 720) return i.reply({ flags, content: spec[2] });
+      raw = Number(raw);
+    }
     if (['volume', 'position'].includes(key)) {
       if (!/^\d+$/.test(raw) || (key === 'volume' ? Number(raw) > config.maxVolume : Number(raw) < 1)) {
         return i.reply({ flags, content: spec[2] });

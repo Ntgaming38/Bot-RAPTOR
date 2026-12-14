@@ -54,3 +54,79 @@ test('board ignores other channels and bots, and requires voice before searching
   assert.equal(await board.request(msg, st), true);
   assert.equal(replies, 1);
 });
+
+const room = require('../src/music/room');
+test('DJ policy protects controls, permits requests and lets administrators manage music', () => {
+  const st = { musicDjRoleId: 'dj' };
+  assert.match(room.restriction({}, 'disconnect', st), /DJ/);
+  assert.equal(room.restriction({}, 'play', st), null);
+  assert.equal(room.restriction({ member: { roles: { cache: new Set(['dj']) } } }, 'pause', st), null);
+  assert.equal(room.restriction({ memberPermissions: { has: p => p === P.ManageGuild } }, 'sleep', st), null);
+});
+test('skip needs a strict majority, without bots, duplicate voters, outsiders or prior votes', async () => {
+  let skips = 0;
+  const q = { currentTrack: {}, node: { skip() { skips++; } },
+    channel: { members: new Map(['1','2','3','4','bot'].map(id => [id, { id, user: { bot: id === 'bot' } }])) } };
+  for (const id of ['1','1','bot','x','2']) await room.vote(q, id);
+  assert.equal(skips, 0);
+  q.currentTrack = {};
+  assert.match(await room.vote(q, '3'), /1\/3/);
+  q.channel.members.delete('4');
+  await Promise.all([room.vote(q, '1'), room.vote(q, '2')]);
+  assert.equal(skips, 1);
+  room.reset(q);
+  assert.match(await room.vote(q, '1'), /1\/2/);
+});
+test('queue checks canonical YouTube URLs, batches and member caps before inserting', t => {
+  const song = url => ({ url, requestedBy: { id: '1' } });
+  const st = { musicMemberLimit: 2 }, list = [song('https://a.com/foo')];
+  const q = { guild: { id: 'g' }, currentTrack: song('https://youtu.be/abc?t=20'), tracks: { toArray: () => list }, addTrack(t) { list.push(t); } };
+  t.mock.method(settings, 'lastKnown', () => st);
+  room.install(q);
+  assert.throws(() => q.addTrack(song('https://music.youtube.com/watch?v=abc')), /đang phát/);
+  assert.throws(() => q.addTrack({ tracks: [song('b'),song('c')] }), /tối đa/);
+  q.addTrack(song('b'));
+  assert.equal(list.length, 2);
+  assert.throws(() => q.addTrack(song('c')), /tối đa/);
+  room.guardTracks(q, song('b'), { musicPreventDuplicates: false, musicMemberLimit: 0 });
+});
+test('sleep cancels, respects replacement sessions, and clears the snapshot on intentional exit', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 100 });
+  let left = 0, cleared = 0;
+  const q = { guild: { id: 'g' }, delete() { left++; } };
+  let current = q;
+  const client = { player: { nodes: { get: () => current } } };
+  t.mock.method(require('../src/utils/musicPersist'), 'clear', async () => { cleared++; return true; });
+  room.sleep(client, q, 200);
+  room.sleep(client, q, 0);
+  t.mock.timers.tick(100);
+  room.sleep(client, q, 300);
+  current = {};
+  t.mock.timers.tick(100);
+  assert.equal(left, 0);
+  current = q;
+  room.sleep(client, q, 400);
+  t.mock.timers.tick(100);
+  assert.equal(left, 1);
+  assert.equal(cleared, 1);
+});
+test('24/7 suppresses idle disconnect, but turning it off restores the normal delay', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let left = 0;
+  const st = { musicStay: true };
+  t.mock.method(settings, 'lastKnown', () => st);
+  const guild = { id: 'other', members: {} };
+  const q = { guild, options: {}, tracks: { size: 0 }, isPlaying: () => false, delete: () => { left++; } };
+  const events = new (require('node:events').EventEmitter)();
+  const client = { player: { nodes: { get: () => q }, events } };
+  const guard = require('../src/music/voiceGuard');
+  guard.registerVoiceGuard(client, { clear() {} }, { tryAutoplay: async () => false });
+  events.emit('emptyQueue', q);
+  await Promise.resolve();
+  t.mock.timers.tick(60000);
+  assert.equal(left, 0);
+  st.musicStay = false;
+  guard.resumeTimers(client, guild);
+  t.mock.timers.tick(60000);
+  assert.equal(left, 1);
+});

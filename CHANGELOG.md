@@ -4,6 +4,12 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.18 — 2026-12-14 · Quyền phòng nhạc và hẹn giờ
+
+- #27–29 · /musicsettings chọn vai trò DJ và chế độ biểu quyết. /voteskip đếm quá nửa số thành viên thật đang ở cùng kênh, mỗi người một phiếu mỗi bài. /sleep 1–720 phút, 0 để hủy. Lưu hạn cùng hàng chờ để tránh phát lại khi quá giờ.
+- #33, #36, #37 · Kiểm tra trùng URL và giới hạn 5 bài chờ mỗi người theo mặc định. DJ và quản trị viên được miễn. Voice 24/7 mặc định tắt, bật để ở lại khi hết bài hoặc vắng người. Vẫn tôn trọng ngắt chủ động.
+- Kiểm chứng bằng npm test với đổi bài, người ngoài phòng, trùng liên kết, thêm hàng loạt, hủy hẹn, đổi phiên và bật tắt 24/7.
+
 ## 1.0.17 — 2026-12-14 · Bảng nhạc cố định
 
 - /musicboard setup đặt một bảng chung trong kênh văn bản, nhận tên hoặc link và phát kết quả đầu tiên. Dùng status để xem vị trí và remove để tắt. Kiểm tra AutoMod, lệnh bị tắt và kênh voice trước khi phát.

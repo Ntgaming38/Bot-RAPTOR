@@ -29,7 +29,7 @@ function writeMongo(guildId, write) {
 }
 
 async function save(guildId, snap) {
-  const data = { guildId: String(guildId), voiceChannelId: snap.voiceChannelId || null, textChannelId: snap.textChannelId || null, volume: snap.volume ?? null, current: snap.current || null, tracks: (snap.tracks || []).slice(0, 100), ts: Date.now() };
+  const data = { guildId: String(guildId), voiceChannelId: snap.voiceChannelId || null, textChannelId: snap.textChannelId || null, sleepAt: snap.sleepAt || 0, volume: snap.volume ?? null, current: snap.current || null, tracks: (snap.tracks || []).slice(0, 100), ts: Date.now() };
   try {
     if (useMongo()) {
       const { MusicQueue } = require('../db');
@@ -65,7 +65,7 @@ async function all() {
     if (useMongo()) {
       const { MusicQueue } = require('../db');
       const rows = await MusicQueue.find({}).lean();
-      return rows.map((r) => ({ guildId: r.guildId, voiceChannelId: r.voiceChannelId, textChannelId: r.textChannelId, volume: r.volume, current: r.current, tracks: r.tracks || [], ts: r.ts }));
+      return rows.map((r) => ({ guildId: r.guildId, voiceChannelId: r.voiceChannelId, textChannelId: r.textChannelId, sleepAt: r.sleepAt, volume: r.volume, current: r.current, tracks: r.tracks || [], ts: r.ts }));
     }
     return Object.values(loadAll());
   } catch { return []; }

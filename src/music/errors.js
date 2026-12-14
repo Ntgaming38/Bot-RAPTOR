@@ -1,6 +1,6 @@
 // Không đưa đường dẫn, cookie hay thông báo thô của extractor ra Discord.
 function explain(error) {
-  if (error?.code === 'PLAYBACK_ERROR') return error.message;
+  if (error?.code === 'PLAYBACK_ERROR' || error?.code === 'MUSIC_LIMIT') return error.message;
   const msg = [error?.code, error?.message || error, error?.cause?.code].join(' ');
   if (/YOUTUBE_DISABLED/.test(msg)) return 'YouTube đang tắt. Hãy thử SoundCloud.';
   if (/sign in to confirm|not a bot|headers.overflow|UND_ERR_HEADERS_OVERFLOW|requested format is not available/i.test(msg))

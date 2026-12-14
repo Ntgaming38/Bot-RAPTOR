@@ -197,13 +197,15 @@ async function main() {
     return youtubeStream(track, queue);
   });
 
-  const trackInfo = (t) => (t ? { url: t.url, title: t.title } : null);
+  const room = require('./music/room');
+  const trackInfo = (t) => (t ? { url: t.url, title: t.title, userId: t.requestedBy?.id } : null);
   const saveQueue = (queue) => {
     try {
-      if (!queue?.guild) return;
+      if (!queue?.guild || queue.deleted) return;
       const current = queue.currentTrack || queue.current;
       if (!current && !(queue.tracks?.size)) { musicPersist.clear(queue.guild.id); return; }
       musicPersist.save(queue.guild.id, {
+        sleepAt: room.deadline(queue),
         voiceChannelId: queue.channel?.id || null,
         textChannelId: queue.metadata?.channel?.id || null,
         volume: queue.node?.volume ?? null,
@@ -212,6 +214,7 @@ async function main() {
       });
     } catch {}
   };
+  client.saveMusicQueue = saveQueue;
   player.events.on(GuildQueueEvent.PlayerStart, (queue, track) => {
     const playing = track.bridgedTrack || track;
     const source = track.bridgedTrack?.source === 'soundcloud' ? ' (bản thay thế trên SoundCloud)' : '';
@@ -276,6 +279,7 @@ async function main() {
   try {
     for (const snap of await musicPersist.all()) {
       try {
+        if (snap?.sleepAt && snap.sleepAt <= Date.now()) { await musicPersist.clear(snap.guildId); continue; }
         if (!snap?.current?.url || !snap.voiceChannelId) continue;
         if (!(await require('./utils/commandPolicy').musicAvailable(snap.guildId))) continue;
         const guild = client.guilds.cache.get(snap.guildId);
@@ -289,11 +293,16 @@ async function main() {
         });
         const q = res?.queue;
         if (q) {
-          if (snap.volume) { try { q.node.setVolume(snap.volume); } catch {} }
+          if (snap.sleepAt) { room.sleep(client, q, snap.sleepAt); saveQueue(q); }
+          if (snap.volume != null) { try { q.node.setVolume(snap.volume); } catch {} }
           for (const t of (snap.tracks || []).slice(0, 25)) {
             const sr = await player.search(t.url, { requestedBy: client.user }).catch(() => null);
             const tr = sr?.tracks?.[0];
-            if (tr) q.addTrack(tr);
+            if (q.deleted || player.nodes.get(snap.guildId) !== q) break;
+            if (tr) {
+              q.addTrack(tr);
+              if (t.userId && client.users.cache.has(t.userId)) tr.requestedBy = client.users.cache.get(t.userId);
+            }
           }
         }
         console.log(`🎵 Đã khôi phục hàng đợi nhạc cho ${guild.name}`);
