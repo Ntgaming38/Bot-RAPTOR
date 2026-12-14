@@ -12,12 +12,16 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-// YouTube (bản vá 1.0.11): client web mặc định không còn trả định dạng tải
-// được cho nhiều video ("Requested format is not available") — client
-// android vẫn trả định dạng cổ điển, dùng trước rồi mới rơi xuống web.
+// YouTube (bản vá 1.0.12): 1.0.11 ép client android là sai — kiểm chứng
+// ngày 2026-12-14 với yt-dlp 2026.12.12, client android chỉ trả storyboard
+// (ảnh), không có định dạng audio nào ("Requested format is not available"
+// vẫn xảy ra sau khi triển khai 1.0.11). Client tv_embedded trả đủ định
+// dạng audio (139/140/249/250/233/234) mà không cần cookie hay PO token —
+// kiểm chứng trên cả 2 video đã lỗi (0909mbJpvGY, uecVlQ6KZwY). Web giữ
+// làm dự phòng (kèm cookie khi có).
 // Dùng chung cho cả ống phát trực tiếp (buildYtdlpArgs) và đường lấy
 // metadata (resolveDirectUrl trong fallback.js).
-const YTDLP_EXTRACTOR_ARGS = 'youtube:player_client=android,web';
+const YTDLP_EXTRACTOR_ARGS = 'youtube:player_client=tv_embedded,web';
 
 // Tham số cho chế độ PHÁT ỐNG: audio tốt nhất ra stdout ("-o -"), không tải
 // playlist, im lặng tối đa để stdout chỉ có dữ liệu audio.

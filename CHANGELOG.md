@@ -4,6 +4,32 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.12 — 2026-12-14
+
+**Tình huống:** 1.0.11 không sửa được `/play` YouTube. Sư phụ thử
+~10:12 JST: bot vào voice rồi out ra ngay, y như cũ. Console Solare và
+`data/music-diag.json` vẫn ghi `[youtube] 0909mbJpvGY: Requested format
+is not available` từ ống yt-dlp (video là bài NONSTOP DJ Thái Hoàng).
+Kiểm chứng trên máy đệ với yt-dlp 2026.12.12: client android chỉ trả
+storyboard (ảnh), không có định dạng audio nào — giả thuyết của 1.0.11
+sai; YouTube giờ đòi PO token cho client android/web.
+
+**Cách sửa:**
+- Đổi hằng `YTDLP_EXTRACTOR_ARGS` (dùng chung cho ống phát trực tiếp
+  `buildYtdlpArgs` và lấy metadata `resolveDirectUrl`) từ
+  `youtube:player_client=android,web` sang
+  `youtube:player_client=tv_embedded,web`. Client tv_embedded trả đủ
+  định dạng audio (139/140/249/250/233/234) mà không cần cookie hay PO
+  token — kiểm chứng trên cả 2 video đã lỗi (0909mbJpvGY, uecVlQ6KZwY).
+  Web giữ làm dự phòng (kèm cookie khi có).
+- Không đổi gì khác: youtube-dl-exec vẫn 3.1.20, cookie vẫn dùng như cũ.
+
+**Kiểm chứng:** `node --check` các file sửa; bộ test harness chạy lại
+xanh (xem dưới). Kiểm chứng thực tế còn chờ: đồng bộ Solare + restart,
+rồi `/play` một link YouTube và nghe thử trong voice (bot phải ở lại
+phòng và phát ra tiếng). Nếu tv_embedded cũng bị IP máy chủ chặn thì
+hướng tiếp theo là gắn plugin PO token (bgutil-ytdlp-pot-provider).
+
 ## 1.0.11 — 2026-12-14
 
 **Tình huống:** Sau khi đưa bot lên Solare (1.0.10), `/play` YouTube tìm

@@ -73,8 +73,8 @@ async function resolveDirectUrl(query) {
       dumpSingleJson: true,
       noWarnings: true,
       noPlaylist: true,
-      // 1.0.11: cùng client android,web như ống phát (xem ytdlpBin.js) —
-      // client web mặc định không còn trả định dạng tải được.
+      // 1.0.12: cùng client tv_embedded,web như ống phát (xem ytdlpBin.js) —
+      // android (1.0.11) chỉ trả storyboard, không có audio.
       extractorArgs: YTDLP_EXTRACTOR_ARGS,
       ...(cookieFile ? { cookies: cookieFile } : {}),
     });
