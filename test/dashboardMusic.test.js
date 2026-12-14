@@ -54,7 +54,7 @@ async function fixture(t) {
     assert.equal(res.status,status,action+' '+JSON.stringify(data));
     return data;
   }
-  return {guild,q,me,st,client,state,send,revoke:()=>{admin=false;},skips:()=>skipped,saves:()=>saves};
+  return {url,guild,q,me,st,client,state,send,revoke:()=>{admin=false;},skips:()=>skipped,saves:()=>saves};
 }
 
 test('web votes share the Discord ballot, reject outsiders and reset on track changes', async t => {
@@ -174,4 +174,25 @@ test('shared, pin, history and personal libraries use stored records and OAuth i
   assert.equal(call.mock.callCount(),6);
   f.st.disabledCommands=['play'];
   await f.send('play',{kind:'pin',id:'stable'},403);
+});
+
+test('Dashboard serves the Arcade cover, saves the selection and reflects Discord theme changes', async t => {
+  const {url,state,st} = await fixture(t);
+  assert.equal((await state()).musicTheme,'galaxy');
+  const art = await fetch(new URL('/dashboard/music-art/arcade',url));
+  assert.equal(art.headers.get('content-type'),'image/webp');
+  assert.equal(Buffer.from(await art.arrayBuffer()).subarray(8,12).toString(),'WEBP');
+  const save = () => fetch(url+'/settings',{
+    method:'PUT', headers:{'Content-Type':'application/json','X-Raptor-Action':'music'},
+    body:JSON.stringify({musicTheme:'arcade',musicStay:true,musicVote:false,musicPreventDuplicates:true,
+      musicDjRoleId:null,musicDefaultVolume:null,musicMemberLimit:5}),
+  });
+  st.disabledCommands = ['theme'];
+  assert.equal((await save()).status,403);
+  assert.equal(st.musicTheme,undefined);
+  st.disabledCommands = [];
+  assert.equal((await save()).status,200);
+  assert.equal((await state()).musicTheme,'arcade');
+  st.musicTheme = 'gaming';
+  assert.equal((await state()).musicTheme,'gaming');
 });

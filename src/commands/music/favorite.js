@@ -22,7 +22,7 @@ module.exports = {
     }
     await i.deferReply({ flags });
     const songs = await library.favorites(i.guildId, i.user.id);
-    if (!songs.length) return i.editReply({ content: 'Tủ nhạc trống. Bấm 💜 Lưu bài trên bảng Nhạc.' });
+    if (!songs.length) return i.editReply({ content: 'Tủ nhạc trống. Dùng /favorite add khi đang nghe để lưu bài.' });
     const remove = mode === 'remove';
     const menu = new StringSelectMenuBuilder().setCustomId('fav:' + i.user.id + ':' + mode)
       .setPlaceholder(remove ? 'Chọn một bài để bỏ' : 'Chọn một bài để phát')

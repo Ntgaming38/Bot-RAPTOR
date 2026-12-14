@@ -42,20 +42,42 @@ const css = `
 #p-u .report div{padding:8px 10px;background:#ffffff07;border-radius:9px;overflow-wrap:anywhere}
 #p-u .report small{display:block;margin:5px 0}
 #p-u #u-sync{font-size:12px;color:var(--ice)}
+#p-u[data-theme=arcade]{--ice:#73f7fe;--violet:#fc78c7;background:radial-gradient(ellipse at 90% 0,#10354a,transparent 42%),#111125}
+#p-u[data-theme=arcade] .hero{padding:0;background:none;min-height:0}
+#p-u[data-theme=arcade] .hero:before{position:relative;inset:auto;width:100%;aspect-ratio:3/1;border-radius:14px;background:var(--cover) center/cover}
+#p-u[data-theme=arcade] #u-track{max-width:100%}
+#p-u[data-theme=arcade] #u-artist{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+#p-u[data-theme=arcade] .hero.idle :is(#u-room,#u-bar,#u-time){display:none}
+#p-u[data-theme=arcade] .hero:not(.idle){display:grid;grid-template-columns:clamp(78px,21%,155px) minmax(0,1fr);gap:6px 4%;align-items:center;background:linear-gradient(130deg,#291438,#101532 63%,#0a2235);padding:clamp(12px,2vw,24px)}
+#p-u[data-theme=arcade] .hero:not(.idle):before{grid-row:1/4;aspect-ratio:1;border:2px solid #b596ff;background-position:right center}
+#p-u[data-theme=arcade] .hero:not(.idle) #u-track{margin:0}
+#p-u[data-theme=arcade] #u-room{overflow-wrap:anywhere}
+#p-u[data-theme=arcade] :is(#u-bar,#u-time,#u-next){grid-column:1/-1}
+#p-u[data-theme=arcade] #u-bar{accent-color:var(--violet);margin:10px 0 0}
+#p-u #u-next{font-size:14px;color:var(--ice);white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#p-u #u-search{background:#167052}
+#p-u #u-search:hover{background:#208965}
+#p-u[data-theme=arcade] #u-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;gap:6px}
+#p-u[data-theme=arcade] #u-controls button{padding:10px 3px;font-size:clamp(12px,2.7vw,15px)}
+#p-u[data-theme=arcade] #u-previous{grid-row:2}
 @media(max-width:640px){#p-u .dash-grid{grid-template-columns:1fr}#p-u .stats{gap:5px}#p-u .stats>div{padding:7px}#p-u .stats b{font-size:14px}#p-u .hero{min-height:180px;padding:15px}#p-u .stats small{font-size:10px}#p-u button{padding:9px}}
 `;
 const html = `<style>${css}${sections.css}</style>
 <section id="p-u" class="card" style="display:none">
 <div class="line split"><span class="cap">RAPTOR &nbsp; / &nbsp; v${version}</span><span id="u-sync" role="status">Đang tải…</span></div>
 <h2>Phòng nhạc</h2>
-<div class="hero" id="u-hero">
+<div class="hero idle" id="u-hero">
   <span class="cap" id="u-room"></span><strong id="u-track">Sẵn sàng</strong>
   <span id="u-artist">Vào voice, mở Tìm bài & AI DJ để yêu cầu nhạc.</span>
   <progress id="u-bar" max="100" value="0" aria-label="Tiến trình"></progress><small id="u-time"></small>
+  <span id="u-next" hidden></span>
 </div>
 <div class="line split">
-  <div class="line"><button id="u-previous">⏮ Trước</button><button id="u-toggle">Tạm dừng</button><button id="u-skip">Tiếp ⏭</button><button id="u-stop" title="Xóa hàng chờ và rời voice">Ngắt voice</button></div>
-  <div class="line"><label for="u-vol">Âm lượng</label><input id="u-vol" type="range" min="0" max="100"><output id="u-percent" for="u-vol"></output></div>
+  <div class="line" id="u-controls">
+    <button id="u-previous">⏮ Trước</button><button id="u-toggle">Tạm dừng</button><button id="u-skip">Tiếp ⏭</button>
+    <button id="u-search" hidden>Tìm bài</button><button id="u-radio" hidden>Radio</button><button id="u-playlist" hidden>Playlist</button>
+    <button id="u-stop" title="Xóa hàng chờ và rời voice">Ngắt voice</button></div>
+  <div class="line" id="u-volume"><label for="u-vol">Âm lượng</label><input id="u-vol" type="range" min="0" max="100"><output id="u-percent" for="u-vol"></output></div>
 </div>
 ${sections.nav}
 <div id="mx-play" class="music-pane">
@@ -95,10 +117,36 @@ function musicView($, api, toast, G, connectMusic) {
   const samples = [[],[],[]];
   let state, moving = null, changing = false, loading = false, epoch = 0, lastSample = 0;
   const text = (id, value) => { $('u-' + id).textContent = value; };
-  const cover = () => $('u-hero').style.setProperty('--cover', 'url("/dashboard/music-art/' + $('u-theme').value + '")');
+  let themeDirty = false;
+  function cover(m = state) {
+    const theme = $('u-theme').value;
+    const arcade = theme === 'arcade', idle = !m?.playing;
+    const hero = $('u-hero');
+    $('p-u').dataset.theme = theme;
+    hero.style.setProperty('--cover', 'url("/dashboard/music-art/' + theme + '")');
+    hero.classList.toggle('idle',idle);
+    for (const id of ['previous','toggle','skip','volume']) $('u-'+id).hidden = arcade && idle;
+    $('u-stop').hidden = arcade && !m?.version;
+    $('u-search').hidden = !arcade;
+    $('u-radio').hidden = $('u-playlist').hidden = !arcade || !idle;
+    text('search', idle ? '🔎 Tìm bài' : '＋ Thêm bài');
+    text('toggle', m?.paused ? (arcade ? '▶ Phát tiếp' : '▶ Tiếp tục') : 'Ⅱ Tạm dừng');
+    text('track', m?.current?.title || (arcade ? 'Hôm nay nghe gì?' : 'Sẵn sàng'));
+    text('artist', idle ? (arcade ? 'Vào voice rồi bấm Tìm bài để nhập tên hoặc link.' :
+      'Vào voice, mở Tìm bài & AI DJ để yêu cầu nhạc.') : m.current.author || 'Chưa rõ nghệ sĩ');
+    $('u-next').hidden = !arcade || idle;
+    if (arcade && !idle) {
+      const repeats = m.loop === 'track' || (m.loop === 'queue' && !m.queue.length);
+      const next = repeats ? m.current : m.queue[0];
+      const mode = { track:'Lặp bài', queue:'Lặp hàng chờ', autoplay:'Tự phát' }[m.loop] || 'Tắt lặp';
+      text('next', mode + '  ·  Tiếp theo  ' + (next?.title || 'Chưa có bài'));
+      $('u-next').title = $('u-next').textContent;
+    }
+  }
   const tools = connectMusic($, api, root, load, () => state);
   function init(st, roles, channels = []) {
     tools.init(channels,st);
+    themeDirty = false;
     $('u-theme').value = st.musicTheme || 'galaxy';
     $('u-dj').replaceChildren(new Option('Mọi người',''), ...roles.map(role => new Option(role.name, role.id)));
     if (st.musicDjRoleId && !roles.some(r => r.id === st.musicDjRoleId)) {
@@ -186,11 +234,10 @@ function musicView($, api, toast, G, connectMusic) {
       const m = await api('GET',root);
       if (ticket !== epoch || moving !== null) return;
       text('room', (m.paused ? 'TẠM DỪNG' : m.playing ? 'ĐANG PHÁT' : 'RAPTOR MUSIC') + (m.voice ? '  /  ' + m.voice : ''));
-      text('track', m.current?.title || 'Sẵn sàng');
-      text('artist', m.current?.author || (m.playing ? 'Chưa rõ nghệ sĩ' : 'Vào voice, mở Tìm bài & AI DJ để yêu cầu nhạc.'));
+      if (!themeDirty && m.musicTheme && document.activeElement !== $('u-theme')) $('u-theme').value = m.musicTheme;
+      cover(m);
       text('time', m.playing ? (m.position || '00:00') + '  /  ' + (m.current.duration || 'LIVE') : '');
       $('u-bar').value = m.progress || 0;
-      text('toggle', m.paused ? '▶ Tiếp tục' : 'Ⅱ Tạm dừng');
       for (const name of ['toggle','previous','skip','vol']) $('u-'+name).disabled = !m.playing;
       $('u-stop').disabled = !m.version;
       if (document.activeElement !== $('u-vol')) {
@@ -212,11 +259,24 @@ function musicView($, api, toast, G, connectMusic) {
     try {
       const config = action === 'settings';
       await api(config ? 'PUT' : 'POST',root+'/'+action,config ? body : { ...body, version: state.version });
-      if (config) toast('Đã lưu cài đặt nhạc.');
+      if (config) {
+        themeDirty = $('u-theme').value !== body.musicTheme;
+        toast('Đã lưu cài đặt nhạc.');
+      }
     } catch (e) { toast(e.message); }
     finally { changing = false; await load(); }
   }
-  $('u-theme').onchange = cover;
+  $('u-theme').onchange = () => { themeDirty = true; cover(); };
+  function jump(pane, field) {
+    $('p-u').querySelector('[data-pane="' + pane + '"]').click();
+    $('mx-'+field).focus();
+  }
+  $('u-search').onclick = () => jump('find','query');
+  $('u-radio').onclick = () => jump('find','genre');
+  $('u-playlist').onclick = () => {
+    $('mx-kind').value = 'playlist';
+    jump('library','kind');
+  };
   $('u-toggle').onclick = () => act(state?.paused ? 'resume' : 'pause');
   $('u-skip').onclick = () => act('skip');
   $('u-previous').onclick = () => act('previous');

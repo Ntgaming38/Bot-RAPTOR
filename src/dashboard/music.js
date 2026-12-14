@@ -98,7 +98,7 @@ function mount(app, guard, getClient) {
     const gid = req.params.gid, client = getClient();
     const st = await settings.getGuildSettings(gid, { strict:true });
     const q = client.player?.nodes.get(gid);
-    res.set('Cache-Control','no-store').json({ ...state(client,gid), ...tools.details(q,gid,req.session?.user?.id,st) });
+    res.set('Cache-Control','no-store').json({ musicTheme:st.musicTheme || 'galaxy', ...state(client,gid), ...tools.details(q,gid,req.session?.user?.id,st) });
   });
   app.put(root + '/settings', guard, sameSite, async (req,res) => {
     const gid = req.params.gid, client = getClient(), guild = client.guilds.cache.get(gid);

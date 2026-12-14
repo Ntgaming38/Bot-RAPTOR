@@ -4,6 +4,13 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.22 — 2026-12-14 · Tokyo Arcade
+
+- Trên điện thoại, bảng cũ chiếm nhiều dòng ngay cả khi chưa có bài. Chọn 05 · Tokyo Arcade bằng /theme để dùng thẻ mèo DJ với ba nút thay đổi theo trạng thái chờ, phát hoặc tạm dừng. Các thao tác khác nằm trong menu có chú thích.
+- /panel, /nowplaying và bảng chung dùng cùng bố cục. Hiển thị tiến độ, người yêu cầu, số người nghe, bài tiếp theo, âm lượng, số bài chờ và chế độ lặp. Khi thiếu quyền đính kèm ảnh, bot hiện thông tin bằng chữ.
+- Dashboard hỗ trợ xem trước, lưu giao diện và mở nhanh tìm bài, radio hoặc playlist. Giữ nguyên giao diện đã lưu và các quyền điều khiển của từng server.
+- Kiểm chứng bằng npm test, node --check, kết xuất WebP, API cục bộ và mô phỏng thao tác trên Dashboard.
+
 ## 1.0.21 — 2026-12-14 · Hoàn thiện Phòng nhạc trên Dashboard
 
 - Trước đây nhiều lệnh mới chỉ dùng được trên Discord. Web nay có sáu mục kèm hướng dẫn, quản lý bảng Discord, hẹn giờ, vote, tua và EQ, lặp, tự phát, lời đồng bộ, tìm bài, AI DJ và radio.

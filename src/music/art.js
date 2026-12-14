@@ -1,7 +1,7 @@
 const path = require('node:path');
 const dir = path.join(__dirname, '../../assets/music');
 const cache = new Map();
-const keys = ['galaxy', 'gaming', 'tokyo', 'sakura', 'rain'];
+const keys = ['galaxy', 'gaming', 'tokyo', 'sakura', 'rain', 'arcade'];
 const themes=[
  {name:'Galaxy Neon',color:'#b599ff',highlight:'#61efff',base:'#13102e',font:'SpaceGrotesk',tint:'#d8dcff',size:35},
  {name:'RAPTOR Gaming',color:'#ff525c',highlight:'#ff733b',base:'#1f070d',font:'Barlow',tint:'#ffd5d2',size:44},
@@ -10,10 +10,12 @@ const themes=[
 ];
 
 themes.push({ ...themes[2], name: 'Tokyo Rain', color: '#64e7f7', highlight: '#ffcd63' });
-const choices = keys.map((value, i) => ({ value, name: (i === 4 ? '03b' : '0' + (i + 1)) + ' · ' + themes[i].name }));
+themes.push({ name:'Tokyo Arcade', color:'#73f7fe' });
+const labels = ['01','02','03','04','03b','05'];
+const choices = keys.map((value, i) => ({ value, name: labels[i] + ' · ' + themes[i].name }));
 function style(key) { return themes[keys.indexOf(key)] || themes[0]; }
 let ready = false;
-async function image(key, queue) {
+async function image(key, queue, frame) {
   const { GlobalFonts, loadImage, createCanvas } = require('@napi-rs/canvas');
   if (!ready) {
     for (const name of ['Inter', 'InterBold', 'SpaceGrotesk', 'Lora', 'Barlow']) {
@@ -24,6 +26,10 @@ async function image(key, queue) {
   if (!keys.includes(key)) key = 'galaxy';
   if (!cache.has(key)) cache.set(key, loadImage(path.join(dir, key + '.webp')).catch(e => { cache.delete(key); throw e; }));
   const art = await cache.get(key);
+  if (key === 'arcade') {
+    const arcade = require('./arcade');
+    return arcade.draw(createCanvas, art, frame || arcade.snapshot(queue));
+  }
   const canvas = createCanvas(1020, 432);
   const c = canvas.getContext('2d');
   c.scale(1.5, 1.5);
@@ -121,13 +127,13 @@ async function image(key, queue) {
   return canvas.encode('webp', 86);
 }
 
-async function decorate(payload, i, client) {
+async function decorate(payload, i, q, musicTheme, frame) {
   if (!i.appPermissions?.has(require('discord.js').PermissionFlagsBits.AttachFiles)) return;
   try {
-    const { musicTheme } = await require('../utils/guildSettings').getGuildSettings(i.guildId);
-    const attachment = await image(musicTheme, client.player?.nodes.get(i.guildId));
-    payload.files = [{ attachment, name: 'raptor.webp' }];
-    payload.embeds[0].setImage('attachment://raptor.webp').setColor(style(musicTheme).color);
+    const attachment = await image(musicTheme, q, frame);
+    const color = frame && !frame.active ? '#fc78c7' : style(musicTheme).color;
+    payload.embeds[0].setImage('attachment://raptor.webp').setColor(color);
+    payload.files = [{ attachment, name:'raptor.webp', description:frame?.description }];
   } catch { /* Bảng chữ vẫn điều khiển được khi thiếu thư viện ảnh. */ }
 }
 module.exports = { image, decorate, choices, style };

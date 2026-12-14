@@ -374,3 +374,100 @@ test('changelog exposes the current release, and errorlog never returns raw prov
   await commands.get('errorlog').execute(i, client);
   assert.doesNotMatch(replies.at(-1).embeds[0].toJSON().description, /private-text/);
 });
+
+test('Tokyo Arcade uses three context buttons, current music data and a compact annotated menu', async t => {
+  const { client, i, q, voice, track, node, player } = fixture();
+  const board = require('../src/music/board');
+  const { loadImage } = require('@napi-rs/canvas');
+  t.mock.method(settings, 'getGuildSettings', async () => ({ musicTheme:'arcade' }));
+  i.appPermissions = { has:p => p === PermissionFlagsBits.AttachFiles };
+  const render = async (labels, height) => {
+    const view = await board.musicView(i,client);
+    const rows = view.components.map(row => row.toJSON().components);
+    assert.deepEqual(rows.map(r => r.length),[3,1]);
+    assert.deepEqual(rows[0].map(b => b.label), labels);
+    assert.ok(rows[0].every(b => !b.disabled && b.custom_id.startsWith('rp:123:deck:')));
+    const items = rows[1][0].options;
+    assert.ok(items.length <= 25 && items.every(o => o.description?.length > 10));
+    assert.equal(new Set(items.map(o => o.value)).size,items.length);
+    const file = view.files[0];
+    const image = await loadImage(file.attachment);
+    assert.deepEqual([image.width,image.height],[1000,height]);
+    assert.equal(view.embeds[0].toJSON().image.url,'attachment://raptor.webp');
+    return { description:file.description, actions:items.map(o => o.value) };
+  };
+  q.currentTrack = null;
+  player.nodes.get = () => null;
+  const idle = ['Tìm bài','Radio','Playlist'];
+  const empty = await render(idle,554);
+  assert.match(empty.description,/Hôm nay nghe gì/);
+  assert.ok(!empty.actions.includes('disconnect'));
+  player.nodes.get = () => q;
+  assert.ok((await render(idle,554)).actions.includes('disconnect'));
+  q.currentTrack = track;
+  track.requestedBy = { username:'Gen.G' };
+  track.bridgedTrack = { title:'Nguyệt Hồng Phai', author:'Việt Mino Remix' };
+  voice.members.set('deaf',{ user:{}, voice:{deaf:true} });
+  q.tracks.toArray = () => [{ title:'Vở Kịch Của Em' }];
+  const playing = await render(['Tạm dừng','Tiếp','Thêm bài'],656);
+  assert.match(playing.description,/ĐANG PHÁT · Nguyệt Hồng Phai/);
+  assert.match(playing.description,/Gen.G.*1 người nghe/);
+  assert.match(playing.description,/00:36 \/ 02:00/);
+  assert.match(playing.description,/Vở Kịch Của Em\n55%.*1 bài chờ/);
+  for (const op of ['disconnect','volume','queue','loop','favorite:add','equalizer','radio','playlist']) {
+    assert.ok(playing.actions.includes(op),op);
+  }
+  node.isPaused = () => true;
+  q.repeatMode = require('discord-player').QueueRepeatMode.TRACK;
+  const paused = await render(['Phát tiếp','Tiếp','Thêm bài'],656);
+  assert.match(paused.description,/TẠM DỪNG/);
+  assert.match(paused.description,/Tiếp theo · Nguyệt Hồng Phai/);
+  q.repeatMode = require('discord-player').QueueRepeatMode.QUEUE;
+  const { snapshot } = require('../src/music/arcade');
+  assert.equal(snapshot(q).next,'Vở Kịch Của Em');
+  q.tracks.toArray = () => [];
+  assert.equal(snapshot(q).next,'Nguyệt Hồng Phai');
+});
+
+test('Arcade without AttachFiles keeps private controls and refreshes when music starts or ends', async t => {
+  const { i, client, replies, q, track } = fixture();
+  t.mock.method(settings,'getGuildSettings',async () => ({musicTheme:'arcade'}));
+  t.mock.timers.enable({ apis:['setInterval'] });
+  t.after(() => menu.stopLive(i.guildId + ':' + i.user.id));
+  q.currentTrack = null;
+  await commands.get('nowplaying').execute(i,client);
+  assert.equal(replies[0].flags,MessageFlags.Ephemeral);
+  assert.match(replies[0].embeds[0].toJSON().description,/Hôm nay nghe gì/);
+  q.currentTrack = track;
+  t.mock.timers.tick(15000);
+  await flush();
+  assert.ok(!replies[1].files);
+  assert.deepEqual(replies[1].attachments,[]);
+  assert.match(replies[1].embeds[0].toJSON().description,/Tên bài/);
+  assert.equal(replies[1].components[0].toJSON().components[0].custom_id,'rp:123:deck:pause');
+  q.currentTrack = null;
+  t.mock.timers.tick(15000);
+  await flush();
+  assert.match(replies[2].embeds[0].toJSON().description,/Hôm nay nghe gì/);
+});
+
+test('Arcade deck routes through the command policy, validates owners and confirms disconnect', async t => {
+  const { i, client, replies } = fixture(true);
+  const st = {};
+  t.mock.method(settings,'getGuildSettings',async () => st);
+  t.mock.method(settings,'saveGuildSettings',async (_,patch) => Object.assign(st,patch));
+  await actions.handle({...i,customId:'rp:123:choice:theme',values:['arcade']},client);
+  assert.equal(st.musicTheme,'arcade');
+  const click = (key,owner='123') => actions.handle({...i,customId:'rp:'+owner+':deck:more',values:[key]},client);
+  await click('volume');
+  assert.equal(replies.at(-1).toJSON().custom_id,'rp:123:form:volume');
+  await click('disconnect');
+  assert.equal(replies.at(-1).components[0].toJSON().components[0].custom_id,'rp:123:confirm:disconnect');
+  await click('volume','999');
+  assert.match(replies.at(-1).content,/không còn hiệu lực/);
+  st.disabledCommands = ['volume'];
+  await click('up');
+  assert.match(replies.at(-1).content,/Dashboard/);
+  await click('volume');
+  assert.match(replies.at(-1).content,/Dashboard/);
+});

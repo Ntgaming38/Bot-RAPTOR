@@ -117,11 +117,7 @@ function stopLive(id) {
 async function open(i, client, key = 'home', update = false) {
   const id = i.guildId + ':' + i.user.id;
   stopLive(id);
-  const payload = render(i, client, key);
-  if (key === 'music') {
-    payload.components = require('../music/board').controls(client.player?.nodes.get(i.guildId), i.user.id);
-    await require('../music/art').decorate(payload, i, client);
-  }
+  const payload = key === 'music' ? await require('../music/board').musicView(i, client) : render(i, client, key);
   if (update) payload.attachments = [];
   if (key === 'home' && i.appPermissions?.has(PermissionFlagsBits.AttachFiles)) {
     const image = await banner();
@@ -139,9 +135,7 @@ async function open(i, client, key = 'home', update = false) {
     if (Date.now() >= view.until) return stopLive(id);
     view.pending = true;
     try {
-      const next = render(i, client, 'music');
-      next.components = require('../music/board').controls(client.player?.nodes.get(i.guildId), i.user.id);
-      await require('../music/art').decorate(next, i, client);
+      const next = await require('../music/board').musicView(i, client);
       if (live.get(id) === view) await i.editReply({ ...next, attachments: [] });
     } catch { if (live.get(id) === view) stopLive(id); }
     finally { view.pending = false; }

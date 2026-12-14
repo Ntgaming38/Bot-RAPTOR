@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const art = require('../src/music/art');
 
-test('four approved backgrounds and the rainy variant render distinct WebP cards offline', async () => {
+test('five backgrounds and the rainy variant render distinct WebP cards offline', async () => {
   const cards = new Set();
   for (const { value } of art.choices) {
     const b = await art.image(value, { currentTrack: { title: 'Nhìn Em Lần Cuối '.repeat(12), author: 'Việt Mino Remix' },
@@ -10,7 +10,8 @@ test('four approved backgrounds and the rainy variant render distinct WebP cards
     assert.equal(b.subarray(8, 12).toString(), 'WEBP');
     cards.add(require('node:crypto').hash('sha256', b));
   }
-  assert.equal(cards.size, 5);
+  assert.equal(cards.size, 6);
+  assert.deepEqual(art.choices.at(-1), { value:'arcade',name:'05 · Tokyo Arcade' });
   assert.ok((await art.image('../', null)).length > 1024);
 });
 
@@ -264,7 +265,7 @@ test('loads all expected new commands and serializes the live board with real at
   let card;
   const channel = { id:'text',guild,permissionsFor:()=>({has:()=>true}), send:async data=>{
     card = data;
-    return {id:'m',channelId:'text',delete:async()=>{}};
+    return {id:'m',channelId:'text',edit:async data=>{card=data;},delete:async()=>{}};
   } };
   guild.channels.cache.set('text',channel);
   const member = {id:'123',user:{id:'123'},voice:{channel:{id:'voice'}}};
@@ -277,6 +278,18 @@ test('loads all expected new commands and serializes the live board with real at
   const actions = card.components.map(c=>c.toJSON());
   assert.equal(actions.length,5);
   assert.ok(actions[4].components[0].options.length <= 25);
+  st.musicTheme = 'arcade';
+  await board.refresh(client,guild,false);
+  assert.deepEqual(card.attachments,[]);
+  assert.deepEqual(card.allowedMentions.parse,[]);
+  assert.match(card.files[0].description,/Tiếp theo · Bài 2/);
+  assert.equal(card.components.length,2);
+  assert.equal(card.components[1].toJSON().components[0].custom_id,'rp:board:deck:more');
+  assert.match(card.embeds[0].toJSON().footer.text,/Gửi tên bài/);
+  st.musicTheme = 'rain';
+  await board.refresh(client,guild,false);
+  assert.equal(card.components.length,5);
+  assert.match(card.embeds[0].toJSON().description,/1:21/);
   const i = {guildId:guild.id, guild, member, user:member.user, message:{id:'m'},channelId:'text',customId:'rp:board:deck:play'};
   let modal;
   await require('../src/utils/panelActions').handle({...i,showModal:b=>{modal=b.toJSON();}}, client);

@@ -2,14 +2,24 @@
 
 Bot hoàn chỉnh, chạy 24/24, lệnh slash `/`, dễ thêm chức năng mới.
 
-## RAPTOR 1.0.21 · Phòng nhạc
+## RAPTOR 1.0.22 · Phòng nhạc
 
 ![Bốn thẻ nhạc được dựng bằng mã của bot](assets/music/preview.webp)
 
 1. Trong một kênh văn bản dành riêng cho nhạc, quản trị viên chạy `/musicboard setup`. Bot cần quyền xem kênh, gửi tin, nhúng liên kết và đọc lịch sử. Cấp thêm quyền đính kèm tệp để hiển thị ảnh. `/musicboard status` xem kênh, `/musicboard remove` tắt bảng và nhận bài bằng tin nhắn.
 2. Vào voice rồi gửi tên bài hoặc liên kết vào kênh đó. Cần bật **Message Content Intent** trong Discord Developer Portal để bot đọc được tên bài. Bot lấy kết quả đầu tiên. Dùng **Tìm bài** hoặc `/play` để xem danh sách lựa chọn. AutoMod và các giới hạn lệnh vẫn áp dụng.
-3. Dùng `/theme` để chọn Galaxy Neon, RAPTOR Gaming, Tokyo Night (Shibuya hoặc Tokyo Rain) và Anime Sakura. Galaxy Neon là mặc định. Bot vẽ ảnh bằng Canvas, bốn hàng nút và menu bên dưới do Discord hiển thị. Bảng chung tự cập nhật và dùng lại tin nhắn đã lưu khi khởi động.
+3. Dùng `/theme` để chọn Galaxy Neon, RAPTOR Gaming, Tokyo Night (Shibuya hoặc Tokyo Rain), Anime Sakura hoặc **05 · Tokyo Arcade**. Galaxy Neon vẫn là mặc định. Các server đang dùng giao diện cũ giữ nguyên lựa chọn và bố cục. Bảng chung tự cập nhật và dùng lại tin nhắn đã lưu khi khởi động.
 4. Trong Dashboard → **Phòng nhạc**, quản trị viên có thể phát bài trước, tạm dừng, tiếp tục, bỏ qua, đổi âm lượng hoặc ngắt voice. Kéo thả hoặc bấm ↑ ↓ để đổi thứ tự trong 100 bài chờ đầu. Khi danh sách thay đổi, tải lại thứ tự trước khi thử tiếp. Tab hiển thị CPU, RAM, ping theo mẫu 5 giây khi đang mở, trạng thái dịch vụ, sự cố gần đây và gợi ý xử lý.
+
+### 05 · Tokyo Arcade
+
+![Mèo DJ giữa phố Tokyo](assets/music/arcade.webp)
+
+Quản trị viên chọn `/theme` → **05 · Tokyo Arcade**, hoặc vào **Dashboard → Phòng nhạc → Thiết lập → Giao diện** để xem trước rồi bấm **Lưu cài đặt nhạc**. Mở `/panel` → **Phòng nhạc**, `/nowplaying` hoặc xem bảng chung đã tạo bằng `/musicboard setup`.
+
+- Khi chờ, dùng **Tìm bài**, **Radio** hoặc **Playlist**. Khi phát, ba nút chuyển thành **Tạm dừng** (hoặc **Phát tiếp**), **Tiếp** và **Thêm bài**.
+- Menu dưới thẻ có chú thích từng thao tác. Khi đang phát, mở menu để xem hàng chờ, chỉnh âm lượng, lưu bài, mở EQ hoặc dừng và rời voice.
+- Nếu thiếu quyền đính kèm tệp, bot vẫn hiển thị thông tin bằng chữ và giữ các nút điều khiển.
 
 ### Dashboard → Phòng nhạc
 

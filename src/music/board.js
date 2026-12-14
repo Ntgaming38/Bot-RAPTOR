@@ -1,4 +1,4 @@
-const { PermissionFlagsBits: P, MessageFlags, ButtonStyle, escapeMarkdown } = require('discord.js');
+const { EmbedBuilder, PermissionFlagsBits: P, MessageFlags, ButtonStyle, escapeMarkdown } = require('discord.js');
 const { GuildQueueEvent } = require('discord-player');
 const settings = require('../utils/guildSettings');
 const policy = require('../utils/commandPolicy');
@@ -16,13 +16,13 @@ function serialize(gid, task) {
   work.set(gid, job);
   return job.finally(() => { if (work.get(gid) === job) work.delete(gid); });
 }
-function controls(q, owner = 'board') {
+function controls(q, owner = 'board', theme) {
   const off = !q?.currentTrack, paused = q?.node.isPaused();
   const { row, menu, button } = ui;
   const btn = (name, label, icon, disabled = off, style) => button(owner, 'deck:' + name, label, icon, style, disabled);
   const notes = {
     panel: 'Mở các nhóm lệnh trong bảng riêng.', commands: 'Chọn lệnh phát nhạc, hàng chờ hoặc hiệu ứng.',
-    library: 'Đổi nền, quản lý bảng, DJ và các tiện ích nhạc.', seek: 'Nhập vị trí muốn nghe trong bài đang phát.',
+    library: 'Đổi giao diện, quản lý bảng, DJ và các tiện ích nhạc.', seek: 'Nhập vị trí muốn nghe trong bài đang phát.',
     volume: 'Chọn mức âm lượng theo phần trăm.', 'favorite:list': 'Chọn phát lại bài bạn đã lưu riêng.',
     history: 'Xem và phát lại bài đã nghe.', remove: 'Xóa một bài theo vị trí trong hàng chờ.',
     clearqueue: 'Giữ bài đang phát và xóa toàn bộ bài chờ.', aidj: 'Chọn tâm trạng để nhận gợi ý rồi chọn bài.',
@@ -38,12 +38,47 @@ function controls(q, owner = 'board') {
     ['aidj','AI DJ theo tâm trạng'], ['shared','Playlist chung'], ['pin','Bài ghim'], ['musicrank','Huy hiệu và xếp hạng'], ['wrapped','Tổng kết tháng'],
     ['voteskip','Bỏ phiếu qua bài'], ['sleep','Hẹn giờ ngủ'], ['autoplay','Tự phát'], ['musicstats','Thống kê'], ['musiccheck','Kiểm tra nhạc'],
   ];
+  const find = btn('play','Tìm bài','🔎',false,ButtonStyle.Success);
+  const sources = [find, btn('radio','Radio','📻',false), btn('playlist','Playlist','🎵',false)];
+  if (theme === 'arcade') {
+    // Dùng lại mã deck để nút và menu đi qua cùng kiểm tra quyền và voice.
+    const buttons = off ? sources : [
+      btn(paused ? 'resume' : 'pause',paused ? 'Phát tiếp' : 'Tạm dừng',paused ? '▶️' : '⏸️',false,ButtonStyle.Primary),
+      btn('skip','Tiếp','⏭️'), btn('play','Thêm bài','➕',false,ButtonStyle.Success),
+    ];
+    const options = off ? [] : [
+      ['queue','Hàng chờ','Xem các bài sắp phát theo thứ tự.'],
+      ['volume','Âm lượng',notes.volume],
+      ['up','Tăng 10%','Tăng âm lượng của phòng thêm 10%.'],
+      ['down','Giảm 10%','Giảm âm lượng của phòng đi 10%.'],
+      ['loop','Lặp bài','Chọn lặp một bài, hàng chờ hoặc tắt lặp.'],
+      ['shuffle','Trộn bài','Đảo thứ tự các bài đang chờ.'],
+      ['previous','Bài trước','Phát lại bài vừa nghe trước bài này.'],
+      ['seek','Tua nhạc',notes.seek],
+      ['lyrics','Lời bài hát','Đọc lời đồng bộ theo bài đang nghe nếu có.'],
+      ['equalizer','Hiệu ứng EQ','Đổi hiệu ứng âm thanh hoặc trở về âm gốc.'],
+      ['favorite:add','Lưu vào yêu thích','Lưu bài đang phát vào tủ nhạc riêng.'],
+      ['remove','Bỏ bài chờ',notes.remove],
+      ['clearqueue','Xóa hàng chờ',notes.clearqueue],
+      ['voteskip','Bỏ phiếu qua bài',notes.voteskip],
+      ['sleep','Hẹn giờ ngủ',notes.sleep],
+      ['radio','Radio','Chọn thể loại nhạc hoặc dừng radio.'],
+      ['playlist','Playlist','Lưu hoặc phát playlist cá nhân của bạn.'],
+    ];
+    const common = ['favorite:list','history','autoplay','commands','library','panel'];
+    const idle = ['aidj','shared','pin','musicrank','wrapped','musicstats','musiccheck'];
+    const labels = new Map(more);
+    for (const value of [...common, ...(off ? idle : [])]) options.push([value,labels.get(value),notes[value]]);
+    if (q) options.push(['disconnect','Dừng và rời voice','Xác nhận để xóa hàng chờ và ngắt kết nối.']);
+    return [row(...buttons),menu(owner,'deck:more',off ? 'Yêu thích, lịch sử và cài đặt…' : 'Hàng chờ, âm lượng và thêm…',
+      options.map(([value,label,description]) => ({ value,label,description })))];
+  }
   return [
     row(btn('previous','Trước','⏮️'), btn(paused ? 'resume' : 'pause',paused ? 'Tiếp tục' : 'Tạm dừng',paused ? '▶️' : '⏸️',off,ButtonStyle.Primary),
       btn('skip','Tiếp','⏭️'), btn('disconnect','Dừng','⏹️',!q,ButtonStyle.Danger)),
     row(btn('down','−10%','🔉',!q), btn('up','+10%','🔊',!q), btn('shuffle','Trộn','🔀'), btn('loop','Lặp','🔁')),
     row(btn('favorite:add','Yêu thích','💜'), btn('queue','Hàng chờ','📜',false), btn('lyrics','Lời bài','🎤'), btn('equalizer','EQ','🎛️')),
-    row(btn('play','Tìm bài','🔎',false,ButtonStyle.Success), btn('radio','Radio','📻',false), btn('playlist','Playlist','🎵',false)),
+    row(...sources),
     menu(owner, 'deck:more', 'Chức năng nâng cao', more.map(([value, label]) => ({ value, label, description: notes[value] }))),
   ];
 }
@@ -59,26 +94,48 @@ function details(q, showNext = true) {
     (user ? '\nYêu cầu bởi <@' + user.id + '>' : '') +
     (showNext && next ? '\nTiếp theo · ' + escapeMarkdown(String(next.cleanTitle || next.title).slice(0, 90)) : '');
 }
-async function payload(client, channel) {
-  const guildId = channel.guild.id, q = client.player.nodes.get(guildId);
-  const i = { guildId, guild: channel.guild, user: client.user, appPermissions: channel.permissionsFor(channel.guild.members.me) };
+// Dùng chung cho /panel, /nowplaying và bảng cố định của server.
+async function musicView(i, client, shared = false, st) {
+  st ??= await policy.readPolicy(i.guildId);
+  const theme = st?.musicTheme;
+  const q = client.player?.nodes.get(i.guildId);
+  const owner = shared ? 'board' : i.user.id;
+  const components = controls(q, owner, theme);
+  if (theme === 'arcade') {
+    const frame = require('./arcade').snapshot(q);
+    const card = new EmbedBuilder().setColor(frame.active ? '#73f7fe' : '#fc78c7');
+    const view = { embeds:[card], components, allowedMentions:{ parse:[] } };
+    const room = q?.channel?.name;
+    card.setTitle(room ? '🎧 ' + escapeMarkdown(room).slice(0,200) : '🎧 Phòng nhạc');
+    if (shared) card.setFooter({ text:'Gửi tên bài hoặc link vào kênh này để thêm nhạc.' });
+    await art.decorate(view, i, q, theme, frame);
+    if (!view.files) card.setDescription(escapeMarkdown(frame.description));
+    return view;
+  }
   const view = ui.render(i, client, 'music');
+  view.components = components;
+  await art.decorate(view, i, q, theme);
+  if (!shared) return view;
   const card = view.embeds[0];
   card.setFields([]).setFooter({ text: 'RAPTOR  /  v' + require('../../package.json').version + '   •   Gửi tên bài hoặc link vào kênh này' });
-  await art.decorate(view, i, client);
   if (view.files || !q?.currentTrack) {
     card.setDescription(details(q));
     card.setThumbnail(null);
     if (view.files) card.setTitle('🎧  RAPTOR Music');
   } else card.setDescription(card.data.description + '\n' + details(q));
-  return { ...view, components: controls(q), attachments: [], allowedMentions: { parse: [] } };
+  return view;
+}
+async function payload(client, channel, st) {
+  const i = { guildId:channel.guild.id, guild:channel.guild, user:client.user, appPermissions:channel.permissionsFor(channel.guild.members.me) };
+  const view = await musicView(i, client, true, st);
+  return { ...view, attachments:[], allowedMentions:{ parse:[] } };
 }
 function canPost(channel) {
   return channel?.permissionsFor(channel.guild.members.me)?.has([P.ViewChannel, P.SendMessages, P.EmbedLinks, P.ReadMessageHistory]);
 }
-async function publish(client, channel) {
+async function publish(client, channel, st) {
   if (!canPost(channel)) throw Error('board permissions');
-  const message = await channel.send(await payload(client, channel));
+  const message = await channel.send(await payload(client, channel, st));
   const gid = channel.guild.id;
   try {
     await settings.saveGuildSettings(gid, { musicBoardChannelId: channel.id, musicBoardMessageId: message.id });
@@ -109,11 +166,11 @@ function configure(client, guild, channel, mode) {
       active.delete(guild.id);
     } else if (mode === 'setup') {
       if (old?.channelId === channel.id) {
-        await old.edit(await payload(client, channel));
+        await old.edit(await payload(client, channel, st));
         active.set(guild.id, { message: old });
         return 'Đã làm mới bảng hiện tại.';
       }
-      await publish(client, channel);
+      await publish(client, channel, st);
     } else throw Error('board action');
     if (old) await old.delete().catch(() => {});
     return mode === 'remove' ? 'Đã tắt bảng và nhận bài qua tin nhắn.' : 'Đã bật bảng và nhận tên bài hoặc link trong kênh này.';
@@ -125,17 +182,17 @@ function refresh(client, guild, force = true) {
     const channel = guild.channels.cache.get(st.musicBoardChannelId);
     if (!canPost(channel)) { active.delete(guild.id); return; }
     const q = client.player.nodes.get(guild.id);
-    const key = [st.musicTheme, q?.currentTrack?.id, q?.node.isPaused(), q?.node.volume, q?.tracks.size, q?.channel?.members.size].join(':');
+    const key = [st.musicTheme, q?.currentTrack?.id, q?.node.isPaused(), q?.node.volume, q?.tracks.size, q?.tracks.at?.(0)?.id, q?.repeatMode, q?.channel?.members.size].join(':');
     if (!force && (!q?.currentTrack || q.node.isPaused()) && active.get(guild.id)?.key === key) return;
     const message = await find(client, guild, st);
     if (message) {
       try {
-        await message.edit(await payload(client, channel));
+        await message.edit(await payload(client, channel, st));
         active.set(guild.id, { message, key });
         return;
       } catch (err) { if (err.code !== 10008) throw err; }
     }
-    await publish(client, channel);
+    await publish(client, channel, st);
   }).catch(() => ops.report(client, 'component', guild.id, 'musicboard'));
 }
 function register(client) {
@@ -215,4 +272,4 @@ async function request(message, st) {
   finally { requests.delete(key); }
   return true;
 }
-module.exports = { controls, details, configure, refresh, register, handle, request, enabled: gid => active.has(gid) };
+module.exports = { musicView, controls, details, configure, refresh, register, handle, request, enabled: gid => active.has(gid) };
