@@ -27,7 +27,7 @@ async function status(client) {
 
 function patchNotes() {
   const md = fs.readFileSync(path.join(__dirname, '../../CHANGELOG.md'), 'utf8');
-  return md.split(/^## /m).slice(1, 4).map(section => {
+  return md.split(/^## /m).slice(1, 6).map(section => {
     const [heading, ...body] = section.trim().split('\n');
     const text = body.join('\n').trim();
     return { name: heading.slice(0, 250), value: text.length > 990 ? text.slice(0, 985) + '…' : text || '—' };

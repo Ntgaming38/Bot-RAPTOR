@@ -35,16 +35,17 @@ function controls(q, owner = 'board') {
     menu(owner, 'deck:more', 'Chức năng nâng cao', more.map(([value, label]) => ({ value, label }))),
   ];
 }
-function details(q) {
+function details(q, showNext = true) {
   const tracks = q?.tracks?.toArray() || [];
+  const unknown = tracks.some(t => !t.durationMS);
   const ms = tracks.reduce((total, t) => total + (Number(t.durationMS) || 0), 0);
-  const people = [...(q?.channel?.members?.values() || [])].filter(m => !m.user.bot).length;
+  const people = [...(q?.channel?.members?.values() || [])].filter(m => !m.user.bot && !m.voice?.deaf).length;
   const user = q?.currentTrack?.requestedBy;
   const next = tracks[0];
   return people + ' người nghe   •   ' + (q?.node.volume ?? 0) + '%   •   ' + tracks.length + ' bài chờ   •   ' +
-    Math.floor(ms / 60000) + ':' + String(Math.floor(ms / 1000) % 60).padStart(2,'0') +
+    (unknown ? '≥ ' : '') + Math.floor(ms / 60000) + ':' + String(Math.floor(ms / 1000) % 60).padStart(2,'0') +
     (user ? '\nYêu cầu bởi <@' + user.id + '>' : '') +
-    (next ? '\nTiếp theo · ' + escapeMarkdown(String(next.cleanTitle || next.title).slice(0, 90)) : '');
+    (showNext && next ? '\nTiếp theo · ' + escapeMarkdown(String(next.cleanTitle || next.title).slice(0, 90)) : '');
 }
 async function payload(client, channel) {
   const guildId = channel.guild.id, q = client.player.nodes.get(guildId);
@@ -53,8 +54,11 @@ async function payload(client, channel) {
   const card = view.embeds[0];
   card.setFields([]).setFooter({ text: 'RAPTOR  /  v' + require('../../package.json').version + '   •   Gửi tên bài hoặc link vào kênh này' });
   await art.decorate(view, i, client);
-  if (view.files || !q?.currentTrack) card.setDescription(details(q));
-  else card.setDescription(card.data.description + '\n' + details(q));
+  if (view.files || !q?.currentTrack) {
+    card.setDescription(details(q));
+    card.setThumbnail(null);
+    if (view.files) card.setTitle('🎧  RAPTOR Music');
+  } else card.setDescription(card.data.description + '\n' + details(q));
   return { ...view, components: controls(q), attachments: [], allowedMentions: { parse: [] } };
 }
 function canPost(channel) {
@@ -123,7 +127,7 @@ function refresh(client, guild, force = true) {
   }).catch(() => ops.report(client, 'component', guild.id, 'musicboard'));
 }
 function register(client) {
-  for (const event of ['PlayerStart','QueueDelete','EmptyQueue','AudioTrackAdd','AudioTracksAdd','AudioTrackRemove','PlayerPause','PlayerResume']) {
+  for (const event of ['PlayerStart','VolumeChange','PlayerSeek','AudioTracksRemove','QueueDelete','EmptyQueue','AudioTrackAdd','AudioTracksAdd','AudioTrackRemove','PlayerPause','PlayerResume']) {
     client.player.events.on(GuildQueueEvent[event], q => {
       const gid = q.guild.id;
       if (!active.has(gid) || pending.has(gid)) return;
@@ -173,6 +177,7 @@ async function request(message, st) {
   const { author, guild, client, member, channel } = message;
   if (!guild || author.bot || message.webhookId || !st?.musicBoardChannelId || message.channelId !== st.musicBoardChannelId) return false;
   const raw = message.content.trim();
+  const previous = client.player?.nodes?.get(guild.id);
   if (!raw || raw.startsWith('/') || raw.startsWith(st.prefix || '!')) return false;
   const key = guild.id + ':' + author.id;
   if (requests.has(key)) return true;
@@ -190,6 +195,7 @@ async function request(message, st) {
     const { query, searchEngine } = resolvePlayable(raw);
     const knownTrack = isSearchEngine(searchEngine) ? (await client.player.search(query, { searchEngine, requestedBy: author })).tracks[0] : null;
     if (isSearchEngine(searchEngine) && !knownTrack) throw Error('No results');
+    if (previous?.deleted || (await policy.readPolicy(guild.id))?.musicBoardChannelId !== message.channelId) return true;
     if (member.voice.channelId !== voiceChannel.id || (guild.members.me.voice.channelId && guild.members.me.voice.channelId !== voiceChannel.id)) return true;
     await playUrl(client.player, { voiceChannel, url: knownTrack?.url || query, knownTrack, requestedBy: author, textChannel: channel, guildId: guild.id });
     await message.react('✅').catch(() => {});

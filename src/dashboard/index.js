@@ -1053,52 +1053,7 @@ function mount(app) {
   });
 
   // Music: xem trạng thái + điều khiển (không lưu setting)
-  function musicState(gid) {
-    const queue = client?.player?.nodes?.get(gid);
-    if (!queue) return { playing: false };
-    const cur = queue.currentTrack || queue.current || null;
-    let upcoming = [];
-    try {
-      const t = queue.tracks;
-      upcoming = Array.isArray(t) ? t : (typeof t?.toArray === 'function' ? t.toArray() : (t?.data || []));
-    } catch {}
-    let paused = false;
-    try { paused = typeof queue.node?.isPaused === 'function' ? queue.node.isPaused() : !!queue.node?.paused; } catch {}
-    let volume = null;
-    try { volume = queue.node?.volume ?? queue.volume ?? null; } catch {}
-    return {
-      playing: !!cur,
-      voice: queue.channel?.name || null,
-      current: cur ? { title: cur.cleanTitle || cur.title, author: cur.author, duration: cur.duration, thumbnail: cur.thumbnail } : null,
-      queue: upcoming.slice(0, 10).map((t) => ({ title: t.cleanTitle || t.title, author: t.author })),
-      queueCount: upcoming.length,
-      volume, paused,
-    };
-  }
-  app.get('/dashboard/api/guilds/:gid/music', guard, async (req, res) => {
-    res.json(musicState(req.params.gid));
-  });
-  app.post('/dashboard/api/guilds/:gid/music/:action', guard, async (req, res) => {
-    const queue = client?.player?.nodes?.get(req.params.gid);
-    if (!queue) return res.status(400).json({ error: 'nothing' });
-    const a = req.params.action;
-    try {
-      if (a === 'pause') queue.node?.setPaused ? queue.node.setPaused(true) : queue.node?.pause?.();
-      else if (a === 'resume') queue.node?.setPaused ? queue.node.setPaused(false) : queue.node?.resume?.();
-      else if (a === 'skip') queue.node?.skip?.();
-      else if (a === 'stop') {
-        try { queue.node?.stop?.(); } catch {}
-        try { queue.tracks?.clear?.(); } catch {}
-      } else if (a === 'volume') {
-        const v = Math.min(100, Math.max(0, parseInt((req.body || {}).volume, 10)));
-        if (!Number.isFinite(v)) return res.status(400).json({ error: 'volume' });
-        queue.node?.setVolume ? queue.node.setVolume(v) : queue.node?.setVolume?.(v);
-      } else return res.status(400).json({ error: 'action' });
-      res.json({ ok: true, state: musicState(req.params.gid) });
-    } catch (e) {
-      res.status(500).json({ error: e?.message || 'failed' });
-    }
-  });
+  require('./music').mount(app, guard, () => client);
 
   // Ticket blacklist + thống kê
   app.get('/dashboard/api/guilds/:gid/tickets/blacklist', guard, async (req, res) => {

@@ -62,6 +62,19 @@ module.exports = {
         nodeOptions: { metadata: { channel: interaction.channel } },
         requestedBy: interaction.user,
         searchEngine: resolved.searchEngine,
+        afterSearch(result) {
+          if (interaction.member.voice.channelId !== channel.id ||
+              (interaction.guild.members.me.voice.channelId && interaction.guild.members.me.voice.channelId !== channel.id)) {
+            throw Error('Đã hủy vì người nghe chuyển phòng.');
+          }
+          // Từ chối playlist vượt hạn mức trước khi mở một kết nối voice mới.
+          if (result.playlist && !player.nodes.get(interaction.guildId)) {
+            const empty = { guild: interaction.guild, tracks: { toArray: () => [] } };
+            require('../../music/room').guardTracks(empty, result.playlist,
+              require('../../utils/guildSettings').lastKnown(interaction.guildId));
+          }
+          return result;
+        },
       });
       const track = res?.track;
       // Volume mặc định theo server (dashboard tab Music) khi bắt đầu phiên mới

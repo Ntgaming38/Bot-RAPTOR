@@ -462,3 +462,20 @@ test('#16 a connection destroy request alone is not proof the bot left', async t
   assert.match(result.title, /Lỗi/);
   assert.doesNotMatch(result.description, /👋 Đã rời/);
 });
+
+test('discord-player 7.2 applies room limits and reorders tracks using the real queue', async t => {
+  t.mock.method(require('../src/utils/guildSettings'), 'lastKnown', () => ({ musicMemberLimit: 2 }));
+  const q = await connectedQueue();
+  const make = id => new Track(q.player, { ...song, url: 'https://youtu.be/' + id, requestedBy: { id: '123' } });
+  const a = make('one'), b = make('two');
+  q.addTrack(a);
+  assert.throws(() => q.addTrack(make('one')), /đang phát/);
+  q.addTrack(b);
+  assert.throws(() => q.addTrack(make('three')), /tối đa/);
+  const { move, revision } = require('../src/dashboard/music');
+  const version = revision(q);
+  assert.equal(move(q, { from: 0, to: 1, version }), true);
+  assert.deepEqual(q.tracks.toArray().map(x => x.id), [b.id, a.id]);
+  assert.equal(move(q, { from: 0, to: 1, version }), false);
+  q.delete();
+});

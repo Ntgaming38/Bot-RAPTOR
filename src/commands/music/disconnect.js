@@ -48,6 +48,7 @@ module.exports = {
     try {
       require('../../music/radio').stop(guildId);
       cancelAloneTimer(guildId);
+      require('../../music/suggest').cancelPending(guildId);
       if (queue) {
         leaveVoice(queue, 'Người nghe dùng /disconnect.');
       } else {

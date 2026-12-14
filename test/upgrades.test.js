@@ -204,3 +204,124 @@ test('AI retry omits unsupported reasoning parameter without relying on Discord 
   assert.equal(await ai.callModel({ model: 'sample', persona: 'test' }, []), 'OK');
   assert.equal(bodies[1].reasoning_effort, undefined);
 });
+
+const dashboard = require('../src/dashboard/music');
+test('music web routes enforce guild access, reject stale moves and save the updated queue', async t => {
+  const express = require('express');
+  const app = express();
+  app.use(express.json());
+  const songs = [{ id:'a', title:'A' },{ id:'b', title:'B' }];
+  let saved = 0;
+  const q = { tracks: { size: 2, toArray: () => songs }, currentTrack: { id:'x',title:'X' },
+    node: { isPaused: () => false, getTimestamp: () => null, move(from,to) { songs.splice(to,0,songs.splice(from,1)[0]); } } };
+  const client = { player: { nodes: { get: () => q } }, saveMusicQueue() { saved++; }, isReady: () => true };
+  t.mock.method(settings, 'getGuildSettings', async () => ({}));
+  t.mock.method(require('../src/music/diag'), 'recentMusicEvents', () => [
+    { guildId:'server',type:'playerError',ts:1,detail:'403 private details' },
+    { guildId:'other',type:'error',ts:2,detail:'unrelated' },
+  ]);
+  dashboard.mount(app, (req,res,next) => req.params.gid === 'server' ? next() : res.sendStatus(403), () => client);
+  const server = app.listen(0,'127.0.0.1');
+  await require('node:events').once(server, 'listening');
+  t.after(() => { server.close(); server.closeAllConnections(); });
+  const root = 'http://127.0.0.1:' + server.address().port + '/dashboard/api/guilds/server/music';
+  assert.equal((await fetch(root.replace('server','other'))).status,403);
+  const view = await (await fetch(root)).json();
+  assert.equal(view.health.errors.length,1);
+  assert.doesNotMatch(JSON.stringify(view),/private details/);
+  const send = (from,to,site = 'same-origin') => fetch(root+'/move', { method:'POST', headers: {
+    'Content-Type':'application/json','X-Raptor-Action':'music','Sec-Fetch-Site':site }, body:JSON.stringify({ from,to,version:view.version }) });
+  assert.equal((await send(0,1,'cross-site')).status,403);
+  assert.equal((await send(0,3)).status,400);
+  assert.equal((await send(0,1)).status,200);
+  assert.equal((await send(0,1)).status,409);
+  assert.equal(songs[0].id,'b');
+  assert.equal(saved,1);
+});
+test('dashboard settings reject unknown themes, cross-server roles and invalid limits', () => {
+  const guild = { id:'g', roles:{cache:new Set(['dj'])} };
+  const st = { musicDjRoleId:'dj', musicTheme:'sakura', musicMemberLimit:0,
+    musicDefaultVolume:null, musicStay:false, musicPreventDuplicates:true, musicVote:false };
+  assert.deepEqual(dashboard.options({ ...st, ignored:true },guild),st);
+  for (const bad of [{musicDjRoleId:'other'},{musicTheme:'other'},{musicMemberLimit:-1},{musicStay:'false'}]) {
+    assert.equal(dashboard.options({ ...st, ...bad },guild),null);
+  }
+  const html = require('../src/dashboard/views').guild('g',{ username:'example' });
+  for (const [,script] of html.matchAll(/<script>([\s\S]+?)<\/script>/g)) assert.doesNotThrow(() => new Function(script));
+  assert.match(html, /id="u-queue"/);
+  assert.match(html, /id="u-chart2"/);
+});
+test('loads all expected new commands and serializes the live board with real attachments', async t => {
+  const cmds = await require('../src/deploy-commands').loadCommands();
+  const commands = new Map(cmds.map(c => [c.data.name, c]));
+  for (const name of ['musicboard','theme','previous','musicsettings','sleep','voteskip','shared','pin','musicrank','wrapped','aidj']) {
+    assert.equal(commands.get(name).data.toJSON().name,name);
+  }
+  const st = { musicTheme:'rain' };
+  t.mock.method(settings,'getGuildSettings',async () => st);
+  t.mock.method(settings,'saveGuildSettings',async (_,patch) => Object.assign(st, patch));
+  const guild = { id:'board-test', members:{ me:{} }, channels:{ cache:new Map() } };
+  let card;
+  const channel = { id:'text',guild,permissionsFor:()=>({has:()=>true}), send:async data=>{
+    card = data;
+    return {id:'m',channelId:'text',delete:async()=>{}};
+  } };
+  guild.channels.cache.set('text',channel);
+  const member = {id:'123',user:{id:'123'},voice:{channel:{id:'voice'}}};
+  const q = { currentTrack:{ id:'song', title:'Đêm Tokyo', requestedBy:member.user }, channel:{id:'voice',members:new Map([['123',member]])},
+    node:{volume:65,isPaused:()=>false,getTimestamp:()=>null}, tracks:{size:1,toArray:()=>[{title:'Bài 2',durationMS:81000}]} };
+  const client = { user:{id:'bot'}, player:{nodes:{ get:()=>q }},commands };
+  await board.configure(client,guild,channel,'setup');
+  assert.match(card.embeds[0].toJSON().description,/1:21/);
+  assert.ok(card.files[0].attachment.length > 1024);
+  const actions = card.components.map(c=>c.toJSON());
+  assert.equal(actions.length,5);
+  assert.ok(actions[4].components[0].options.length <= 25);
+  const i = {guildId:guild.id, guild, member, user:member.user, message:{id:'m'},channelId:'text',customId:'rp:board:deck:play'};
+  let modal;
+  await require('../src/utils/panelActions').handle({...i,showModal:b=>{modal=b.toJSON();}}, client);
+  assert.equal(modal.custom_id, 'rp:123:form:play');
+  await board.configure(client,guild,channel,'remove');
+});
+test('disconnect cancels only this server’s pending automatic picks', async () => {
+  const suggest = require('../src/music/suggest');
+  const a = suggest.setPending(suggest.pickStore,{guildId:'g',expiresAt:Date.now()+10000});
+  const b = suggest.setPending(suggest.pickStore,{guildId:'x',expiresAt:Date.now()+10000});
+  suggest.cancelPending('g');
+  assert.equal(suggest.pickStore.has(a), false);
+  assert.equal(suggest.pickStore.has(b), true);
+  suggest.cancelPending('x');
+});
+
+test('text requests play the first search result or direct link and recheck the voice channel', async t => {
+  const fs = require('node:fs'), path = require('node:path');
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'raptor-requests-'));
+  t.after(() => fs.rmSync(dir, { recursive:true, force:true }));
+  require('../src/music/diag').__setFileForTest(path.join(dir,'diag.json'));
+  const st = { musicBoardChannelId:'text' };
+  t.mock.method(settings, 'getGuildSettings', async () => st);
+  const author = { id:'1' };
+  const guild = { id:'requests', members:{ me:{ voice:{} },cache:new Map() } };
+  const voice = { guild, id:'voice', permissionsFor:()=>({has:()=>true}) };
+  const member = { voice:{ channel:voice,channelId:'voice' } };
+  guild.members.cache.set(author.id,member);
+  const targets = [], searches = [];
+  const player = { nodes:{get:()=>null}, search:async query => {
+    searches.push(query);
+    if (query === 'left') member.voice.channelId = null;
+    return { tracks:[{url:'https://soundcloud.com/example/one'},{url:'https://soundcloud.com/example/two'}] };
+  }, play:async (vc,target,opts) => {
+    opts.afterSearch({});
+    assert.equal(vc,voice);
+    assert.equal(opts.requestedBy,author);
+    targets.push(target);
+    return {track:{title:'example'}};
+  } };
+  const msg = { author, member, guild, channelId:'text', channel:{ send:async () => {} }, react:async()=>{},
+    client:{ player, commands:new Map([['play',require('../src/commands/music/play')]]) } };
+  for (const content of ['sc hello','https://soundcloud.com/example/direct','sc left']) {
+    await board.request({ ...msg, content },st);
+  }
+  assert.deepEqual(searches,['hello','left']);
+  assert.deepEqual(targets,['https://soundcloud.com/example/one','https://soundcloud.com/example/direct']);
+});

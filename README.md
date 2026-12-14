@@ -2,6 +2,28 @@
 
 Bot hoàn chỉnh, chạy 24/24, lệnh slash `/`, dễ thêm chức năng mới.
 
+## RAPTOR 1.0.20 · Phòng nhạc
+
+![Bốn thẻ nhạc được dựng bằng mã của bot](assets/music/preview.webp)
+
+1. Trong một kênh văn bản dành riêng cho nhạc, quản trị viên chạy `/musicboard setup`. Bot cần quyền xem kênh, gửi tin, nhúng liên kết và đọc lịch sử. Cấp thêm quyền đính kèm tệp để hiển thị ảnh. `/musicboard status` xem kênh, `/musicboard remove` tắt bảng và nhận bài bằng tin nhắn.
+2. Vào voice rồi gửi tên bài hoặc liên kết vào kênh đó. Cần bật **Message Content Intent** trong Discord Developer Portal để bot đọc được tên bài. Bot lấy kết quả đầu tiên. Dùng **Tìm bài** hoặc `/play` để xem danh sách lựa chọn. AutoMod và các giới hạn lệnh vẫn áp dụng.
+3. Dùng `/theme` để chọn Galaxy Neon, RAPTOR Gaming, Tokyo Night (Shibuya hoặc Tokyo Rain) và Anime Sakura. Galaxy Neon là mặc định. Bot vẽ ảnh bằng Canvas, bốn hàng nút và menu bên dưới do Discord hiển thị. Bảng chung tự cập nhật và dùng lại tin nhắn đã lưu khi khởi động.
+4. Trong Dashboard → **Phòng nhạc**, quản trị viên có thể phát bài trước, tạm dừng, tiếp tục, bỏ qua, đổi âm lượng hoặc ngắt voice. Kéo thả hoặc bấm ↑ ↓ để đổi thứ tự trong 100 bài chờ đầu. Khi danh sách thay đổi, tải lại thứ tự trước khi thử tiếp. Tab hiển thị CPU, RAM, ping theo mẫu 5 giây khi đang mở, trạng thái dịch vụ, sự cố gần đây và gợi ý xử lý.
+
+| Lệnh | Cách dùng |
+| --- | --- |
+| `/musicsettings` | Cần quyền Quản lý máy chủ. Mặc định chặn bài trùng và giới hạn 5 bài chờ mỗi người. `limit:0` tắt giới hạn, `duplicates:false` cho phép trùng. DJ và quản trị viên được miễn. Có thể chỉnh tại Dashboard. |
+| `/musicsettings dj:@DJ` | Giới hạn các thao tác điều khiển cho DJ và quản trị viên. Người nghe vẫn có thể yêu cầu nhạc và bỏ phiếu. Chọn @everyone để bỏ vai trò DJ. |
+| `/voteskip` | Cần quá nửa số người thật trong cùng phòng. `/skip` và nút Tiếp chuyển sang bỏ phiếu với người thường khi có vai trò DJ hoặc `vote:true`. |
+| `/sleep minutes:30` | Dừng nhạc và rời voice sau 30 phút. Cho phép 1–720 phút, 0 để hủy. Bỏ trống để xem giờ hẹn. `/musicsettings stay:true` giữ bot trong phòng khi hết bài hoặc vắng người, cho đến khi ngắt hoặc hết hẹn. Mặc định tắt. |
+| `/previous` và `/lyrics` | Phát lại bài trước hoặc xem lời theo tiến trình (mỗi 3 giây, tối đa 13 phút). Nếu LRCLIB thiếu mốc đồng bộ, bot thử lời tĩnh từ lyrics.ovh. |
+| `/aidj` | Chọn tâm trạng rồi chọn một gợi ý để tìm. Gọi AI khi server bật Gemini, có khóa và cho phép dùng AI. Chỉ gửi tâm trạng đã chọn. Có danh sách dự phòng khi AI tắt hoặc gặp lỗi. |
+| `/shared` và `/pin` | Mỗi server có một playlist chung và một danh sách ghim, tối đa 25 bài mỗi loại. `add` lưu bài hiện tại, `list` chọn phát, `remove` gỡ bài của mình. DJ hoặc quản trị có thể gỡ bài của người khác. Nếu đặt DJ thì chỉ DJ và quản trị được ghim. `/shared play` thêm cả danh sách theo giới hạn hàng chờ. |
+| `/musicrank` và `/wrapped` | Huy hiệu theo tổng giờ nghe và tổng kết server theo tháng. Ví dụ `/wrapped month:2026-12`. Dữ liệu tháng bắt đầu từ 1.0.19, giữ ba tháng hoạt động gần nhất theo múi giờ server. |
+
+Xem [ghi chú từng bản](CHANGELOG.md). Khi bot khởi động, cơ chế đăng ký lệnh sẵn có sẽ kiểm tra thay đổi. Giữ thư mục `assets/music` cùng mã nguồn để có ảnh và phông tiếng Việt.
+
 ## Bảng điều khiển RAPTOR
 
 Gõ `/panel` hoặc `/help` trong server. Chọn nhóm ở menu đầu, chọn lệnh ở
@@ -12,13 +34,13 @@ Bảng riêng chỉ người mở điều khiển được. Nếu bot không có
 
 | Mục | Cách sử dụng |
 | --- | --- |
-| Bảng Nhạc | `/nowplaying` hoặc **Phòng nhạc**. Bảng gần nhất tự cập nhật mỗi 15 giây trong 10 phút. Bấm **Làm mới** để tiếp tục. |
+| Bảng Nhạc | `/nowplaying` hoặc **Phòng nhạc**. Bảng gần nhất tự cập nhật mỗi 15 giây trong 10 phút. Mở lại bảng để tiếp tục. |
 | Tua và hiệu ứng | `/seek` nhận giây, MM:SS hoặc HH:MM:SS. `/equalizer` có Bass Boost, Nightcore, Slowed, Karaoke và Âm gốc. Đổi hiệu ứng có thể cần tải lại bài. |
 | Tủ nhạc | `/favorite add` lưu bài hiện tại. `/favorite list` phát lại, `/favorite remove` bỏ một bài. Tối đa 25 bài cho mỗi người trong mỗi server. |
 | Radio | `/radio` chọn 1 trong 8 thể loại SoundCloud. Radio ưu tiên hàng chờ, tắt lặp và chỉ hoạt động khi còn người nghe. Tắt bằng lựa chọn **Tắt radio** hoặc ngắt voice. Cài đặt `/autoplay` độc lập. |
 | Thống kê | `/musicstats` đếm lượt, thời gian phát và ước tính thời gian nghe theo mẫu 10 giây từ 1.0.15. Lưu tối đa 500 bài và 2.000 người trong bảng xếp hạng mỗi server. |
 | Chẩn đoán nhạc | `/musiccheck` đọc thử phần đầu âm thanh YouTube của video mẫu 0909mbJpvGY, thử tìm SoundCloud, kiểm tra chương trình và trạng thái voice. Kết quả nguồn lưu 60 giây. Kiểm tra không phát âm thanh vào phòng. |
-| Hệ thống | `/botstatus` hiển thị CPU tiến trình theo một lõi, RAM, ping, thời gian chạy và kho dữ liệu. `/changelog` xem ba bản gần nhất. |
+| Hệ thống | `/botstatus` hiển thị CPU tiến trình theo một lõi, RAM, ping, thời gian chạy và kho dữ liệu. `/changelog` xem năm bản gần nhất. |
 | Quản lý máy chủ | `/diagnose` kiểm tra thêm tác vụ nền và cấu hình AI. `/errorlog` hiện lỗi hệ thống trong phiên và lỗi nhạc gần đây của server, chỉ hiển thị nhóm lỗi. |
 | Bảo trì | `/maintenance` xem trạng thái hoặc bật/tắt một nhóm lệnh trong server. AI bảo trì sẽ ngừng nhận câu hỏi mới. Các tác vụ đã bắt đầu được giữ nguyên. `/disconnect` và `/musiccheck` vẫn dùng được nếu được bật trên Dashboard. |
 | AI Chat | `/ai status` xem nhà cung cấp. `/ai reset` xóa ngữ cảnh hội thoại trong bộ nhớ của kênh hiện tại, giữ tin nhắn Discord và các kênh khác. |

@@ -19,6 +19,7 @@ module.exports = {
       if (queue.tracks?.clear) queue.tracks.clear();
       else if (queue.node?.clear) queue.node.clear();
       else throw new Error('không hỗ trợ');
+      client?.saveMusicQueue?.(queue);
       await interaction.reply({ embeds: [successEmbed(`🧹 Đã xóa ${n} bài chờ, giữ bài đang phát.`)] });
     } catch (e) {
       await interaction.reply({ embeds: [errorEmbed('Không xóa được: ' + e.message)], ephemeral: true });

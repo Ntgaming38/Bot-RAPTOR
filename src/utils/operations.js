@@ -14,7 +14,7 @@ function report(client, code, guildId, area = '', critical = false) {
   const name = /^[a-z0-9_-]{1,32}$/i.test(area) ? area : '';
   const at = Date.now();
   const text = labels[code] + (name ? ' · ' + name : '');
-  events.push({ at, guildId: guildId || null, text });
+  events.push({ at, code, guildId: guildId || null, text });
   if (events.length > 300) events.shift();
   if (!critical || (!client?.user && !client?.isReady?.())) return;
   const key = code + ':' + name;

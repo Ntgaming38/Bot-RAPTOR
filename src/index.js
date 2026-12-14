@@ -228,7 +228,10 @@ async function main() {
     // Gợi ý bài liên quan kèm nút thêm vào hàng chờ (chạy nền, lỗi tự nuốt trong module)
     try { if (!board.enabled(queue.guild.id)) musicSuggest.suggestRelated(queue, playing); } catch {}
   });
-  player.events.on(GuildQueueEvent.AudioTrackAdd, (queue) => saveQueue(queue));
+  for (const event of [GuildQueueEvent.AudioTrackAdd, GuildQueueEvent.AudioTracksAdd, GuildQueueEvent.AudioTrackRemove,
+    GuildQueueEvent.AudioTracksRemove, GuildQueueEvent.VolumeChange]) {
+    player.events.on(event, queue => saveQueue(queue));
+  }
   // Báo lỗi phát trong kênh: tối đa 1 tin mỗi server mỗi 30 giây (tránh spam
   // khi cả danh sách cùng hỏng). Lỗi được ghi vào nhật ký trên Dashboard.
   const errorNoticeAt = new Map();

@@ -6,8 +6,8 @@ const { banner } = require('./panelBanner');
 const radio = require('../music/radio');
 
 const categories = [
-  ['library', '🎶', 'Thư viện và cài đặt nhạc', 'Giao diện và tiện ích âm nhạc', 0xff92b6],
   ['music', '🎧', 'Nhạc', 'Phát nhạc, thư viện, hiệu ứng và radio', 0x24d9bf],
+  ['library', '🎶', 'Thư viện và cài đặt nhạc', 'Giao diện và tiện ích âm nhạc', 0xff92b6],
   ['fun', '🎲', 'Giải trí và kinh tế', 'Nhiệm vụ, cửa hàng, điểm và trò chơi', 0xffb454],
   ['level', '🏆', 'Cấp độ', 'Hồ sơ và bảng xếp hạng', 0xffca64],
   ['utility', '🧰', 'Tiện ích', 'Kênh, thành viên, thông báo và nhắc việc', 0x70adff],
@@ -44,8 +44,7 @@ function progress(node) {
   return '`' + ts.current.label + '`  ' + '━'.repeat(index) + '🔘' + '─'.repeat(15 - index) + '  `' + ts.total.label + '`';
 }
 
-function musicCard(i, client, card, rows) {
-  const owner = i.user.id;
+function musicCard(i, client, card) {
   const q = client.player?.nodes.get(i.guildId);
   const track = q?.currentTrack;
   const playing = track?.bridgedTrack || track;
@@ -58,24 +57,14 @@ function musicCard(i, client, card, rows) {
     '**' + escapeMarkdown(String(playing.cleanTitle || playing.title).slice(0, 120)) + '**\n' +
     escapeMarkdown(String(playing.author || 'Chưa rõ nghệ sĩ').slice(0, 75)) + (channel ? '   ·   <#' + channel.id + '>' : '') +
     '\n\n' + progress(q.node) :
-    'Vào kênh voice rồi bấm **Phát nhạc** để nhập tên bài hoặc dán liên kết.');
+    'Vào kênh voice rồi bấm **Tìm bài** để nhập tên bài hoặc dán liên kết.');
   if (/^https?:\/\//.test(playing?.thumbnail)) card.setThumbnail(playing.thumbnail);
-  card.addFields(
-    { name: '🔊 Âm lượng', value: q ? (q.node.volume ?? 100) + '%' : '—', inline: true },
-    { name: '🎼 Hàng chờ', value: (q?.tracks.size || 0) + ' bài', inline: true },
-    { name: '📻 Radio', value: station || 'Tắt', inline: true });
+  if (track) card.addFields({ name: 'Phòng nghe', value: require('../music/board').details(q, false) });
+  if (station || !track) card.addFields({ name: '📻 Radio', value: station || 'Tắt', inline: true });
   const upcoming = q?.tracks?.toArray?.().slice(0, 3) || [];
   if (upcoming.length) card.addFields({ name: 'Phát tiếp', value: upcoming.map((t, n) =>
     '`0' + (n + 1) + '`  ' + escapeMarkdown(String(t.cleanTitle || t.title).slice(0, 66))).join('\n') });
   card.setFooter({ text: footer + '   •   Tự cập nhật 15 giây/lần trong 10 phút' });
-  const b = (...args) => button(owner, ...args);
-  rows.push(
-    row(b('do:play', 'Phát nhạc', '🎵', Success), b(paused ? 'do:resume' : 'do:pause', paused ? 'Tiếp tục' : 'Tạm dừng', paused ? '▶️' : '⏸️', Primary, !active),
-      b('do:skip', 'Bỏ qua', '⏭️', undefined, !active), b('do:favorite:add', 'Lưu bài', '💜', undefined, !active)),
-    row(b('do:seek', 'Tua', '⏩', undefined, !active), b('do:volume', 'Âm lượng', '🔊', undefined, !q),
-      b('do:equalizer', 'Hiệu ứng', '🎛️', undefined, !active), b('do:radio', 'Radio', '📻')),
-    row(b('do:favorite:list', 'Yêu thích', '💜'), b('do:queue', 'Hàng chờ', '📃'), b('view:music', 'Làm mới', '🔄'),
-      b('do:disconnect', 'Rời phòng', '⏏️', Danger, !q && !i.guild?.members.me?.voice?.channelId)));
 }
 
 function render(i, client, key) {
@@ -97,7 +86,7 @@ function render(i, client, key) {
     if (cmds.length) rows.push(menu(owner, 'pick:' + key, 'Chọn lệnh · ' + cmds.length + ' lựa chọn', cmds.map(({ data }) => ({
       label: '/' + data.name, description: data.description.slice(0, 100), value: data.name,
     }))));
-    if (key === 'music') musicCard(i, client, card, rows);
+    if (key === 'music') musicCard(i, client, card);
     else {
       const lines = cmds.map(({ data }) => '`/' + data.name + '`  ' + data.description);
       for (let n = 0; n < lines.length; n += 7) {

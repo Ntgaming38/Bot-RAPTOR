@@ -13,6 +13,7 @@ module.exports = {
     if (!q) return interaction.reply({ embeds: [errorEmbed('Không có gì đang phát.')], ephemeral: true });
     try {
       if (q.tracks?.shuffle) await q.tracks.shuffle();
+      client?.saveMusicQueue?.(q);
       await interaction.reply({ embeds: [successEmbed('🔀 Đã xáo trộn hàng chờ.')] });
     } catch (e) { await interaction.reply({ embeds: [errorEmbed(e.message)], ephemeral: true }); }
   },

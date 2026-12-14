@@ -7,7 +7,7 @@ const room = require('./room');
 const stay = gid => require('../utils/guildSettings').lastKnown(gid)?.musicStay === true;
 function resumeTimers(client, guild) {
   watchAlone(client, guild);
-  const q = client.player.nodes.get(guild.id);
+  const q = client.player?.nodes.get(guild.id);
   if (!q || q.currentTrack || q.tracks.size) return;
   setTimeout(() => {
     if (!stay(guild.id) && client.player.nodes.get(guild.id) === q && !q.currentTrack && !q.tracks.size && !q.isPlaying()) {
@@ -21,6 +21,7 @@ const leaveReasons = new WeakMap();
 function leaveVoice(queue, reason) {
   leaveReasons.set(queue, reason);
   queue.delete();
+  require('./suggest').cancelPending(queue.guild.id);
 }
 
 function registerVoiceGuard(client, musicPersist, autoplay) {
@@ -74,7 +75,7 @@ function registerVoiceGuard(client, musicPersist, autoplay) {
     const started = await autoplay.tryAutoplay(client, queue).catch(() => false);
     if (idleTimers.get(queue) !== timer) return;
     if (started) return cancelIdle(queue);
-    if (stay(gid) || require("./board").enabled(gid)) return;
+    if (stay(gid) || require('./board').enabled(gid)) return;
     queue.metadata?.channel?.send('📭 Hết nhạc. Bot sẽ rời phòng sau 60 giây nếu chưa có bài mới.').catch(() => {});
   });
 }

@@ -4,6 +4,13 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.20 — 2026-12-14 · Dashboard nhạc và giám sát RAPTOR
+
+- Tab Phòng nhạc có nền theo theme của server, phát bài trước, tạm dừng, tiếp tục, bỏ qua, chỉnh âm lượng và ngắt voice. Kéo thả hoặc dùng mũi tên để sắp xếp. API kiểm tra quyền server, yêu cầu cùng nguồn và phiên bản hàng chờ để tránh đổi nhầm bài.
+- Chỉnh giao diện, DJ, giới hạn, chống trùng, bỏ phiếu và voice 24/7 trên web. Biểu đồ CPU, RAM và ping lấy mẫu 5 giây. Hiện trạng thái dịch vụ, lịch sử lỗi đã lọc và hướng xử lý.
+- Đồng bộ bản lưu sau khi sắp xếp, hủy bộ chọn đang chờ khi ngắt nhạc và kiểm tra lại phòng trước khi phát. /changelog hiển thị năm bản gần nhất. Tổng cộng 88 lệnh.
+- Kiểm chứng bằng npm test (65/65), node --check (45 tệp JavaScript), kiểm thử API HTTP cục bộ, hàng chờ discord-player 7.2.0 và tương tác Dashboard trong DOM mô phỏng.
+
 ## 1.0.19 — 2026-12-14 · Thư viện chung, lời đồng bộ và thống kê
 
 - #30–32 · /lyrics theo vị trí bài đang phát nếu LRCLIB có mốc thời gian, giữ lời tĩnh dự phòng. /aidj gợi ý theo tâm trạng, dùng AI khi bật Gemini và có khóa, kèm danh sách có sẵn. Sửa nhánh thử lại AI tham chiếu biến message ngoài phạm vi. /shared cho phép góp bài, chọn phát, mở cả playlist và gỡ bài.

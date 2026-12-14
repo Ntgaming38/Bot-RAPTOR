@@ -117,6 +117,15 @@ function setPending(store, entry) {
   return nonce;
 }
 
+function cancelPending(gid) {
+  for (const [id, entry] of pickStore) {
+    if (entry.guildId !== gid) continue;
+    clearTimeout(entry.timer);
+    pickStore.delete(id);
+    entry.message?.edit({ content: 'Đã ngắt nhạc nên hủy yêu cầu đang chờ.', embeds: [], components: [] }).catch(() => {});
+  }
+}
+
 function getPending(store, nonce) {
   const entry = store.get(nonce);
   if (!entry) return null;
@@ -177,7 +186,23 @@ async function playUrl(player, { voiceChannel, url, requestedBy, textChannel, gu
       }
     } catch {}
   };
-  const options = { nodeOptions: { metadata: { channel: textChannel } }, requestedBy };
+  const previous = player.nodes?.get?.(guildId);
+  // Trong lúc tải metadata, người nghe có thể đã ngắt nhạc hoặc sang phòng khác.
+  const checkSession = result => {
+    const guild = voiceChannel.guild;
+    const member = guild?.members?.cache?.get(requestedBy?.id);
+    const botRoom = guild?.members?.me?.voice?.channelId;
+    if (previous?.deleted || (botRoom && botRoom !== voiceChannel.id) ||
+        (member && !requestedBy.bot && member.voice?.channelId !== voiceChannel.id)) {
+      throw Object.assign(new Error('Đã hủy yêu cầu vì phòng voice thay đổi.'), { code: 'QUEUE_DELETED' });
+    }
+    if (result?.playlist && guild && !player.nodes?.get?.(guildId)) {
+      require('./room').guardTracks({ guild, tracks: { toArray: () => [] } }, result.playlist,
+        require('../utils/guildSettings').lastKnown(guildId));
+    }
+    return result;
+  };
+  const options = { nodeOptions: { metadata: { channel: textChannel } }, requestedBy, afterSearch: checkSession };
   let target = url;
   if (kind === 'youtube') {
     const { youtubeTrack } = require('./youtube');
@@ -185,6 +210,7 @@ async function playUrl(player, { voiceChannel, url, requestedBy, textChannel, gu
   } else {
     options.searchEngine = kind === 'soundcloud' ? QueryType.SOUNDCLOUD : QueryType.AUTO;
   }
+  checkSession();
   const res = await player.play(voiceChannel, target, options);
   if (res.track?.raw?.playbackError) {
     const error = new Error(res.track.raw.playbackError);
@@ -546,5 +572,6 @@ module.exports = {
   addStore,
   setPending,
   getPending,
+  cancelPending,
   isOwner,
 };
