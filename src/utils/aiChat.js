@@ -395,8 +395,7 @@ async function callModel(cfg, turns, serverContext) {
       const bodyText = await res.text().catch(() => '');
       if (res.status === 400 && /reasoning|thinking/i.test(bodyText)) {
         // Provider không nhận reasoning_effort → gọi lại không kèm tham số này.
-        require('./operations').report(message.client, 'ai', message.guild.id);
-    console.warn('[aichat]', `model=${cfg.model}`, 'reasoning_effort bị từ chối — gọi lại không kèm tham số này');
+        console.warn('[aichat]', `model=${cfg.model}`, 'reasoning_effort bị từ chối — gọi lại không kèm tham số này');
         res = await post(base);
         if (!res.ok) throw await fail(res);
       } else {

@@ -4,6 +4,12 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.19 — 2026-12-14 · Thư viện chung, lời đồng bộ và thống kê
+
+- #30–32 · /lyrics theo vị trí bài đang phát nếu LRCLIB có mốc thời gian, giữ lời tĩnh dự phòng. /aidj gợi ý theo tâm trạng, dùng AI khi bật Gemini và có khóa, kèm danh sách có sẵn. Sửa nhánh thử lại AI tham chiếu biến message ngoài phạm vi. /shared cho phép góp bài, chọn phát, mở cả playlist và gỡ bài.
+- #34, #35, #38 · /musicrank có huy hiệu, /wrapped tổng kết server và thời gian nghe cá nhân theo múi giờ server (giữ ba tháng hoạt động gần nhất từ bản này), /pin ghim bài. Chỉ người thêm, DJ hoặc quản trị viên được gỡ.
+- Kiểm chứng bằng npm test với quyền gỡ, ID cũ, phân tách server, mốc lời khi tua và dừng, AI dự phòng, giới hạn lưu dữ liệu tháng.
+
 ## 1.0.18 — 2026-12-14 · Quyền phòng nhạc và hẹn giờ
 
 - #27–29 · /musicsettings chọn vai trò DJ và chế độ biểu quyết. /voteskip đếm quá nửa số thành viên thật đang ở cùng kênh, mỗi người một phiếu mỗi bài. /sleep 1–720 phút, 0 để hủy. Lưu hạn cùng hàng chờ để tránh phát lại khi quá giờ.

@@ -19,14 +19,17 @@ module.exports = {
     .addStringOption((o) => o.setName('query').setDescription('Tên bài dạng "Ca sĩ - Tên bài" (trống = bài đang phát)').setMaxLength(120)),
   async execute(interaction) {
     let query = interaction.options.getString('query');
+    let playing;
     if (!query) {
       const player = playerOf(interaction.client);
       const queue = player?.nodes?.get?.(interaction.guildId);
       const cur = queue ? currentOf(queue) : null;
       if (!cur) return interaction.reply({ embeds: [errorEmbed('Chưa có bài nào đang phát. Gõ `/lyrics query:"Ca sĩ - Tên bài"` để tìm theo tên.')], ephemeral: true });
+      playing = { queue, cur };
       query = cleanTitle(trackTitle(cur) || cur.title || '');
     }
-    await interaction.deferReply();
+    await interaction.deferReply(playing ? { flags: require('discord.js').MessageFlags.Ephemeral } : {});
+    if (playing && await require('../../music/liveLyrics').live(interaction, playing.queue, playing.cur, query).catch(() => false)) return;
     let artist = '', title = query;
     if (query.includes(' - ')) {
       const parts = query.split(' - ');

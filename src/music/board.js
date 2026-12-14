@@ -23,6 +23,7 @@ function controls(q, owner = 'board') {
   const more = [
     ['panel','Bảng tất cả lệnh'], ['commands','Tất cả lệnh nhạc'], ['library','Thư viện và cài đặt'], ['seek','Tua nhạc'], ['volume','Chọn âm lượng'],
     ['favorite:list','Mở yêu thích'], ['history','Lịch sử'], ['remove','Bỏ bài chờ'], ['clearqueue','Xóa hàng chờ'],
+    ['aidj','AI DJ theo tâm trạng'], ['shared','Playlist chung'], ['pin','Bài ghim'], ['musicrank','Huy hiệu và xếp hạng'], ['wrapped','Tổng kết tháng'],
     ['voteskip','Bỏ phiếu qua bài'], ['sleep','Hẹn giờ ngủ'], ['autoplay','Tự phát'], ['musicstats','Thống kê'], ['musiccheck','Kiểm tra nhạc'],
   ];
   return [

@@ -130,3 +130,77 @@ test('24/7 suppresses idle disconnect, but turning it off restores the normal de
   t.mock.timers.tick(60000);
   assert.equal(left, 1);
 });
+
+test('shared and pinned songs isolate guilds and enforce stable ID and removal rights', async t => {
+  const fs = require('node:fs'), path = require('node:path');
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(),'raptor-shelf-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const lib = require('../src/music/collection').makeStore(path.join(dir, 's.json'));
+  const song = { url: 'https://youtu.be/music', title: 'Bài hát' };
+  await Promise.all(['1','2'].map(id => lib.saveSong('g', 'shared', id, song)));
+  assert.equal((await lib.shelf('g', 'pin')).length, 0);
+  assert.equal((await lib.shelf('x', 'shared')).length, 0);
+  const list = await lib.shelf('g','shared');
+  assert.equal(list.length, 1);
+  assert.equal(await lib.removeSong('g','shared',list[0].id,'2',false), false);
+  assert.equal(await lib.removeSong('g','shared',list[0].id,'2',true), true);
+  await lib.saveSong('g','shared','1',song);
+  assert.notEqual((await lib.shelf('g','shared'))[0].id, list[0].id);
+  for (let month = 9; month <= 12; month++) await lib.log('g', song, 1, 12345, ['1'], '2026-' + String(month).padStart(2,'0'));
+  const stats = await lib.stats('g');
+  assert.equal(stats.plays, 4);
+  assert.equal(stats.months['2026-12'].listeners['1'], 12345);
+  assert.deepEqual(Object.keys(stats.months), ['2026-10','2026-11','2026-12']);
+  assert.match(require('../src/music/rank').badge(360000000), /Huyền thoại/);
+});
+test('lyrics follow timestamps, including centiseconds, pauses, seeking and song changes', async t => {
+  const { parse, frame, live } = require('../src/music/liveLyrics');
+  const syncedLyrics = '[00:01.20]one\n[00:03.035]two\n[00:05.90]three';
+  const lines = parse(syncedLyrics);
+  assert.equal(lines[0].at,1200);
+  assert.match(frame(lines,3035), /▶ two/);
+  assert.match(frame(lines,1200), /▶ one/);
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const track = {}, edits = [];
+  let value = 2000, paused = false;
+  const q = { currentTrack: track, node: { isPaused: () => paused, getTimestamp: () => ({ current: { value } }) } };
+  const i = { user: { id: '1' }, guildId: 'g', editReply: async p => edits.push(p),
+    client: { player: { lyrics: { search: async () => [{ syncedLyrics }] } } } };
+  assert.equal(await live(i,q,track,'song'),true);
+  paused = true; value = 7000;
+  t.mock.timers.tick(3000);
+  assert.equal(edits.length, 1);
+  paused = false;
+  t.mock.timers.tick(3000);
+  await Promise.resolve();
+  assert.equal(edits.length, 2);
+  q.currentTrack = {}; value = 1500;
+  t.mock.timers.tick(3000);
+  assert.equal(edits.length, 2);
+});
+test('AI DJ respects opt-in, strips links and falls back without sending user context', async t => {
+  const ai = require('../src/utils/aiChat');
+  const dj = require('../src/commands/music/aidj');
+  t.mock.method(ai, 'keyConfigured', () => true);
+  const call = t.mock.method(ai, 'callModel', async (_cfg, turns) => {
+    assert.deepEqual(turns,[{ role:'user', content:'Thư giãn' }]);
+    return 'Tên bài - Nghệ sĩ\n@everyone - test\nhttps://bad.com - test';
+  });
+  await dj.suggestions({}, 'chill', '1');
+  assert.equal(call.mock.callCount(),0);
+  const st = { aiChatCfg: { enabled: true } };
+  assert.deepEqual((await dj.suggestions(st,'chill','1')).list, ['Tên bài - Nghệ sĩ']);
+  call.mock.mockImplementation(async () => { throw Error('offline'); });
+  assert.match((await dj.suggestions(st,'night','1')).source, /có sẵn/);
+});
+test('AI retry omits unsupported reasoning parameter without relying on Discord message scope', async t => {
+  const ai = require('../src/utils/aiChat');
+  const bodies = [];
+  t.mock.method(global, 'fetch', async (_, opts) => {
+    bodies.push(JSON.parse(opts.body));
+    if (bodies.length === 1) return new Response('unsupported reasoning', { status: 400 });
+    return Response.json({ choices: [{ message: { content: 'OK' } }] });
+  });
+  assert.equal(await ai.callModel({ model: 'sample', persona: 'test' }, []), 'OK');
+  assert.equal(bodies[1].reasoning_effort, undefined);
+});
