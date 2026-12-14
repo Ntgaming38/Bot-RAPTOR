@@ -11,7 +11,27 @@ function cleanTitle(raw) {
     .trim();
 }
 
+async function plainLyrics(query) {
+  let artist = '', title = query;
+  if (query.includes(' - ')) {
+    const parts = query.split(' - ');
+    artist = parts[0].trim();
+    title = parts.slice(1).join(' - ').trim();
+  }
+  if (!artist) {
+    const sug = await fetch('https://api.lyrics.ovh/suggest/' + encodeURIComponent(title), { signal: AbortSignal.timeout(10_000) }).then((r) => r.json()).catch(() => null);
+    const first = sug?.data?.[0];
+    if (first) { artist = first.artist?.name || ''; title = first.title || title; }
+  }
+  if (!artist) throw new Error('no-artist');
+  const data = await fetch(`https://api.lyrics.ovh/v1/${encodeURIComponent(artist)}/${encodeURIComponent(title)}`, { signal: AbortSignal.timeout(10_000) }).then((r) => r.json()).catch(() => null);
+  const lyrics = data?.lyrics?.trim();
+  if (!lyrics) throw new Error('not-found');
+  return { artist, title, lyrics };
+}
+
 module.exports = {
+  cleanTitle, plainLyrics,
   group: 'music',
   data: new SlashCommandBuilder()
     .setName('lyrics')
@@ -30,22 +50,8 @@ module.exports = {
     }
     await interaction.deferReply(playing ? { flags: require('discord.js').MessageFlags.Ephemeral } : {});
     if (playing && await require('../../music/liveLyrics').live(interaction, playing.queue, playing.cur, query).catch(() => false)) return;
-    let artist = '', title = query;
-    if (query.includes(' - ')) {
-      const parts = query.split(' - ');
-      artist = parts[0].trim();
-      title = parts.slice(1).join(' - ').trim();
-    }
     try {
-      if (!artist) {
-        const sug = await fetch('https://api.lyrics.ovh/suggest/' + encodeURIComponent(title), { signal: AbortSignal.timeout(10_000) }).then((r) => r.json()).catch(() => null);
-        const first = sug?.data?.[0];
-        if (first) { artist = first.artist?.name || ''; title = first.title || title; }
-      }
-      if (!artist) throw new Error('no-artist');
-      const data = await fetch(`https://api.lyrics.ovh/v1/${encodeURIComponent(artist)}/${encodeURIComponent(title)}`, { signal: AbortSignal.timeout(10_000) }).then((r) => r.json()).catch(() => null);
-      const lyrics = data?.lyrics?.trim();
-      if (!lyrics) throw new Error('not-found');
+      const { artist, title, lyrics } = await plainLyrics(query);
       const trimmed = lyrics.length > 1900 ? lyrics.slice(0, 1900) + '\n…' : lyrics;
       await interaction.editReply({ embeds: [embed({ title: `🎤 ${artist} — ${title}`, description: trimmed, footer: 'Lời bài hát từ lyrics.ovh' })] });
     } catch {

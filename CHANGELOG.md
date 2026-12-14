@@ -4,6 +4,13 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.21 — 2026-12-14 · Hoàn thiện Phòng nhạc trên Dashboard
+
+- Trước đây nhiều lệnh mới chỉ dùng được trên Discord. Web nay có sáu mục kèm hướng dẫn, quản lý bảng Discord, hẹn giờ, vote, tua và EQ, lặp, tự phát, lời đồng bộ, tìm bài, AI DJ và radio.
+- Dùng chung thư viện, bài ghim, lịch sử, playlist, Music Rank, Wrapped và kiểm tra nguồn nhạc. Giữ quyền quản trị, kiểm tra người trong voice, ID bài, phiên bản hàng chờ và tài khoản Discord đăng nhập.
+- Thêm mô tả cho 19 lựa chọn nâng cao trên Discord. Gộp nhóm nhạc trong danh sách lệnh web.
+- Kiểm chứng bằng npm test, node --check, API cục bộ và kiểm thử tương tác cả sáu mục trên DOM mô phỏng.
+
 ## 1.0.20 — 2026-12-14 · Dashboard nhạc và giám sát RAPTOR
 
 - Tab Phòng nhạc có nền theo theme của server, phát bài trước, tạm dừng, tiếp tục, bỏ qua, chỉnh âm lượng và ngắt voice. Kéo thả hoặc dùng mũi tên để sắp xếp. API kiểm tra quyền server, yêu cầu cùng nguồn và phiên bản hàng chờ để tránh đổi nhầm bài.

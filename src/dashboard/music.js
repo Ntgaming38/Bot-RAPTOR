@@ -3,6 +3,7 @@ const { hash } = require('node:crypto');
 const ops = require('../utils/operations');
 const settings = require('../utils/guildSettings');
 const { choices } = require('../music/art');
+const tools = require('./musicTools');
 const { reason } = require('../utils/commandPolicy');
 const advice = {
   player: 'Thử /musiccheck, kiểm tra nguồn và quyền nói.',
@@ -92,12 +93,25 @@ function mount(app, guard, getClient) {
     if (!choices.some(c => c.value === key)) return res.sendStatus(404);
     res.sendFile(path.join(__dirname, '../../assets/music', key + '.webp'));
   });
-  app.get(root, guard, (req, res) => res.set('Cache-Control','no-store').json(state(getClient(), req.params.gid)));
+  tools.mount(app, root, guard, sameSite, getClient, revision);
+  app.get(root, guard, async (req, res) => {
+    const gid = req.params.gid, client = getClient();
+    const st = await settings.getGuildSettings(gid, { strict:true });
+    const q = client.player?.nodes.get(gid);
+    res.set('Cache-Control','no-store').json({ ...state(client,gid), ...tools.details(q,gid,req.session?.user?.id,st) });
+  });
   app.put(root + '/settings', guard, sameSite, async (req,res) => {
     const gid = req.params.gid, client = getClient(), guild = client.guilds.cache.get(gid);
     if (!guild) return res.status(404).json({ error: 'Không tìm thấy máy chủ.' });
     const patch = options(req.body || {}, guild);
     if (!patch) return res.status(400).json({ error: 'Kiểm tra vai trò, giao diện, giới hạn và âm lượng.' });
+    const st = await settings.getGuildSettings(gid, { strict:true });
+    const names = ['musicsettings'];
+    if (patch.musicTheme !== (st.musicTheme || 'galaxy')) names.push('theme');
+    for (const name of names) {
+      const why = reason(st, { group:'music', data:{ name } });
+      if (why) return res.status(403).json({ error:why });
+    }
     await settings.saveGuildSettings(gid, patch);
     if (!patch.musicStay) require('../music/voiceGuard').resumeTimers(client, guild);
     if (require('../music/board').enabled(gid)) require('../music/board').refresh(client, guild);

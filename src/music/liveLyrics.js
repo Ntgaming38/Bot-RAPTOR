@@ -19,12 +19,14 @@ function frame(lines, time) {
     return n + begin === index ? '**▶ ' + text + '**' : text;
   }).join('\n');
 }
-async function live(i, q, track, query) {
-  const player = i.client.player;
-  if (!player?.lyrics?.search) return false;
+async function synced(player, track, query) {
+  if (!player?.lyrics?.search) return [];
   const results = await player.lyrics.search({ q: query }).catch(() => []);
   const song = results.find(s => s.syncedLyrics && (!s.duration || !track.durationMS || Math.abs(s.duration * 1000 - track.durationMS) < 12000));
-  const lines = parse(song?.syncedLyrics);
+  return parse(song?.syncedLyrics);
+}
+async function live(i, q, track, query) {
+  const lines = await synced(i.client.player, track, query);
   if (!lines.length || q.deleted || q.currentTrack !== track) return false;
   const id = i.guildId + ':' + i.user.id;
   clearInterval(sessions.get(id));
@@ -54,4 +56,4 @@ async function live(i, q, track, query) {
   await tick();
   return true;
 }
-module.exports = { live, frame, parse };
+module.exports = { live, frame, parse, synced };

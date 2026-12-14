@@ -80,4 +80,4 @@ async function resume(client, q) {
   }
   return ok;
 }
-module.exports = { genres, start, stop, current, resume };
+module.exports = { genres, start, stop, current, resume, selected: gid => sessions.get(gid)?.genre || 'off' };

@@ -1526,7 +1526,7 @@ function mount(app) {
     const st = await require('../utils/guildSettings').getGuildSettings(req.params.gid).catch(() => ({}));
     const off = new Set(Array.isArray(st?.disabledCommands) ? st.disabledCommands : []);
     const list = [...client.commands.values()]
-      .map((c) => ({ name: c.data.name, description: c.data.description, group: c.group || 'khác', enabled: !off.has(c.data.name) }))
+      .map((c) => ({ name: c.data.name, description: c.data.description, group: c.group === 'music' ? 'nhạc' : c.group || 'khác', enabled: !off.has(c.data.name) }))
       .sort((a, b) => a.group.localeCompare(b.group) || a.name.localeCompare(b.name));
     res.json(list);
   });

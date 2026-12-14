@@ -1,6 +1,7 @@
 // HTML tĩnh. Tên bài, vai trò, kênh và sự cố chỉ đi qua textContent.
 const { choices } = require('../music/art');
 const { version } = require('../../package.json');
+const sections = require('./musicSections');
 const css = `
 #p-u{--ice:#8befee;--violet:#b5a2ff;--mut:#b6b9d2;--ink:#fbfbff;background:radial-gradient(ellipse at 88% 0,#322157,transparent 42%),#101020;color:var(--ink);border-color:#38334f;padding:clamp(13px,2vw,26px);min-width:0}
 #p-u :is(h2,h3,label,button){color:var(--ink)}
@@ -43,21 +44,30 @@ const css = `
 #p-u #u-sync{font-size:12px;color:var(--ice)}
 @media(max-width:640px){#p-u .dash-grid{grid-template-columns:1fr}#p-u .stats{gap:5px}#p-u .stats>div{padding:7px}#p-u .stats b{font-size:14px}#p-u .hero{min-height:180px;padding:15px}#p-u .stats small{font-size:10px}#p-u button{padding:9px}}
 `;
-const html = `<style>${css}</style>
+const html = `<style>${css}${sections.css}</style>
 <section id="p-u" class="card" style="display:none">
 <div class="line split"><span class="cap">RAPTOR &nbsp; / &nbsp; v${version}</span><span id="u-sync" role="status">Đang tải…</span></div>
 <h2>Phòng nhạc</h2>
 <div class="hero" id="u-hero">
   <span class="cap" id="u-room"></span><strong id="u-track">Sẵn sàng</strong>
-  <span id="u-artist">Dùng /play trong Discord để bắt đầu.</span>
+  <span id="u-artist">Vào voice, mở Tìm bài & AI DJ để yêu cầu nhạc.</span>
   <progress id="u-bar" max="100" value="0" aria-label="Tiến trình"></progress><small id="u-time"></small>
 </div>
 <div class="line split">
-  <div class="line"><button id="u-previous">⏮ Trước</button><button id="u-toggle">Tạm dừng</button><button id="u-skip">Tiếp ⏭</button><button id="u-stop">Ngắt</button></div>
+  <div class="line"><button id="u-previous">⏮ Trước</button><button id="u-toggle">Tạm dừng</button><button id="u-skip">Tiếp ⏭</button><button id="u-stop" title="Xóa hàng chờ và rời voice">Ngắt voice</button></div>
   <div class="line"><label for="u-vol">Âm lượng</label><input id="u-vol" type="range" min="0" max="100"><output id="u-percent" for="u-vol"></output></div>
 </div>
-<div class="zone"><h3 id="u-count">Tiếp theo</h3><small id="u-hint"></small><ol id="u-queue"></ol></div>
+${sections.nav}
+<div id="mx-play" class="music-pane">
+<div class="zone"><div class="line split"><h3 id="u-count">Tiếp theo</h3>
+<div class="line"><button id="mx-shuffle">Trộn bài</button><button id="mx-clear" class="del">Xóa hàng chờ</button></div></div><small id="u-hint"></small><ol id="u-queue"></ol></div>
+${sections.play}</div>
+<div id="mx-find" class="music-pane" hidden>${sections.find}</div>
+<div id="mx-library" class="music-pane" hidden>${sections.library}</div>
+<div id="mx-rank" class="music-pane" hidden>${sections.rank}</div>
+<div id="mx-config" class="music-pane" hidden>${sections.config}
 <div class="zone"><h3>Thiết lập phòng</h3>
+<small class="explain">Chọn giao diện để xem thử, rồi lưu để đổi trên Discord. Khi có vai trò DJ, thành viên thường cần bỏ phiếu để qua bài.</small>
 <div class="dash-grid">
   <label>Giao diện<select id="u-theme">${choices.map(c => '<option value="'+c.value+'">'+c.name+'</option>').join('')}</select></label>
   <label>Vai trò DJ<select id="u-dj"></select></label>
@@ -69,22 +79,26 @@ const html = `<style>${css}</style>
   <label><input id="u-vote" type="checkbox"> Bỏ phiếu qua bài</label>
   <label><input id="u-stay" type="checkbox"> Voice 24/7</label>
 </div>
+<small class="explain">Chặn trùng từ chối yêu cầu lặp lại bài đang phát hoặc đã chờ. DJ và quản trị viên được miễn chặn trùng và giới hạn bài. Voice 24/7 giữ bot trong phòng khi hết bài, vẫn cho phép ngắt và hẹn giờ.</small>
 <button id="u-save" disabled>Lưu cài đặt nhạc</button>
-</div>
+</div></div>
+<div id="mx-health" class="music-pane" hidden>${sections.health}
 <div class="zone"><div class="line split"><h3>Trạng thái bot</h3><small>Mẫu 5 giây · CPU theo một lõi</small></div>
 <div class="stats">${['CPU','RAM','Ping'].map((name,n) => '<div><small>'+name+'</small><b id="u-stat'+n+'">—</b><canvas width="430" height="110" id="u-chart'+n+'" aria-label="'+name+'"></canvas></div>').join('')}</div></div>
 <div class="zone dash-grid"><div><h3>Dịch vụ</h3><div id="u-services" class="report"></div></div>
 <div><h3>Sự cố gần đây</h3><div id="u-errors" class="report"></div></div></div>
-</section>`;
+</div></section>`;
 
 // Các hàm dưới chạy bên trong trang quản trị, dùng cùng phiên OAuth và API với các tab khác.
-function musicView($, api, toast, G) {
+function musicView($, api, toast, G, connectMusic) {
   const root = '/dashboard/api/guilds/' + G + '/music';
   const samples = [[],[],[]];
   let state, moving = null, changing = false, loading = false, epoch = 0, lastSample = 0;
   const text = (id, value) => { $('u-' + id).textContent = value; };
   const cover = () => $('u-hero').style.setProperty('--cover', 'url("/dashboard/music-art/' + $('u-theme').value + '")');
-  function init(st, roles) {
+  const tools = connectMusic($, api, root, load, () => state);
+  function init(st, roles, channels = []) {
+    tools.init(channels,st);
     $('u-theme').value = st.musicTheme || 'galaxy';
     $('u-dj').replaceChildren(new Option('Mọi người',''), ...roles.map(role => new Option(role.name, role.id)));
     if (st.musicDjRoleId && !roles.some(r => r.id === st.musicDjRoleId)) {
@@ -156,6 +170,11 @@ function musicView($, api, toast, G) {
         b.onclick = () => act('move', { from:n, to });
         item.append(b);
       }
+      const remove = document.createElement('button');
+      remove.textContent = 'Gỡ';
+      remove.setAttribute('aria-label','Gỡ bài ' + (n+1) + ' khỏi hàng chờ');
+      remove.onclick = () => tools.remove(n);
+      item.append(remove);
       return item;
     }));
   }
@@ -168,7 +187,7 @@ function musicView($, api, toast, G) {
       if (ticket !== epoch || moving !== null) return;
       text('room', (m.paused ? 'TẠM DỪNG' : m.playing ? 'ĐANG PHÁT' : 'RAPTOR MUSIC') + (m.voice ? '  /  ' + m.voice : ''));
       text('track', m.current?.title || 'Sẵn sàng');
-      text('artist', m.current?.author || (m.playing ? 'Chưa rõ nghệ sĩ' : 'Dùng /play trong Discord để bắt đầu.'));
+      text('artist', m.current?.author || (m.playing ? 'Chưa rõ nghệ sĩ' : 'Vào voice, mở Tìm bài & AI DJ để yêu cầu nhạc.'));
       text('time', m.playing ? (m.position || '00:00') + '  /  ' + (m.current.duration || 'LIVE') : '');
       $('u-bar').value = m.progress || 0;
       text('toggle', m.paused ? '▶ Tiếp tục' : 'Ⅱ Tạm dừng');
@@ -180,6 +199,7 @@ function musicView($, api, toast, G) {
       }
       if (state?.version !== m.version) showQueue(m);
       state = m;
+      tools.update(m);
       report(m.health);
       text('sync','● ' + new Date().toLocaleTimeString('vi-VN'));
     } catch { text('sync','Mất kết nối · đang thử lại'); }
@@ -214,4 +234,4 @@ function musicView($, api, toast, G) {
   setInterval(load,5000);
   return { init, load };
 }
-module.exports = { html, script: 'const musicTab = (' + musicView.toString() + ')($,api,toast,G);' };
+module.exports = { html, script: 'const musicTab = (' + musicView.toString() + ')($,api,toast,G,' + require('./musicClient').toString() + ');' };

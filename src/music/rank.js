@@ -35,4 +35,4 @@ function command(monthly) {
     },
   };
 }
-module.exports = { command, badge };
+module.exports = { command, badge, duration };

@@ -2,7 +2,7 @@
 
 Bot hoàn chỉnh, chạy 24/24, lệnh slash `/`, dễ thêm chức năng mới.
 
-## RAPTOR 1.0.20 · Phòng nhạc
+## RAPTOR 1.0.21 · Phòng nhạc
 
 ![Bốn thẻ nhạc được dựng bằng mã của bot](assets/music/preview.webp)
 
@@ -10,6 +10,23 @@ Bot hoàn chỉnh, chạy 24/24, lệnh slash `/`, dễ thêm chức năng mới
 2. Vào voice rồi gửi tên bài hoặc liên kết vào kênh đó. Cần bật **Message Content Intent** trong Discord Developer Portal để bot đọc được tên bài. Bot lấy kết quả đầu tiên. Dùng **Tìm bài** hoặc `/play` để xem danh sách lựa chọn. AutoMod và các giới hạn lệnh vẫn áp dụng.
 3. Dùng `/theme` để chọn Galaxy Neon, RAPTOR Gaming, Tokyo Night (Shibuya hoặc Tokyo Rain) và Anime Sakura. Galaxy Neon là mặc định. Bot vẽ ảnh bằng Canvas, bốn hàng nút và menu bên dưới do Discord hiển thị. Bảng chung tự cập nhật và dùng lại tin nhắn đã lưu khi khởi động.
 4. Trong Dashboard → **Phòng nhạc**, quản trị viên có thể phát bài trước, tạm dừng, tiếp tục, bỏ qua, đổi âm lượng hoặc ngắt voice. Kéo thả hoặc bấm ↑ ↓ để đổi thứ tự trong 100 bài chờ đầu. Khi danh sách thay đổi, tải lại thứ tự trước khi thử tiếp. Tab hiển thị CPU, RAM, ping theo mẫu 5 giây khi đang mở, trạng thái dịch vụ, sự cố gần đây và gợi ý xử lý.
+
+### Dashboard → Phòng nhạc
+
+Đăng nhập Discord với quyền **Quản lý máy chủ** rồi chọn server. Các mục có ghi chú ngay cạnh thao tác.
+
+| Mục | Chức năng |
+| --- | --- |
+| Điều khiển | Điều chỉnh âm lượng, bài trước và tiếp theo, sắp xếp, gỡ, trộn, xóa hàng chờ, vote, hẹn giờ, tua, EQ, lặp, tự phát và lời đồng bộ hoặc lời tĩnh. |
+| Tìm bài & AI DJ | Tìm theo tên, dùng tiền tố `sc ` để tìm SoundCloud, dán link bài YouTube hoặc SoundCloud, chọn gợi ý theo tâm trạng, bật/tắt radio. Kết quả tìm kiếm dùng trong 5 phút và gắn với tài khoản, server hiện tại. |
+| Thư viện | Playlist chung, ghim, yêu thích, playlist cá nhân và lịch sử. Phát một bài hoặc cả playlist. Dữ liệu cá nhân gắn với tài khoản Discord đăng nhập. |
+| Xếp hạng | Xem thứ hạng cá nhân, huy hiệu, thời gian nghe, bài nổi bật và Wrapped theo tháng. |
+| Thiết lập | Tạo, chuyển, mở hoặc gỡ bảng Discord. Xem trước và lưu giao diện, chọn DJ, bỏ phiếu, giới hạn bài, chặn trùng và Voice 24/7. |
+| Hệ thống | Chẩn đoán nguồn nhạc, công cụ âm thanh, quyền voice, biểu đồ tài nguyên, tình trạng dịch vụ và gợi ý xử lý lỗi. |
+
+Để yêu cầu nhạc, bật radio, lưu bài hoặc bỏ phiếu, vào voice bằng tài khoản đã đăng nhập và ở cùng phòng với bot nếu bot đang kết nối. Nút **Tiếp** là thao tác quản trị trực tiếp. **Bỏ phiếu** dùng chung số phiếu với Discord. Web hỗ trợ phát bài YouTube và SoundCloud. Dùng `/play` trong Discord cho tệp âm thanh trực tiếp.
+
+### Lệnh trên Discord
 
 | Lệnh | Cách dùng |
 | --- | --- |

@@ -20,6 +20,18 @@ function controls(q, owner = 'board') {
   const off = !q?.currentTrack, paused = q?.node.isPaused();
   const { row, menu, button } = ui;
   const btn = (name, label, icon, disabled = off, style) => button(owner, 'deck:' + name, label, icon, style, disabled);
+  const notes = {
+    panel: 'Mở các nhóm lệnh trong bảng riêng.', commands: 'Chọn lệnh phát nhạc, hàng chờ hoặc hiệu ứng.',
+    library: 'Đổi nền, quản lý bảng, DJ và các tiện ích nhạc.', seek: 'Nhập vị trí muốn nghe trong bài đang phát.',
+    volume: 'Chọn mức âm lượng theo phần trăm.', 'favorite:list': 'Chọn phát lại bài bạn đã lưu riêng.',
+    history: 'Xem và phát lại bài đã nghe.', remove: 'Xóa một bài theo vị trí trong hàng chờ.',
+    clearqueue: 'Giữ bài đang phát và xóa toàn bộ bài chờ.', aidj: 'Chọn tâm trạng để nhận gợi ý rồi chọn bài.',
+    shared: 'Góp bài, phát cả danh sách hoặc gỡ bài của bạn.', pin: 'Ghim bài hiện tại hoặc nghe lại bài đã ghim.',
+    musicrank: 'Xem hạng và huy hiệu theo tổng thời gian nghe.', wrapped: 'Xem bài nổi bật và thời gian nghe tháng này.',
+    voteskip: 'Cần hơn nửa số người trong phòng đồng ý.', sleep: 'Đặt 1–720 phút để rời voice, nhập 0 để hủy.',
+    autoplay: 'Bật hoặc tắt phát bài liên quan khi hết hàng chờ.', musicstats: 'Xem lượt phát và bài phổ biến.',
+    musiccheck: 'Kiểm tra nguồn nhạc, công cụ âm thanh và quyền voice.',
+  };
   const more = [
     ['panel','Bảng tất cả lệnh'], ['commands','Tất cả lệnh nhạc'], ['library','Thư viện và cài đặt'], ['seek','Tua nhạc'], ['volume','Chọn âm lượng'],
     ['favorite:list','Mở yêu thích'], ['history','Lịch sử'], ['remove','Bỏ bài chờ'], ['clearqueue','Xóa hàng chờ'],
@@ -32,7 +44,7 @@ function controls(q, owner = 'board') {
     row(btn('down','−10%','🔉',!q), btn('up','+10%','🔊',!q), btn('shuffle','Trộn','🔀'), btn('loop','Lặp','🔁')),
     row(btn('favorite:add','Yêu thích','💜'), btn('queue','Hàng chờ','📜',false), btn('lyrics','Lời bài','🎤'), btn('equalizer','EQ','🎛️')),
     row(btn('play','Tìm bài','🔎',false,ButtonStyle.Success), btn('radio','Radio','📻',false), btn('playlist','Playlist','🎵',false)),
-    menu(owner, 'deck:more', 'Chức năng nâng cao', more.map(([value, label]) => ({ value, label }))),
+    menu(owner, 'deck:more', 'Chức năng nâng cao', more.map(([value, label]) => ({ value, label, description: notes[value] }))),
   ];
 }
 function details(q, showNext = true) {

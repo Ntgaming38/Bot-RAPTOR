@@ -11,9 +11,19 @@ function restriction(i, name, st) {
   return 'Chỉ DJ hoặc người có quyền Quản lý máy chủ được điều khiển nhạc. Bạn có thể dùng /voteskip.';
 }
 function reset(q) { ballots.delete(q); }
+function voters(q) {
+  return new Set([...(q?.channel?.members?.values() || [])].filter(m => !m.user.bot).map(m => m.id));
+}
+function ballot(q, userId) {
+  const members = voters(q);
+  const poll = ballots.get(q);
+  const valid = poll && poll.track === q?.currentTrack ? [...poll.votes].filter(id => members.has(id)) : [];
+  return { votes: valid.length, needed: Math.floor(members.size / 2) + 1, listeners: members.size,
+    joined: members.has(userId), voted: valid.includes(userId) };
+}
 async function vote(q, userId) {
   const track = q?.currentTrack;
-  const members = new Set([...(q?.channel?.members?.values() || [])].filter(m => !m.user.bot).map(m => m.id));
+  const members = voters(q);
   if (!track || !members.has(userId)) return 'Bạn cần đang nghe bài này trong cùng phòng voice.';
   if (require('./monitor').inTransition(q)) return 'Đang đổi luồng, hãy thử lại sau.';
   let poll = ballots.get(q);
@@ -102,4 +112,4 @@ function sleep(client, q, at) {
   timer.unref?.();
   timers.set(q, { timer, at });
 }
-module.exports = { privileged, restriction, vote, reset, identity, guardTracks, install, cancelSleep, deadline, sleep };
+module.exports = { privileged, restriction, ballot, vote, reset, identity, guardTracks, install, cancelSleep, deadline, sleep };

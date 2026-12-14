@@ -31,7 +31,7 @@ async function suggestions(st, mood, gid) {
   return job;
 }
 module.exports = {
-  group: 'music', menuGroup: 'library', suggestions,
+  group: 'music', menuGroup: 'library', suggestions, moods,
   data: new SlashCommandBuilder().setName('aidj').setDescription('Gợi ý bài hát theo tâm trạng')
     .addStringOption(o => o.setName('mood').setDescription('Tâm trạng').setRequired(true)
       .addChoices(...Object.entries(moods).map(([value,[name]]) => ({ value, name })))),
