@@ -10,7 +10,7 @@ const direct = new Set(['pause', 'resume', 'queue', 'skip', 'shuffle', 'history'
   'musiccheck', 'musicstats', 'botstatus', 'errorlog', 'diagnose', 'changelog',
   'rank', 'roll', 'quests', 'colors', 'uptime', 'ping', 'botinfo', 'serverinfo', 'userinfo', 'avatar']);
 const confirm = new Set(['disconnect', 'clearqueue']);
-const choices = new Set(['radio', 'equalizer', 'autoplay', 'loop']);
+const choices = new Set(['theme', 'radio', 'equalizer', 'autoplay', 'loop']);
 const subcommands = new Map([
   ['favorite', ['add', 'list', 'remove']], ['playlist', ['list', 'save', 'play', 'delete']],
   ['ai', ['status', 'on', 'off', 'reset']], ['leaderboard', ['show']],

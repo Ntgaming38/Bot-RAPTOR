@@ -4,6 +4,12 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.16 — 2026-12-14 · Bốn giao diện phòng nhạc
+
+- Bảng nhạc trước đây chỉ có chữ. Thêm /theme cho quản trị viên để chọn Galaxy Neon, RAPTOR Gaming, Tokyo Night (Shibuya hoặc Tokyo Rain) và Anime Sakura theo server.
+- /panel và /nowplaying dựng ảnh cục bộ, hiển thị tên, nghệ sĩ, trạng thái, tiến trình và giữ bảng chữ nếu thiếu quyền đính kèm.
+- Kiểm chứng bằng npm test với năm nền, chữ Việt dài, trạng thái chờ và giới hạn menu Discord.
+
 ## 1.0.15 — 2026-12-14 · Bảng điều khiển, nhạc và vận hành
 
 - **Bảng lệnh.** Mở `/panel` hoặc `/help` để chọn 77 lệnh theo 9 nhóm.

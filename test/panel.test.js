@@ -82,7 +82,7 @@ test('home sends a private panel with image when available, otherwise text contr
   i.appPermissions = { has: () => true };
   await menu.open(i, client);
   if (replies[1].files) assert.equal(replies[1].files[0].attachment.subarray(1, 4).toString(), 'PNG');
-  assert.match(replies[1].embeds[0].toJSON().footer.text, /1\.0\.15/);
+  assert.match(replies[1].embeds[0].toJSON().footer.text, new RegExp(require('../package.json').version.replaceAll('.', '[.]')));
 });
 
 test('music view refreshes while open, then stops on navigation', async t => {
@@ -369,7 +369,7 @@ test('changelog exposes the current release, and errorlog never returns raw prov
   const { i, client, replies } = fixture(true);
   await commands.get('changelog').execute(i, client);
   const notes = replies.at(-1).embeds[0].toJSON();
-  assert.match(notes.fields[0].name, /1\.0\.15/);
+  assert.match(notes.fields[0].name, new RegExp(require('../package.json').version.replaceAll('.', '[.]')));
   require('../src/music/diag').logMusicEvent({ guildId: i.guildId, type: 'error', detail: 'private-text-123' });
   await commands.get('errorlog').execute(i, client);
   assert.doesNotMatch(replies.at(-1).embeds[0].toJSON().description, /private-text/);

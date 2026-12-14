@@ -6,6 +6,7 @@ const { banner } = require('./panelBanner');
 const radio = require('../music/radio');
 
 const categories = [
+  ['library', '🎶', 'Thư viện và cài đặt nhạc', 'Giao diện và tiện ích âm nhạc', 0xff92b6],
   ['music', '🎧', 'Nhạc', 'Phát nhạc, thư viện, hiệu ứng và radio', 0x24d9bf],
   ['fun', '🎲', 'Giải trí và kinh tế', 'Nhiệm vụ, cửa hàng, điểm và trò chơi', 0xffb454],
   ['level', '🏆', 'Cấp độ', 'Hồ sơ và bảng xếp hạng', 0xffca64],
@@ -27,7 +28,7 @@ const footer = 'RAPTOR  /  v' + version;
 const privateFlag = MessageFlags.Ephemeral;
 
 function commandsFor(client, key) {
-  return [...client.commands.values()].filter(c => groupOf(c) === key).sort((a, b) => a.data.name.localeCompare(b.data.name));
+  return [...client.commands.values()].filter(c => (c.menuGroup || groupOf(c)) === key).sort((a, b) => a.data.name.localeCompare(b.data.name));
 }
 function categoryMenu(owner, page) {
   return menu(owner, 'nav', 'Chọn nhóm chức năng', [
@@ -128,6 +129,7 @@ async function open(i, client, key = 'home', update = false) {
   const id = i.guildId + ':' + i.user.id;
   stopLive(id);
   const payload = render(i, client, key);
+  if (key === 'music') await require('../music/art').decorate(payload, i, client);
   if (update) payload.attachments = [];
   if (key === 'home' && i.appPermissions?.has(PermissionFlagsBits.AttachFiles)) {
     const image = await banner();
@@ -145,7 +147,9 @@ async function open(i, client, key = 'home', update = false) {
     if (Date.now() >= view.until) return stopLive(id);
     view.pending = true;
     try {
-      await i.editReply(render(i, client, 'music'));
+      const next = render(i, client, 'music');
+      await require('../music/art').decorate(next, i, client);
+      if (live.get(id) === view) await i.editReply({ ...next, attachments: [] });
     } catch { if (live.get(id) === view) stopLive(id); }
     finally { view.pending = false; }
   }, 15_000);

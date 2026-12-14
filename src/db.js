@@ -170,6 +170,7 @@ const guildSettingsSchema = new mongoose.Schema({
   closeMode: { type: String, default: null },
   autoCloseHours: Number,
   defaultPriority: { type: String, default: null },
+  musicTheme: String,
   musicDefaultVolume: Number,
   musicAutoplay: Boolean,
   maintenanceGroups: { type: [String], default: undefined },
