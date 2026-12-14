@@ -1,10 +1,11 @@
 // Lịch sử nghe nhạc theo server: mỗi bài khi bắt đầu phát (PlayerStart ở
 // index.js) được ghi vào đây — giữ 25 bài gần nhất, lưu bền qua restart
 // (Mongo hoặc JSON, cùng khuôn với utils/musicPersist).
-// Lệnh /history đọc từ kho này; nút `historyplay:<idx>` được
+// Lệnh /history đọc từ kho này; nút `historyplay:<id>` được
 // events/interactionCreate.js chuyển về handlePlayButton ở đây.
 
 const { MessageFlags } = require('discord.js');
+const { randomUUID } = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { writeJsonAtomic, readJson } = require('../utils/jsonStore');
@@ -51,12 +52,11 @@ function recentUrls(list, n = 10) {
   return new Set((Array.isArray(list) ? list : []).slice(0, n).map((e) => e?.url).filter(Boolean));
 }
 
-// Mô tả nút phát lại cho /history: tối đa n bài gần nhất, customId giữ nguyên
-// chỉ số của mục trong danh sách đầy đủ để lúc bấm tra lại đúng vị trí.
+// Chỉ tạo nút cho bản ghi có ID. Các bản ghi cũ vẫn hiện trong danh sách.
 function buttonSpecs(entries, n = 5) {
   return (Array.isArray(entries) ? entries : []).slice(0, n)
-    .map((e, i) => (e?.url ? { customId: `historyplay:${i}`, label: truncate(e.title || 'Bài hát', 80) } : null))
-    .filter(Boolean);
+    .filter(e => e?.url && e.id)
+    .map(e => ({ customId: `historyplay:${e.id}`, label: truncate(e.title || 'Bài hát', 80) }));
 }
 
 // ── Lưu trữ (Mongo hoặc JSON) ───────────────────────────────────────────────
@@ -110,6 +110,7 @@ async function record(guildId, track) {
     if (!guildId) return null;
     const entry = makeEntry(track);
     if (!entry) return null;
+    entry.id = randomUUID();
     const next = addToList(await loadGuild(guildId), entry);
     cache.set(String(guildId), next);
     await persist(guildId, next);
@@ -123,11 +124,9 @@ async function list(guildId) {
 }
 
 // Xử lý nút phát lại trong /history (interactionCreate chuyển về).
-// Chỉ số trên nút tra lại vào danh sách HIỆN TẠI lúc bấm — lịch sử đã thay đổi
-// quá vị trí đó thì báo hết hạn thay vì phát nhầm bài.
 async function handlePlayButton(interaction, client) {
-  const idx = parseInt(String(interaction.customId || '').split(':')[1], 10);
-  const entry = entryAt(await list(interaction.guildId), idx);
+  const id = String(interaction.customId || '').split(':')[1];
+  const entry = id && (await list(interaction.guildId)).find(item => item?.id === id);
   if (!entry?.url) {
     return interaction.reply({ content: 'Bài này không còn trong lịch sử nữa.', ephemeral: true }).catch(() => {});
   }

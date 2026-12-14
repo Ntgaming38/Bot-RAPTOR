@@ -1,6 +1,7 @@
 const { SlashCommandBuilder } = require('discord.js');
 const { embed, errorEmbed, successEmbed } = require('../../utils/embeds');
-const { requireVoice, playerOf } = require('../../music/helpers');
+const { requireVoice, playerOf, friendlyPlayError } = require('../../music/helpers');
+const { playUrl } = require('../../music/suggest');
 const playlists = require('../../utils/playlists');
 
 module.exports = {
@@ -47,21 +48,44 @@ module.exports = {
     const saved = await playlists.get(interaction.guildId, interaction.user.id, name);
     if (!saved || !saved.tracks.length) return interaction.reply({ embeds: [errorEmbed(`Không thấy playlist **${name}** — xem danh sách bằng \`/playlist list\`.`)], ephemeral: true });
     await interaction.deferReply();
-    try {
-      const first = saved.tracks[0];
-      const res = await player.play(channel, first.url, { requestedBy: interaction.user, nodeOptions: { metadata: { channel: interaction.channel } } });
-      const q = res?.queue || player.nodes?.get?.(interaction.guildId);
-      let added = 0;
-      if (q) {
-        for (const t of saved.tracks.slice(1, playlists.MAX_TRACKS)) {
-          const sr = await player.search(t.url, { requestedBy: interaction.user }).catch(() => null);
-          const tr = sr?.tracks?.[0];
-          if (tr) { q.addTrack(tr); added++; }
+    let queue, firstTrack, firstError;
+    let added = 0, skipped = 0;
+    const items = saved.tracks.slice(0, playlists.MAX_TRACKS);
+    for (const item of items) {
+      if (queue?.deleted) break;
+      try {
+        if (!firstTrack) {
+          // Nếu bài đầu hỏng, cần khởi động bằng bài kế tiếp. Chỉ addTrack
+          // vào hàng chờ đang trống sẽ không tự khởi động trình phát.
+          const result = await playUrl(player, {
+            voiceChannel: channel, url: item.url, knownTrack: item,
+            requestedBy: interaction.user, textChannel: interaction.channel, guildId: interaction.guildId,
+          });
+          if (!result?.track) throw new Error('Không lấy được bài hát.');
+          firstTrack = result.track;
+          queue = result.queue || player.nodes?.get?.(interaction.guildId);
+        } else {
+          const result = await player.search(item.url, { requestedBy: interaction.user });
+          const track = result?.tracks?.[0];
+          if (!queue || queue.deleted || !track) { skipped++; continue; }
+          queue.addTrack(track);
         }
+        added++;
+      } catch (err) {
+        skipped++;
+        if (!firstTrack) firstError ??= friendlyPlayError(err);
+        if (err?.code === 'QUEUE_DELETED') break;
       }
-      await interaction.editReply({ embeds: [successEmbed(`▶️ Đang phát playlist **${saved.name}**: bắt đầu với **${first.title}**${added ? `, đã xếp thêm **${added}** bài vào hàng đợi` : ''}.`)] });
-    } catch (e) {
-      await interaction.editReply({ embeds: [errorEmbed('Không phát được playlist này (link có thể đã hỏng).')] });
     }
+    const counts = `Đã thêm **${added}** bài. Bỏ qua **${skipped}** bài.`;
+    if (firstError) {
+      return interaction.editReply({ embeds: [errorEmbed(`Bài đầu của **${saved.name}** bị lỗi. ${firstError}\n${counts}`)] });
+    }
+    if (queue?.deleted) {
+      return interaction.editReply({ embeds: [errorEmbed('Đã dừng thêm playlist vì hàng chờ đã đóng.')] });
+    }
+    const playing = queue?.currentTrack === firstTrack && queue?.isPlaying?.();
+    const status = playing ? '▶️ Đang phát playlist' : '🎶 Đã xếp playlist vào hàng chờ';
+    return interaction.editReply({ embeds: [successEmbed(`${status} **${saved.name}**. ${counts}`)] });
   },
 };

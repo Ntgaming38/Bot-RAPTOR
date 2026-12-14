@@ -20,7 +20,7 @@ diag.__setFileForTest(path.join(tmp, 'events.json'));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 // Dùng hàng chờ của discord-player thật, thay kết nối Discord bằng bộ phát giả.
-async function connectedQueue() {
+async function connectedQueue(storage = { clear: async () => {} }) {
   const guild = { id: 'guild' };
   const channel = { guild, id: 'voice', type: 2, isVoiceBased: () => true };
   const dispatcher = Object.assign(new EventEmitter(), {
@@ -38,7 +38,7 @@ async function connectedQueue() {
     play: Player.prototype.play,
   };
   player.nodes = new GuildNodeManager(player);
-  registerVoiceGuard({ player }, { clear: async () => {} }, { tryAutoplay: async () => false });
+  registerVoiceGuard({ player }, storage, { tryAutoplay: async () => false });
   const queue = player.nodes.create(guild, {
     onBeforeCreateStream: (track, type, q) => youtubeStream(track, q),
   });
@@ -161,4 +161,304 @@ test('disconnect while loading cancels the retry and secondary search', async t 
   });
   await assert.rejects(youtubeStream(new Track(q.player, song), q), /hủy/);
   assert.equal(calls, 1);
+});
+
+// Các tình huống của 1.0.14. Không đăng nhập Discord hoặc ghi vào data/ của bot.
+const suggest = require('../src/music/suggest');
+const history = require('../src/music/history');
+const playlist = require('../src/commands/music/playlist');
+const disconnect = require('../src/commands/music/disconnect');
+const persist = require('../src/utils/musicPersist');
+const tracks = ['A', 'B', 'C'].map(title => ({ title, url: 'https://soundcloud.com/test/' + title }));
+
+function picker(t) {
+  let now = Date.now(), timer, customId;
+  const played = [], edits = [], replies = [];
+  const member = { voice: { channelId: 'v' } };
+  const channel = { id: 'v' };
+  const guild = {
+    members: { cache: new Map([['u', member]]) },
+    channels: { cache: new Map([['v', channel]]) },
+  };
+  const client = {
+    guilds: { cache: new Map([['g', guild]]) },
+    player: {
+      search: async () => ({ tracks }),
+      play: async (_, url) => { played.push(url); return { track: tracks.find(x => x.url === url) }; },
+    },
+  };
+  const i = {
+    member, user: { id: 'u', tag: 'listener' }, guildId: 'g',
+    followUp: async data => {
+      customId = data.components[0].toJSON().components[0].custom_id;
+      assert.equal(suggest.pickStore.has(customId.split(':')[1]), false);
+      now += 2500;
+      return { edit: async data => edits.push(data) };
+    },
+    reply: async data => replies.push(data.content),
+    deferUpdate: async () => {}, editReply: async data => edits.push(data),
+  };
+  const schedule = global.setTimeout;
+  t.mock.method(Date, 'now', () => now);
+  t.mock.method(global, 'setTimeout', (fn, ms, ...args) => {
+    if (ms !== 60000) return schedule(fn, ms, ...args);
+    timer = fn;
+    return schedule(fn, ms, ...args);
+  });
+  t.after(() => {
+    for (const entry of suggest.pickStore.values()) clearTimeout(entry.timer);
+    suggest.pickStore.clear();
+  });
+  return {
+    i, member, played, edits, replies,
+    open: () => suggest.handleKeywordPlay(i, client, { channel, resolved: { query: 'song' } }),
+    click: () => suggest.handlePickSelect({ ...i, customId, values: ['1'] }, client),
+    advance: ms => { now += ms; },
+    expire: async () => {
+      const entry = suggest.pickStore.get(customId.split(':')[1]);
+      clearTimeout(entry?.timer);
+      timer();
+      await new Promise(setImmediate);
+    },
+  };
+}
+
+test('#11 picker gives 60 seconds after a slow Discord response', async t => {
+  const p = picker(t);
+  await p.open();
+  p.advance(59000);
+  await p.click();
+  await p.expire();
+  assert.deepEqual(p.played, [tracks[1].url]);
+  assert.deepEqual(p.replies, []);
+  assert.equal(suggest.pickStore.size, 0);
+});
+
+test('#11 expired click cannot suppress the scheduled first song or create a second play', async t => {
+  const p = picker(t);
+  await p.open();
+  p.advance(60001);
+  await p.click();
+  assert.match(p.replies[0], /hết hạn/);
+  await p.expire();
+  assert.deepEqual(p.played, [tracks[0].url]);
+  assert.equal(suggest.pickStore.size, 0);
+});
+
+test('#11 failed menu delivery leaves no pending picker', async t => {
+  const p = picker(t);
+  p.i.followUp = async () => { throw Error('offline'); };
+  await assert.rejects(p.open(), /offline/);
+  assert.equal(suggest.pickStore.size, 0);
+});
+
+test('#12 automatic playback stops if requester leaves or moves', async t => {
+  const p = picker(t);
+  for (const id of [null, 'other']) {
+    p.member.voice.channelId = 'v';
+    await p.open();
+    p.member.voice.channelId = id;
+    p.advance(60000);
+    await p.expire();
+    assert.equal(suggest.pickStore.size, 0);
+    assert.deepEqual(p.edits.at(-1).components, []);
+    assert.match(p.edits.at(-1).content, /người yêu cầu đã rời phòng nên không tự phát/i);
+  }
+  assert.deepEqual(p.played, []);
+});
+
+test('#13 history replays by persisted ID, never by a stale index', async () => {
+  const file = path.join(tmp, 'history.json');
+  fs.writeFileSync(file, JSON.stringify({ g: { entries: [tracks[2]] } }));
+  history.__setFileForTest(file);
+  const a = await history.record('g', tracks[0]);
+  const [button] = history.buttonSpecs(await history.list('g'));
+  assert.ok(a.id);
+  assert.equal(button.customId, 'historyplay:' + a.id);
+  assert.equal(history.buttonSpecs([tracks[2]]).length, 0);
+  const b = await history.record('g', tracks[1]);
+  assert.notEqual(a.id, b.id);
+  history.__clearCacheForTest();
+  const played = [], errors = [];
+  const client = { player: { play: async (_, url) => {
+    played.push(url);
+    return { track: tracks[0] };
+  } } };
+  const click = customId => history.handlePlayButton({
+    guildId: 'g', customId, user: { id: 'u' }, member: { voice: { channel: {} } },
+    reply: async d => errors.push(d.content), deferReply: async () => {}, editReply: async () => {},
+  }, client);
+  await click(button.customId);
+  await click('historyplay:0');
+  for (let i = 0; i < history.CAP; i++) await history.record('g', tracks[1]);
+  await click(button.customId);
+  assert.deepEqual(played, [tracks[0].url]);
+  assert.deepEqual(errors, Array(2).fill('Bài này không còn trong lịch sử nữa.'));
+});
+
+async function runPlaylist(t, { failFirst = false, active = false, items = [song, tracks[1], tracks[2]] } = {}) {
+  t.mock.method(require('../src/utils/playlists'), 'get', async () => ({ name: 'mix', tracks: items }));
+  let reply;
+  const ordered = [];
+  const queue = { isPlaying: () => true, addTrack: item => ordered.push(item.url) };
+  const player = {
+    nodes: { get: () => queue },
+    play: async (_, input) => {
+      const track = typeof input === 'string' ? { url: input } : input;
+      if (track.url === song.url) {
+        assert.ok(track instanceof Track);
+        if (failFirst) track.raw.playbackError = 'Lỗi nguồn YouTube';
+      }
+      if (!track.raw?.playbackError) {
+        ordered.push(track.url);
+        if (!active) queue.currentTrack = track;
+      }
+      return { track, queue };
+    },
+    search: async url => ({ tracks: [{ url }] }),
+  };
+  await playlist.execute({
+    guildId: 'g', guild: { members: {} }, user: { id: 'u' }, client: { player },
+    member: { voice: { channel: { permissionsFor: () => ({ has: () => true }) } } },
+    options: { getSubcommand: () => 'play', getString: () => 'mix' },
+    deferReply: async () => {}, editReply: async data => { reply = data.embeds[0].toJSON(); },
+  });
+  return { ordered, reply };
+}
+
+test('#14 playlist reports an initial YouTube error, counts skips and continues in order', async t => {
+  const { ordered, reply } = await runPlaylist(t, { failFirst: true });
+  assert.match(reply.title, /Lỗi/);
+  assert.match(reply.description, /Lỗi nguồn YouTube/);
+  assert.match(reply.description, /Bỏ qua \*\*1\*\*/);
+  assert.doesNotMatch(reply.description, /đang phát/i);
+  assert.deepEqual(ordered, [tracks[1].url, tracks[2].url]);
+});
+
+test('#14 single broken YouTube track never produces a success response', async t => {
+  const { ordered, reply } = await runPlaylist(t, { items: [song], failFirst: true });
+  assert.deepEqual(ordered, []);
+  assert.match(reply.title, /Lỗi/);
+  assert.match(reply.description, /Bỏ qua \*\*1\*\*/);
+  assert.doesNotMatch(reply.description, /đang phát/i);
+});
+
+test('#14 normal playlist starts and queues all remaining songs', async t => {
+  const { ordered, reply } = await runPlaylist(t);
+  assert.deepEqual(ordered, [song.url, tracks[1].url, tracks[2].url]);
+  assert.match(reply.description, /Đang phát playlist/);
+  assert.match(reply.description, /Bỏ qua \*\*0\*\*/);
+});
+
+test('#14 appending to a busy queue does not announce a start', async t => {
+  const { reply } = await runPlaylist(t, { active: true });
+  assert.doesNotMatch(reply.description, /đang phát/i);
+  assert.match(reply.description, /hàng chờ/);
+});
+
+function disconnectInteraction(voice) {
+  let result;
+  const respond = async payload => { result = payload.embeds[0].toJSON(); };
+  const interaction = {
+    guildId: 'guild', guild: { members: { me: { id: 'bot', voice } } },
+    member: { voice: { channel: { id: 'voice' } } },
+    reply: respond, deferReply: async () => {}, editReply: respond,
+  };
+  return async player => {
+    await disconnect.execute(interaction, { player, user: { id: 'bot' } });
+    return result;
+  };
+}
+
+test('#15 restart preserves snapshots except for the guild that used /disconnect', async t => {
+  // Chạy module lưu trữ trong thư mục độc lập để mô phỏng khởi động lại với JSON.
+  const utils = path.join(tmp, 'restart', 'src', 'utils');
+  fs.mkdirSync(utils, { recursive: true });
+  for (const name of ['musicPersist.js', 'jsonStore.js']) {
+    fs.copyFileSync(path.join(__dirname, '../src/utils', name), path.join(utils, name));
+  }
+  const modulePath = path.join(utils, 'musicPersist.js');
+  const store = require(modulePath);
+  const restart = async () => {
+    delete require.cache[modulePath];
+    return (await require(modulePath).all()).map(row => row.guildId).sort();
+  };
+  t.mock.method(persist, 'clear', store.clear);
+  const snapshot = { voiceChannelId: 'voice', current: song };
+  await store.save('other', snapshot);
+  // Tiến trình con kết thúc đột ngột ngay sau khi ghi, không có bước dọn hàng chờ.
+  const crash = childProcess.spawnSync(process.execPath, ['-e', `
+    require(process.argv[1]).save('guild', JSON.parse(process.argv[2]))
+      .then(() => process.exit(17));
+  `, modulePath, JSON.stringify(snapshot)]);
+  assert.equal(crash.status, 17);
+  const interrupted = await connectedQueue(store);
+  interrupted.delete(); // QueueDelete bình thường, không phải /disconnect.
+  assert.deepEqual(await restart(), ['guild', 'other']);
+  const q = await connectedQueue(store);
+  const dispatcher = q.dispatcher;
+  const run = disconnectInteraction({ get channel() { return dispatcher.disconnected ? null : q.channel; } });
+  assert.match((await run(q.player)).title, /Thành công/);
+  assert.equal(q.deleted, true);
+  assert.deepEqual(await restart(), ['other']);
+});
+
+test('#15 a delayed Mongo write cannot undo /disconnect', async t => {
+  const db = require('../src/db');
+  t.mock.method(db, 'isMongo', () => true);
+  const actions = [];
+  let finish;
+  const pending = new Promise(resolve => { finish = resolve; });
+  t.mock.method(db.MusicQueue, 'updateOne', async () => {
+    await pending;
+    actions.push('save');
+  });
+  t.mock.method(db.MusicQueue, 'deleteOne', async ({ guildId }) => actions.push('clear:' + guildId));
+  const saving = persist.save('guild', { current: song });
+  const clearing = persist.clear('guild');
+  await new Promise(setImmediate);
+  assert.deepEqual(actions, []);
+  finish();
+  await Promise.all([saving, clearing]);
+  assert.deepEqual(actions, ['save', 'clear:guild']);
+});
+
+test('#16 disconnect without a queue destroys the bot connection and verifies departure', async t => {
+  const cleared = [];
+  t.mock.method(persist, 'clear', async id => { cleared.push(id); return true; });
+  const voice = { channel: { id: 'voice' } };
+  const run = disconnectInteraction(voice);
+  const player = {
+    nodes: { get: () => null },
+    voiceUtils: { getConnection: (guild, group) => {
+      assert.equal(guild, 'guild');
+      assert.equal(group, 'bot');
+      return { destroy: () => setImmediate(() => { voice.channel = null; }) };
+    } },
+  };
+  const result = await run(player);
+  assert.equal(voice.channel, null);
+  assert.match(result.description, /Đã rời/);
+  assert.deepEqual(cleared, ['guild']);
+  assert.match((await run(player)).description, /Bot không ở trong voice/);
+  assert.deepEqual(cleared, ['guild']);
+});
+
+test('#16 missing connection falls back to Discord and reports API failure', async t => {
+  t.mock.method(persist, 'clear', async () => true);
+  const voice = { channel: { id: 'voice' }, disconnect: async () => { throw Error('Discord unavailable'); } };
+  const run = disconnectInteraction(voice);
+  const player = { nodes: { get: () => null } };
+  assert.match((await run(player)).description, /Discord unavailable/);
+  voice.disconnect = async () => { voice.channel = null; };
+  assert.match((await run(player)).title, /Thành công/);
+});
+
+test('#16 a connection destroy request alone is not proof the bot left', async t => {
+  t.mock.method(persist, 'clear', async () => true);
+  const voice = { channel: { id: 'voice' }, fetch: async () => voice };
+  const run = disconnectInteraction(voice);
+  const result = await run({ voiceUtils: { getConnection: () => ({ destroy() {} }) } });
+  assert.match(result.title, /Lỗi/);
+  assert.doesNotMatch(result.description, /👋 Đã rời/);
 });

@@ -4,6 +4,31 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.14 — 2026-12-14 · Nhạc và kết nối voice
+
+- **#11 · Hạn chọn bài.** Trước đây thời gian gửi menu bị trừ vào 60 giây.
+  Bot bắt đầu đếm sau khi Discord xác nhận đã gửi và dùng chung mốc hết hạn
+  cho thao tác chọn và tự phát. Gửi lỗi không để lại mục chờ.
+- **#12 · Tự phát.** Khi hết giờ, bot kiểm tra lại người yêu cầu có còn ở
+  phòng ban đầu. Nếu họ đã rời hoặc đổi phòng, bot gỡ menu và báo lý do.
+- **#13 · Lịch sử.** Mỗi lượt phát mới có một ID riêng. Nút phát lại tìm
+  theo ID để không phát nhầm khi danh sách đổi thứ tự. Nút cũ theo số thứ tự
+  và bài đã bị loại khỏi lịch sử sẽ báo hết hạn.
+- **#14 · Playlist.** Mở bài bằng cùng hàm với /play. Nếu bài đầu lỗi, bot
+  báo lỗi và đếm bài bỏ qua, thử bài tiếp theo rồi xếp các bài còn lại.
+  Bot phân biệt bài đang phát với bài mới được xếp hàng.
+- **#15 · Bản lưu hàng chờ.** /disconnect xoá bản lưu đúng server và chờ
+  các lần ghi MongoDB trước đó. Mất kết nối ngoài ý muốn vẫn giữ bản lưu,
+  quy tắc rời sau 60 giây khi hết nhạc không đổi.
+- **#16 · Ngắt voice.** Khi mất hàng chờ, bot đóng kết nối theo server và
+  ID bot hoặc yêu cầu Discord ngắt voice. Chỉ xác nhận thành công sau khi
+  kiểm tra trạng thái, báo lỗi nếu vẫn còn kết nối.
+
+**Kiểm chứng.** Chạy `npm test` trên Node.js 24. Các ca mới trong
+`test/music.test.js` mô phỏng gửi chậm 2,5 giây, chọn ở giây 59, đổi phòng,
+đổi thứ tự lịch sử, playlist lỗi, khởi động lại và ngắt voice có hoặc không
+có hàng chờ. Không cần token Discord hay kết nối Atlas để chạy kiểm thử.
+
 ## 1.0.13 — 2026-12-14
 
 **Tình huống.** Bot tìm thấy tên bài YouTube và vào voice, nhưng luồng

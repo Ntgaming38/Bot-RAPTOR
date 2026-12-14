@@ -15,12 +15,26 @@ function loadAll() {
   } catch { return {}; }
 }
 
+// PlayerStart và AudioTrackAdd lưu không chờ. Xếp lệnh ghi theo server
+// để một lệnh lưu chậm không thể tạo lại bản lưu sau /disconnect.
+const pending = new Map();
+function writeMongo(guildId, write) {
+  const key = String(guildId);
+  const previous = pending.get(key) || Promise.resolve();
+  const next = previous.then(write, write);
+  pending.set(key, next);
+  return next.finally(() => {
+    if (pending.get(key) === next) pending.delete(key);
+  });
+}
+
 async function save(guildId, snap) {
   const data = { guildId: String(guildId), voiceChannelId: snap.voiceChannelId || null, textChannelId: snap.textChannelId || null, volume: snap.volume ?? null, current: snap.current || null, tracks: (snap.tracks || []).slice(0, 100), ts: Date.now() };
   try {
     if (useMongo()) {
       const { MusicQueue } = require('../db');
-      await MusicQueue.updateOne({ guildId: data.guildId }, { $set: data }, { upsert: true });
+      await writeMongo(guildId, () =>
+        MusicQueue.updateOne({ guildId: data.guildId }, { $set: data }, { upsert: true }));
     } else {
       const db = loadAll();
       db[data.guildId] = data;
@@ -33,13 +47,17 @@ async function clear(guildId) {
   try {
     if (useMongo()) {
       const { MusicQueue } = require('../db');
-      await MusicQueue.deleteOne({ guildId: String(guildId) });
+      await writeMongo(guildId, () => MusicQueue.deleteOne({ guildId: String(guildId) }));
     } else {
       const db = loadAll();
       delete db[String(guildId)];
       writeJsonAtomic(FILE, db);
     }
-  } catch {}
+    return true;
+  } catch (err) {
+    console.warn('[music-persist] xoá lỗi:', err?.message);
+    return false;
+  }
 }
 
 async function all() {

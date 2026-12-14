@@ -106,7 +106,7 @@ function newNonce() {
 
 function sweepStore(store, now = Date.now()) {
   for (const [k, v] of store) {
-    if (!v || v.expiresAt <= now) store.delete(k);
+    if (!v || (!v.timer && v.expiresAt <= now)) store.delete(k);
   }
 }
 
@@ -121,7 +121,8 @@ function getPending(store, nonce) {
   const entry = store.get(nonce);
   if (!entry) return null;
   if (entry.expiresAt <= Date.now()) {
-    store.delete(nonce);
+    // Với menu chọn bài, bộ hẹn giờ còn phải xử lý tự phát đúng một lần.
+    if (!entry.timer) store.delete(nonce);
     return null;
   }
   return entry;
@@ -185,7 +186,11 @@ async function playUrl(player, { voiceChannel, url, requestedBy, textChannel, gu
     options.searchEngine = kind === 'soundcloud' ? QueryType.SOUNDCLOUD : QueryType.AUTO;
   }
   const res = await player.play(voiceChannel, target, options);
-  if (res.track?.raw?.playbackError) throw new Error(res.track.raw.playbackError);
+  if (res.track?.raw?.playbackError) {
+    const error = new Error(res.track.raw.playbackError);
+    if (res.queue?.deleted) error.code = 'QUEUE_DELETED';
+    throw error;
+  }
   await applyVolume(res);
   return res;
 }
@@ -214,20 +219,7 @@ function addedEmbed(track, { label, footerUser, note } = {}) {
 // Hết hạn mà chưa ai chọn → tự phát bài đầu tiên trong danh sách.
 async function showPicker(interaction, client, { tracks, resolved, channel, title, note }) {
   const snaps = tracks.slice(0, MAX_PICK).map(snapshotTrack);
-  const entry = {
-    userId: interaction.user.id,
-    guildId: interaction.guildId,
-    voiceChannelId: channel.id,
-    tracks: snaps,
-    expiresAt: Date.now() + PICK_TTL_MS,
-    // Tham chiếu runtime phục vụ hạn giờ tự phát:
-    requester: interaction.user,
-    textChannel: interaction.channel,
-    label: resolved?.label,
-    message: null,
-    timer: null,
-  };
-  const nonce = setPending(pickStore, entry);
+  const nonce = newNonce();
   const menu = new StringSelectMenuBuilder()
     .setCustomId(`musicpick:${nonce}`)
     .setPlaceholder('🎵 Chọn một bài để phát...')
@@ -242,8 +234,23 @@ async function showPicker(interaction, client, { tracks, resolved, channel, titl
     })],
     components: [new ActionRowBuilder().addComponents(menu)],
   });
-  entry.message = msg;
-  entry.timer = setTimeout(() => { autoPlayFirst(client, nonce).catch(() => {}); }, PICK_TTL_MS);
+  // Discord có thể mất vài giây để gửi. Chỉ bắt đầu đếm sau khi có tin nhắn.
+  const expiresAt = Date.now() + PICK_TTL_MS;
+  const entry = {
+    userId: interaction.user.id,
+    guildId: interaction.guildId,
+    voiceChannelId: channel.id,
+    tracks: snaps,
+    expiresAt,
+    requester: interaction.user,
+    textChannel: interaction.channel,
+    label: resolved?.label,
+    message: msg,
+  };
+  pickStore.set(nonce, entry);
+  entry.timer = setTimeout(() => {
+    autoPlayFirst(client, nonce).catch(() => {});
+  }, Math.max(0, expiresAt - Date.now()));
   if (entry.timer.unref) entry.timer.unref();
   return nonce;
 }
@@ -258,8 +265,13 @@ async function autoPlayFirst(client, nonce) {
   try {
     const guild = client?.guilds?.cache?.get(entry.guildId);
     const vc = guild?.channels?.cache?.get(entry.voiceChannelId);
-    if (!vc) {
-      await entry.message?.edit({ components: [] }).catch(() => {});
+    const member = guild?.members?.cache?.get(entry.userId)
+      ?? await guild?.members?.fetch?.(entry.userId).catch(() => null);
+    if (!vc || member?.voice?.channelId !== entry.voiceChannelId) {
+      await entry.message?.edit({
+        content: 'Người yêu cầu đã rời phòng nên không tự phát.',
+        embeds: [], components: [],
+      }).catch(() => {});
       return;
     }
     const res = await playUrl(player, {
