@@ -237,15 +237,17 @@ async function deliverAnswer(client, item, rawText) {
   const ch = guild.channels?.cache?.get(item.channelId)
     || (guild.channels?.fetch ? await guild.channels.fetch(item.channelId).catch(() => null) : null);
   if (!ch || (typeof ch.isTextBased === 'function' && !ch.isTextBased())) return { ok: false, answer };
+  const style=(await require('./guildSettings').getGuildSettings(item.guildId).catch(()=>null))?.aiChatCfg?.look;
+  const message=require('./messageStyle').content(answer,style);
   let posted = false;
   if (item.messageId && typeof ch.messages?.fetch === 'function') {
     const orig = await ch.messages.fetch(item.messageId).catch(() => null);
     if (orig && typeof orig.reply === 'function') {
-      await orig.reply({ content: answer, allowedMentions: { parse: [], repliedUser: true } });
+      await orig.reply({ ...message, allowedMentions: { parse: [], repliedUser: true } });
       posted = true;
     }
   }
-  if (!posted) await ch.send({ content: answer, allowedMentions: { parse: [] } });
+  if (!posted) await ch.send({ ...message, allowedMentions: { parse: [] } });
   try {
     aiChat.pushHistory(
       `${item.guildId}:${item.channelId}`,

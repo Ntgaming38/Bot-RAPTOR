@@ -72,6 +72,7 @@ const Level = mongoose.models.Level || mongoose.model('Level', levelSchema);
 
 // === Giveaway ===
 const giveawaySchema = new mongoose.Schema({
+  look: { type:Object, default:undefined },
   gid: { type: String, required: true, unique: true },
   guildId: String,
   channelId: String,
@@ -117,6 +118,7 @@ const TicketRating = mongoose.models.TicketRating || mongoose.model('TicketRatin
 
 // === Welcome settings theo server (setup bằng /welcome setup trong Discord) ===
 const welcomeSettingsSchema = new mongoose.Schema({
+  look: { type:Object, default:undefined },
   guildId: { type: String, required: true, unique: true },
   channelId: { type: String, default: null },
   title: { type: String, default: null },
@@ -140,6 +142,7 @@ const WelcomeSettings = mongoose.models.WelcomeSettings || mongoose.model('Welco
 
 // === Leaderboard channel riêng (tự cập nhật BXH vào 1 kênh) ===
 const leaderboardSettingsSchema = new mongoose.Schema({
+  look: { type:Object, default:undefined },
   guildId: { type: String, required: true, unique: true },
   channelId: { type: String, default: null },
   messageId: { type: String, default: null },
@@ -149,6 +152,7 @@ const LeaderboardSettings = mongoose.models.LeaderboardSettings || mongoose.mode
 
 // === Cài đặt chung theo server (dashboard chỉnh: XP, từ cấm, log, ticket) ===
 const guildSettingsSchema = new mongoose.Schema({
+  ticketLook:Object, automodLook:Object, levelLook:Object, giveawayLook:Object, starboardLook:Object, musicLook:Object,
   guildId: { type: String, required: true, unique: true },
   xpMin: Number,
   xpMax: Number,
@@ -210,6 +214,7 @@ const GuildSettings = mongoose.models.GuildSettings || mongoose.model('GuildSett
 
 // === Bảng thông báo ghim (xoay nhiều tin theo phút) ===
 const announceSettingsSchema = new mongoose.Schema({
+  look: { type:Object, default:undefined },
   guildId: { type: String, required: true, unique: true },
   channelId: { type: String, default: null },
   messageId: { type: String, default: null },
@@ -224,6 +229,7 @@ const AnnounceSettings = mongoose.models.AnnounceSettings || mongoose.model('Ann
 
 // === Kênh trạng thái server (tự đổi tên theo số liệu) ===
 const statsSettingsSchema = new mongoose.Schema({
+  look: { type:Object, default:undefined },
   guildId: { type: String, required: true, unique: true },
   voiceChannelId: { type: String, default: null },
   template: { type: String, default: null },
@@ -251,6 +257,7 @@ const RolePanel = mongoose.models.RolePanel || mongoose.model('RolePanel', roleP
 
 // === Tin nhắn tạm biệt (goodbye) theo server ===
 const goodbyeSettingsSchema = new mongoose.Schema({
+  look: { type:Object, default:undefined },
   guildId: { type: String, required: true, unique: true },
   channelId: { type: String, default: null },
   title: { type: String, default: null },
@@ -262,14 +269,16 @@ const GoodbyeSettings = mongoose.models.GoodbyeSettings || mongoose.model('Goodb
 
 // === Nhiều bảng chọn role kiểu ProBot (mỗi bảng tên riêng: Game, Color...) ===
 const roleBoardSchema = new mongoose.Schema({
+  look: { type:Object, default:undefined },
   guildId: { type: String, required: true, index: true },
   name: { type: String, required: true },
   channelId: { type: String, default: null },
   messageId: { type: String, default: null },
   title: { type: String, default: null },
   description: { type: String, default: null },
-  items: { type: [{ roleId: String, label: String, emoji: String }], default: [] },
+  items: { type: [{ roleId: String, label: String, emoji: String, note: String }], default: [] },
   display: { type: String, default: null },
+  theme: String,
   exclusive: Boolean,
   maxPicks: Number,
   requiredRoleId: { type: String, default: null },
@@ -295,6 +304,7 @@ const TempRole = mongoose.models.TempRole || mongoose.model('TempRole', tempRole
 
 // === Log kiểu ProBot: kênh + bật/tắt từng loại ===
 const logSettingsSchema = new mongoose.Schema({
+  look: { type:Object, default:undefined },
   guildId: { type: String, required: true, unique: true },
   channelId: { type: String, default: null },
   toggles: { type: Object, default: undefined },

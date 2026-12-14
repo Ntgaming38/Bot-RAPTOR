@@ -1,7 +1,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { writeJsonAtomic, readJson } = require('./jsonStore');
-const { ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
+const { ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, StringSelectMenuOptionBuilder, MessageFlags } = require('discord.js');
+const { describe, themes } = require('./roleView');
 const { embed } = require('./embeds');
 
 const FILE = path.join(__dirname, '..', '..', 'data', 'role-boards.json');
@@ -57,7 +58,7 @@ async function resolveBoard(guildId, name) {
   return boards.length ? 'MANY' : null;
 }
 
-async function createBoard(guildId, { name, channelId, title, description }) {
+async function createBoard(guildId, { name, channelId, title, description, theme = 'arcade', display = 'buttons' }) {
   const clean = String(name || '').trim().slice(0, 50);
   if (!clean) throw new Error('no-name');
   if (useMongo()) {
@@ -67,7 +68,7 @@ async function createBoard(guildId, { name, channelId, title, description }) {
     if (await RoleBoard.findOne({ guildId, name: { $regex: `^${clean.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' } })) {
       throw new Error('exists');
     }
-    const doc = await RoleBoard.create({ guildId, name: clean, channelId: channelId || null, title: title || null, description: description || null, items: [] });
+    const doc = await RoleBoard.create({ guildId, name: clean, channelId: channelId || null, title: title || null, description: description || null, theme, display, items: [] });
     return doc.toObject();
   }
   const all = loadAll();
@@ -75,7 +76,7 @@ async function createBoard(guildId, { name, channelId, title, description }) {
   if (Object.keys(all[guildId]).length >= MAX_BOARDS) throw new Error('limit');
   if (Object.values(all[guildId]).some((b) => norm(b.name) === norm(clean))) throw new Error('exists');
   const id = `b${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-  all[guildId][id] = { id, name: clean, channelId: channelId || null, messageId: null, title: title || null, description: description || null, items: [] };
+  all[guildId][id] = { id, name: clean, channelId: channelId || null, messageId: null, title: title || null, description: description || null, theme, display, items: [] };
   saveAll(all);
   return all[guildId][id];
 }
@@ -87,7 +88,7 @@ async function saveBoard(guildId, boardId, patch) {
   }
   if (useMongo()) {
     const { RoleBoard } = require('../db');
-    await RoleBoard.updateOne({ guildId, _id: boardId }, { $set: clean }).catch(() => null);
+    await RoleBoard.updateOne({ guildId, _id: boardId }, { $set: clean });
     return getBoard(guildId, boardId);
   }
   const all = loadAll();
@@ -116,12 +117,12 @@ function boardIdOf(board) {
   return String(board._id || board.id);
 }
 
-function buildRows(board, withEmoji = true) {
+function buildRows(board, width, withEmoji) {
   const rows = [];
   const items = board.items || [];
-  for (let i = 0; i < items.length && rows.length < 5; i += 5) {
+  for (let i = 0; i < items.length && rows.length < 5; i += width) {
     const row = new ActionRowBuilder();
-    for (const it of items.slice(i, i + 5)) {
+    for (const it of items.slice(i, i + width)) {
       const btn = new ButtonBuilder()
         .setCustomId(`rpb:${boardIdOf(board)}:${it.roleId}`)
         .setLabel((it.label || 'Role').slice(0, 80))
@@ -136,21 +137,42 @@ function buildRows(board, withEmoji = true) {
   return rows;
 }
 
-function buildSelect(board, withEmoji = true) {
-  const { StringSelectMenuBuilder, ActionRowBuilder } = require('discord.js');
-  const items = (board.items || []).slice(0, 25);
-  const max = board.maxPicks > 0 ? Math.min(board.maxPicks, items.length) : items.length;
-  const menu = new StringSelectMenuBuilder()
-    .setCustomId(`rps:${boardIdOf(board)}`)
-    .setPlaceholder((board.placeholder || 'Chọn role...').slice(0, 150))
-    .setMinValues(1)
-    .setMaxValues(Math.max(1, max));
-  for (const it of items) {
-    const opt = { label: (it.label || 'Role').slice(0, 100), value: it.roleId, description: '' };
-    if (withEmoji && it.emoji) opt.emoji = it.emoji;
-    menu.addOptions(opt);
+function buildPanel(board, guild, { withEmoji = true, attach = true } = {}) {
+  const v = describe(board,guild);
+  const theme = themes.find(t => t.value === board.theme);
+  const bid = boardIdOf(board);
+  const thumb = board.thumbnailUrl || guild.iconURL?.({ size:256 });
+  const card = embed({ title:v.title, description:v.description, color:theme?.color,
+    thumbnail:thumb, footer:v.footer, timestamp:v.classic });
+  if (!v.classic) card.setAuthor({ name:'RAPTOR   /   ' + v.count + ' ROLE' });
+  const files = [], rows = [];
+  const look = require('./messageStyle').clean(board.look);
+  require('./messageStyle').apply(card,look);
+  const useArt = attach && !look?.banner;
+  if (useArt && theme && !v.classic) {
+    files.push({ attachment:path.join(__dirname,'../../assets/music',theme.value+'.webp'), name:'roles.webp', description:theme.name });
+    card.setImage('attachment://roles.webp');
+  } else if (useArt && board.rainbowBar !== false && v.classic) {
+    files.push({ attachment:path.join(__dirname,'../../assets/rainbow.png'), name:'rainbow.png' });
+    card.setImage('attachment://rainbow.png');
   }
-  return [new ActionRowBuilder().addComponents(menu)];
+  if (v.count && v.select) {
+    const menu = new StringSelectMenuBuilder().setCustomId('rps:' + bid)
+      .setPlaceholder(v.placeholder.slice(0,150)).setMinValues(1).setMaxValues(v.max);
+    for (const it of board.items.slice(0,25)) {
+      const name = guild.roles?.cache?.get(it.roleId)?.name || it.label || 'Role';
+      const opt = new StringSelectMenuOptionBuilder().setLabel((it.label || name).slice(0,100))
+        .setValue(it.roleId).setDescription((it.note || 'Nhận hoặc gỡ ' + name).slice(0,100));
+      if (withEmoji && it.emoji) {
+        try { opt.setEmoji(it.emoji); } catch { /* Giữ nhãn khi emoji không hợp lệ. */ }
+      }
+      menu.addOptions(opt);
+    }
+    rows.push(new ActionRowBuilder().addComponents(menu));
+  } else if (!v.reactions) rows.push(...buildRows(board,v.width,withEmoji));
+  if (v.count && v.mine) rows.push(new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId('rpi:' + bid).setLabel('Role của tôi').setStyle(ButtonStyle.Primary)));
+  return { embeds:[card], components:rows, files, allowedMentions:{ parse:[] } };
 }
 
 // So khớp emoji reaction với item (unicode hoặc custom <:name:id>)
@@ -174,49 +196,30 @@ async function renderBoard(client, guildId, nameOrId) {
     return null;
   }
   const display = board.display || 'buttons';
-  const roleList = (board.items || []).map((it) => `<@&${it.roleId}>`).join('\n');
-  const descNote = display === 'reactions'
-    ? '\n\n_Thả reaction vào tin này để nhận role, bỏ reaction để gỡ._'
-    : display === 'select' ? '\n\n_Chọn trong menu bên dưới (bấm lại để bỏ)._' : '';
-  const fillDesc = (t) => String(t || '')
-    .replaceAll('{roles}', roleList)
-    .replaceAll('{server}', guild.name)
-    .replaceAll('{members}', String(guild.memberCount ?? '?'));
-  const path = require('node:path');
-  const RAINBOW = path.join(__dirname, '..', '..', 'assets', 'rainbow.png');
-  const files = [];
-  const data = {
-    embeds: [embed({
-      title: board.title || '🎮 CHỌN ROLE',
-      description: fillDesc(board.description || 'Bấm nút bên dưới để nhận / bỏ role.') + descNote,
-      thumbnail: board.thumbnailUrl || guild.iconURL({ size: 256 }) || undefined,
-      footer: board.footer || guild.name,
-    })],
-  };
-  if (board.rainbowBar !== false) {
-    data.embeds[0].setImage('attachment://rainbow.png');
-    files.push({ attachment: RAINBOW, name: 'rainbow.png' });
-  }
   const bid = boardIdOf(board);
-  const trySend = async (withEmoji) => {
-    let rows = [];
-    if (display === 'select') {
-      try {
-        rows = buildSelect({ ...board, _id: bid, id: bid }, withEmoji);
-      } catch {
-        rows = buildRows({ ...board, _id: bid, id: bid }, withEmoji);
-      }
-    } else if (display === 'buttons') {
-      rows = buildRows({ ...board, _id: bid, id: bid }, withEmoji);
+  const attach = ch.permissionsFor?.(guild.members?.me)?.has('AttachFiles') !== false;
+  let previous;
+  if (board.messageId) {
+    try { previous = await ch.messages.fetch(board.messageId); }
+    catch (err) {
+      // Chỉ đăng lại khi tin cũ đã bị xóa. Lỗi quyền hoặc mạng không được tạo bản sao.
+      if (err.code !== 10008) throw err;
     }
-    if (board.messageId) {
-      const msg = await ch.messages.fetch(board.messageId).catch(() => null);
-      if (msg) return msg.edit({ ...data, files, components: rows }).catch(() => null);
-    }
-    return ch.send({ ...data, files, components: rows }).catch(() => null);
+  }
+  const send = async (withEmoji, allowFiles) => {
+    const data = buildPanel(board,guild,{ withEmoji,attach:allowFiles });
+    if (previous) return previous.edit({ ...data, attachments:[] });
+    return ch.send(data);
   };
-  let msg = await trySend(true);
-  if (!msg) msg = await trySend(false); // emoji lỗi → vẽ lại không emoji
+  let msg;
+  try { msg = await send(true,attach); }
+  catch (err) {
+    if (err.code === 50013 && attach) msg = await send(true,false);
+    else if (err.code === 50035) {
+      // Emoji không hợp lệ vẫn giữ nguyên kiểu menu.
+      msg = await send(false,attach);
+    } else throw err;
+  }
   if (msg) {
     if (display === 'reactions') {
       // Thả sẵn reaction để member chỉ việc bấm
@@ -266,14 +269,17 @@ async function toggleBoardRole(guild, member, board, item) {
     return { action: 'denied', reason: `Cần có role **${req ? req.name : 'xác minh'}** trước (bấm bảng verify).` };
   }
   if (member.roles.cache.has(role.id)) {
-    await member.roles.remove(role).catch(() => null);
-    return { action: 'removed', role };
+    const updated = await member.roles.remove(role).catch(() => null);
+    if (!updated) return { action:'denied', reason:'Không gỡ được role. Hãy kiểm tra quyền của bot.' };
+    return { action:'removed',role,updated };
   }
   // Exclusive: bỏ các role khác cùng bảng
   if (board.exclusive) {
     for (const it of board.items || []) {
       if (it.roleId !== role.id && member.roles.cache.has(it.roleId)) {
-        await member.roles.remove(it.roleId).catch(() => {});
+        const updated = await member.roles.remove(it.roleId).catch(() => null);
+        if (!updated) return { action:'denied', reason:'Không gỡ được role cũ để đổi lựa chọn.' };
+        member = updated;
       }
     }
   } else if ((board.maxPicks || 0) > 0) {
@@ -283,9 +289,37 @@ async function toggleBoardRole(guild, member, board, item) {
       return { action: 'denied', reason: `Mỗi người chỉ được chọn tối đa ${board.maxPicks} role ở bảng này.` };
     }
   }
-  await member.roles.add(role).catch(() => null);
-  if (!member.roles.cache.has(role.id)) return { action: 'denied', reason: 'Không gắn được role (kiểm tra phân quyền).' };
-  return { action: 'added', role };
+  // discord.js trả về bản sao GuildMember trước khi bộ nhớ đệm nhận sự kiện cập nhật.
+  const updated = await member.roles.add(role).catch(() => null);
+  if (!updated) return { action:'denied', reason:'Không gắn được role (kiểm tra phân quyền).' };
+  return { action:'added', role, updated };
 }
 
-module.exports = { listBoards, getBoard, resolveBoard, createBoard, saveBoard, deleteBoard, renderBoard, findBoardByMessage, toggleBoardRole, matchItemEmoji, MAX_ITEMS, MAX_BOARDS };
+async function handleChoice(i) {
+  await i.deferReply({ flags:MessageFlags.Ephemeral });
+  const [kind,bid,id] = i.customId.split(':');
+  const reply = content => i.editReply({ content:content.slice(0,2000), allowedMentions:{parse:[]} });
+  const board = await getBoard(i.guildId,bid);
+  if (!board || (board.messageId && board.messageId !== i.message?.id) ||
+      (board.channelId && board.channelId !== i.channelId)) return reply('Bảng này đã thay đổi. Hãy dùng bảng mới nhất.');
+  if (kind === 'rpi') {
+    const mine = board.items.filter(it => i.member.roles.cache.has(it.roleId));
+    return reply(mine.length ? '**Role của bạn trên bảng này**\n' + mine.map(it => '<@&'+it.roleId+'>').join('  ') :
+      'Bạn chưa chọn role nào trên bảng này.');
+  }
+  const ids = [...new Set(kind === 'rps' ? i.values : [id])];
+  if (ids.length > describe(board,i.guild).max) return reply('Số role đã chọn vượt giới hạn của bảng.');
+  let member = i.member;
+  const lines = [];
+  for (const roleId of ids) {
+    const item = board.items.find(it => it.roleId === roleId);
+    if (!item) { lines.push('Role này không còn trong bảng.'); continue; }
+    const result = await toggleBoardRole(i.guild,member,board,item);
+    if (result.updated) member = result.updated;
+    lines.push(result.action === 'denied' ? '⚠️ ' + result.reason :
+      (result.action === 'added' ? '✅ Đã nhận ' : '➖ Đã bỏ ') + '<@&' + roleId + '>');
+  }
+  return reply(lines.join('\n') || 'Hãy chọn một role.');
+}
+
+module.exports = { handleChoice, buildPanel, listBoards, getBoard, resolveBoard, createBoard, saveBoard, deleteBoard, renderBoard, findBoardByMessage, toggleBoardRole, matchItemEmoji, MAX_ITEMS, MAX_BOARDS };

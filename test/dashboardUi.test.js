@@ -1,0 +1,214 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { setImmediate: flush } = require('node:timers/promises');
+// jsdom được cài sẵn cùng simple-ytdl-core trong package-lock.
+const { JSDOM } = require('jsdom');
+const views = require('../src/dashboard/views');
+
+const guild = {id:'123',name:'RAPTOR',memberCount:186};
+const channelId='99';
+const logo='https://example.org/logo.jpg', banner='https://example.org/banner.webp';
+async function dashboard(t) {
+  const writes=[], errors=[];
+  const data = {
+    meta:{guild,viewer:'Minh',channels:[{type:0,id:channelId,name:'welcome'}],
+      roles:[{id:'22',name:'DJ'},{id:'23',name:'VIP'}],categories:[],voice:[]},
+    settings:{musicTheme:'tokyo',ticketLook:{footer:'Hỗ trợ 24/7'},musicLook:{logo}},
+    logs:{types:[['join','Vào server']],toggles:{}},
+    welcome:{channelId,cardEnabled:true},goodbye:{channelId,look:{banner}},
+    announce:{channelId,text:'Chào {server}\n---\n{members} thành viên'},stats:{boardChannelId:channelId},
+    roleboards:[{id:'b1',name:'Games',itemCount:1}],
+    'roleboards/b1':{id:'b1',name:'Games',channelId,theme:'arcade',items:[{roleId:'22',label:'DJ',note:'Chọn nhạc'}]},
+    temproles:[],commands:[],overview:{top:[],features:[],stats:{}},
+    music:{musicTheme:'tokyo',queue:[],volume:75,playing:false,health:{}},
+    'embed/templates':{templates:[{name:'Mẫu',data:{title:'Đã lưu',image:banner}}]},
+  };
+  const dom = new JSDOM(views.guild(guild.id,{username:'Minh'}),{
+    url:'http://localhost/dashboard/123',runScripts:'dangerously',pretendToBeVisual:true,
+    beforeParse(w){
+      w.addEventListener('error',e=>errors.push(e.message));
+      w.confirm=()=>false;
+      w.HTMLCanvasElement.prototype.getContext=function(){
+        return require('@napi-rs/canvas').createCanvas(this.width,this.height).getContext('2d');
+      };
+      w.fetch=async(path,opts={})=>{
+        const key=path.split('/123/').pop();
+        if(!opts.method || opts.method==='GET')return Response.json(data[key]||{});
+        const body=opts.body?JSON.parse(opts.body):{};
+        writes.push({key,body});
+        if(opts.method==='PUT')data[key]={...data[key],...body};
+        return Response.json({ok:true,posted:true});
+      };
+    },
+  });
+  const w=dom.window, doc=w.document;
+  t.after(()=>w.close());
+  const $=id=>doc.getElementById(id);
+  const click=async id=>{$(id).click();await flush();};
+  const input=async(id,value)=>{
+    $(id).value=value;
+    for(const event of ['input','change'])$(id).dispatchEvent(new w.Event(event,{bubbles:true}));
+    await flush();
+  };
+  await flush();
+  assert.doesNotMatch($('toast').textContent,/Lỗi tải|Chưa tải/);
+  const check=()=>{assert.deepEqual(errors,[]);assert.equal($('errbox').textContent,'');};
+  check();
+  return {doc,$,click,input,writes,check};
+}
+
+test('Dashboard renders 19 categories and 18 previews without sending messages',async t=>{
+  const {doc,$,click,writes,check}=await dashboard(t);
+  const ids=[...doc.querySelectorAll('[id]')].map(el=>el.id);
+  assert.deepEqual(ids.filter((id,i)=>ids.indexOf(id)!==i),[]);
+  const links=doc.querySelectorAll('.side .nav[id]');
+  assert.equal(links.length,19);
+  for(const link of links){
+    await click(link.id);
+    for(const sub of doc.querySelectorAll('.switch-row button'))sub.click();
+    if(link.id==='t-u')doc.querySelector('[data-pane="config"]').click();
+    await flush();
+    check();
+  }
+  assert.equal(doc.querySelectorAll('.sample').length,18);
+  for(const sample of doc.querySelectorAll('.sample')){
+    assert.ok(sample.querySelector('.message').textContent,sample.id);
+    assert.ok(sample.querySelector('.sample-head span').textContent,sample.id);
+    sample.querySelector('.sample-head button').click();
+    assert.ok(sample.classList.contains('phone'));
+  }
+  assert.equal($('k-look-footer').value,'Hỗ trợ 24/7');
+  assert.equal($('mx-look-logo').value,logo);
+  assert.equal($('g-look-banner').value,banner);
+  assert.deepEqual(writes,[]);
+  check();
+});
+
+test('Welcome preview, rainbow preset, validation, saved test message and template selection', async t=>{
+  const {doc,$,click,input,writes,check}=await dashboard(t);
+  await click('t-w');
+  assert.equal($('w-channel').closest('details'),null);
+  assert.match($('w-pv').textContent,/Minh.*RAPTOR/);
+  assert.match($('w-pv').textContent,/186/);
+  await click('w-preset');
+  assert.ok($('w-pv').querySelector('.stripe'));
+  assert.equal($('w-pv').querySelector('.hello'),null);
+  await input('w-desc','Xin chào {member} <b>nháp</b>');
+  assert.match($('w-pv').textContent,/Xin chào @Minh <b>nháp<\/b>/);
+  await input('w-image',logo);
+  await input('w-look-footer','RAPTOR');
+  await input('w-banner','javascript:alert(1)');
+  await click('w-save');
+  assert.equal($('w-banner').getAttribute('aria-invalid'),'true');
+  assert.equal($('w-pv').querySelector('.big-art'),null);
+  await input('w-banner',banner);
+  assert.equal($('w-pv').querySelector('.big-art').src,banner);
+  assert.equal($('w-pv').querySelector('.tiny-art').src,logo);
+  assert.equal($('w-pv').querySelector('.stripe'),null);
+  await click('w-test');
+  assert.deepEqual(writes,[]);
+  await click('w-save');
+  assert.equal(writes[0].body.imageUrl,logo);
+  assert.equal(writes[0].body.bannerUrl,banner);
+  assert.equal(writes[0].body.color,'#ff009d');
+  assert.equal(writes[0].body.look.footer,'RAPTOR');
+  await click('w-test');
+  assert.equal(writes[1].key,'welcome/test');
+  await click('t-s');
+  doc.querySelector('[aria-controls="p-a"]').click();
+  doc.querySelector('#a-pv .sample-pages button:last-child').click();
+  assert.match($('a-pv').textContent,/186 thành viên/);
+  await click('t-embed');
+  await input('e-tpl','0');
+  assert.match($('e-pv').textContent,/Đã lưu/);
+  await input('e-ch',channelId);
+  await input('e-thumb','https://');
+  await click('e-send');
+  assert.equal(writes.length,2);
+  check();
+});
+
+test('Role editor saves once and section-specific settings do not mix drafts',async t=>{
+  const {$,click,input,writes,check}=await dashboard(t);
+  await click('t-r');
+  await input('r-display','select');
+  await input('r-add-role','23');
+  await input('r-add-note','Sự kiện riêng');
+  await click('r-add');
+  await input('r-look-banner',banner);
+  assert.match($('r-pv').textContent,/Sự kiện riêng/);
+  $('r-save').click();$('r-save').click();
+  await flush();
+  assert.equal(writes.length,1);
+  assert.equal(writes[0].key,'roleboards/b1');
+  assert.equal(writes[0].body.items.length,2);
+  assert.equal(writes[0].body.look.banner,banner);
+  await click('t-t');
+  await input('k-look-banner',banner);
+  await click('t-x');
+  await input('x-look-logo',logo);
+  await click('x-save');
+  assert.equal(writes[1].body.levelLook.logo,logo);
+  assert.ok(!('ticketLook' in writes[1].body));
+  await click('t-t');
+  await click('k-save');
+  assert.equal(writes[2].body.ticketLook.banner,banner);
+  assert.ok(!('xpMin' in writes[2].body));
+  check();
+});
+
+test('Image edits stay with their category and are checked before posting a music board',async t=>{
+  const {doc,$,click,input,writes,check}=await dashboard(t);
+  for(const [nav,sub,k,field] of [
+    ['am',null,'am','automodLook'],['v',null,'v','giveawayLook'],['set','basics','set','starboardLook'],
+    ['set','social','sf','look'],['set','filter','scf','look'],['o',null,'o','look'],['voice',null,'tv','look'],
+    ['x','l','l','look'],['s','a','a','look'],['g',null,'g','look'],['ai',null,'ai','look']
+  ]) {
+    await click('t-'+nav);
+    if(sub)doc.querySelector('[aria-controls="p-'+sub+'"]').click();
+    await input(k+'-look-banner',banner+'?'+k);
+    assert.equal($(k+'-pv').querySelector('.big-art').src,banner+'?'+k);
+    await click(k+'-save');
+    assert.equal(writes.at(-1).body[field]?.banner,banner+'?'+k,k+' '+$('toast').textContent);
+  }
+  await click('t-u');
+  doc.querySelector('[data-pane="config"]').click();
+  await input('mx-look-banner',banner);
+  await input('mx-channel',channelId);
+  doc.defaultView.confirm=()=>true;
+  const count=writes.length;
+  await click('mx-setup');
+  assert.equal(writes.length,count);
+  assert.equal($('mx-channel').value,channelId);
+  assert.match($('mx-note').textContent,/lưu cài đặt nhạc/);
+  await click('u-save');
+  assert.equal(writes.at(-1).body.musicLook.banner,banner);
+  await click('mx-setup');
+  assert.equal(writes.at(-1).key,'music/tools/board');
+  check();
+});
+
+test('Server chooser shows avatar drafts without submitting profile changes',async t=>{
+  const errors=[],requests=[];
+  const dom=new JSDOM(views.home({username:'Minh'}),{
+    url:'http://localhost/dashboard',runScripts:'dangerously',beforeParse(w){
+      w.addEventListener('error',e=>errors.push(e.message));
+      w.fetch=async(url,options={})=>{
+        requests.push(options.method || 'GET');
+        if(url.endsWith('/me'))return Response.json({guilds:[guild]});
+        if(url.endsWith('/profile'))return Response.json({canEdit:true,username:'RAPTOR',avatarUrl:logo});
+        return Response.json([]);
+      };
+    },
+  });
+  t.after(()=>dom.window.close());
+  await flush();
+  const w=dom.window,doc=w.document;
+  const el=doc.getElementById('bp-avatar-url');
+  el.value=banner;
+  el.dispatchEvent(new w.Event('input'));
+  assert.equal(doc.getElementById('bp-avatar').src,banner);
+  assert.ok(doc.getElementById('list').textContent.includes('RAPTOR'));
+  assert.equal(requests.every(m=>m==='GET'),true);
+  assert.deepEqual(errors,[]);
+});

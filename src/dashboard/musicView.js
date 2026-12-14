@@ -87,7 +87,7 @@ ${sections.play}</div>
 <div id="mx-find" class="music-pane" hidden>${sections.find}</div>
 <div id="mx-library" class="music-pane" hidden>${sections.library}</div>
 <div id="mx-rank" class="music-pane" hidden>${sections.rank}</div>
-<div id="mx-config" class="music-pane" hidden>${sections.config}
+<div id="mx-config" class="music-pane" hidden>
 <div class="zone"><h3>Thiết lập phòng</h3>
 <small class="explain">Chọn giao diện để xem thử, rồi lưu để đổi trên Discord. Khi có vai trò DJ, thành viên thường cần bỏ phiếu để qua bài.</small>
 <div class="dash-grid">
@@ -102,8 +102,7 @@ ${sections.play}</div>
   <label><input id="u-stay" type="checkbox"> Voice 24/7</label>
 </div>
 <small class="explain">Chặn trùng từ chối yêu cầu lặp lại bài đang phát hoặc đã chờ. DJ và quản trị viên được miễn chặn trùng và giới hạn bài. Voice 24/7 giữ bot trong phòng khi hết bài, vẫn cho phép ngắt và hẹn giờ.</small>
-<button id="u-save" disabled>Lưu cài đặt nhạc</button>
-</div></div>
+</div>${sections.config}</div>
 <div id="mx-health" class="music-pane" hidden>${sections.health}
 <div class="zone"><div class="line split"><h3>Trạng thái bot</h3><small>Mẫu 5 giây · CPU theo một lõi</small></div>
 <div class="stats">${['CPU','RAM','Ping'].map((name,n) => '<div><small>'+name+'</small><b id="u-stat'+n+'">—</b><canvas width="430" height="110" id="u-chart'+n+'" aria-label="'+name+'"></canvas></div>').join('')}</div></div>
@@ -143,7 +142,7 @@ function musicView($, api, toast, G, connectMusic) {
       $('u-next').title = $('u-next').textContent;
     }
   }
-  const tools = connectMusic($, api, root, load, () => state);
+  const tools = connectMusic($, api, root, load, () => state, () => studio.checkBoard());
   function init(st, roles, channels = []) {
     tools.init(channels,st);
     themeDirty = false;
@@ -247,6 +246,7 @@ function musicView($, api, toast, G, connectMusic) {
       if (state?.version !== m.version) showQueue(m);
       state = m;
       tools.update(m);
+      $('p-u').dispatchEvent(new Event('raptor-preview',{bubbles:true}));
       report(m.health);
       text('sync','● ' + new Date().toLocaleTimeString('vi-VN'));
     } catch { text('sync','Mất kết nối · đang thử lại'); }
@@ -292,6 +292,6 @@ function musicView($, api, toast, G, connectMusic) {
     });
   };
   setInterval(load,5000);
-  return { init, load };
+  return { init, load, current:() => state };
 }
 module.exports = { html, script: 'const musicTab = (' + musicView.toString() + ')($,api,toast,G,' + require('./musicClient').toString() + ');' };

@@ -91,11 +91,15 @@ async function updateLeaderboardChannel(client, guildId) {
     return null;
   }
   const em = await buildLeaderboardEmbed(client, guildId, s.limit || 10);
+  require('./messageStyle').apply(em,s.look);
   // Sửa tin cũ nếu còn
   if (s.messageId) {
-    const msg = await ch.messages.fetch(s.messageId).catch(() => null);
+    const msg = await ch.messages.fetch(s.messageId).catch(err => {
+      if (err.code === 10008) return null;
+      throw err;
+    });
     if (msg) {
-      await msg.edit({ embeds: [em] }).catch(() => null);
+      await msg.edit({ embeds: [em] });
       return msg;
     }
   }

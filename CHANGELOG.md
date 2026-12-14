@@ -4,6 +4,15 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.23 — 2026-12-15 · Dashboard và bảng tự chọn role
+
+- Gom 19 danh mục quản trị theo nhóm, thêm hướng dẫn và các thẻ phụ để bớt cuộn. Đồng bộ giao diện Tokyo cho trang đăng nhập, danh sách server và phần quản trị. Thêm bản xem thử khi chủ bot đổi ảnh đại diện.
+- Trước đây quản trị viên khó kiểm tra nội dung và kênh đích. Thêm 18 bản xem trước dưới phần soạn, hỗ trợ khung điện thoại, logo, ảnh lớn, màu viền và dòng cuối. Gồm chào mừng, tạm biệt, bảng role, embed, bảng tin, trạng thái, ticket, nhạc, XP, xếp hạng, giveaway, nhật ký, phòng tạm, Starboard, video, AI, AutoMod và lọc link. Dữ liệu tương lai được minh họa, xem thử không gửi tin hay gọi AI.
+- Thêm mẫu lời chào viền hồng với dải cầu vồng và nút chèn biến. Kiểm tra link ảnh khi lưu, cảnh báo khi ảnh không tải được. Cảnh báo nếu bấm gửi thử khi bản nháp khác bản đã lưu.
+- Bảng role mới có Tokyo Arcade, RAPTOR Gaming, Tokyo Night và Cổ điển. Cho phép sắp thứ tự và đặt ghi chú. Thành viên xem riêng role của mình nếu còn chỗ đặt nút. Giữ mã nút cũ, kiểm tra quyền cấp và gỡ role. Khi không có quyền đính kèm tệp, bot vẫn hiển thị các lựa chọn.
+- Tách thao tác lưu cấp độ, kiểm duyệt, ticket và giveaway để không ghi nhầm bản nháp của mục khác. Sửa gửi lặp bảng role và trạng thái, giữ tin cũ khi sửa trong cùng kênh. Thông báo và bảng xếp hạng chỉ báo đã đăng sau khi Discord phản hồi thành công.
+- Kiểm chứng bằng `npm test`, gồm Dashboard với dữ liệu mô phỏng, API nội bộ, schema MongoDB, tin Discord và kiểm tra quyền. Thử đổi link ảnh, xem trên khung điện thoại, lưu, mở lại cấu hình và kiểm tra tin phát ra. Không thêm gói phụ thuộc.
+
 ## 1.0.22 — 2026-12-14 · Tokyo Arcade
 
 - Trên điện thoại, bảng cũ chiếm nhiều dòng ngay cả khi chưa có bài. Chọn 05 · Tokyo Arcade bằng /theme để dùng thẻ mèo DJ với ba nút thay đổi theo trạng thái chờ, phát hoặc tạm dừng. Các thao tác khác nằm trong menu có chú thích.

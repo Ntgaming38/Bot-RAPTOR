@@ -1,5 +1,5 @@
 // Chạy trong trang quản trị. Không ghép dữ liệu Discord hoặc lời nhạc vào HTML.
-module.exports = function connectMusic($, api, root, refresh, current) {
+module.exports = function connectMusic($, api, root, refresh, current, checkBoard) {
   const el = id => $('mx-' + id);
   const text = (id, s) => { el(id).textContent = s; };
   let previous = {}, lyrics, received = 0, pane = 'play', busy = false, shelfRequest = 0;
@@ -132,6 +132,8 @@ module.exports = function connectMusic($, api, root, refresh, current) {
   el('setup').onclick = () => {
     const channelId = el('channel').value;
     if (!channelId) return note('Hãy chọn một kênh văn bản.',true);
+    try { checkBoard(); }
+    catch (err) { return note(err.message,true); }
     if (confirm('Dùng ' + el('channel').selectedOptions[0].text + ' làm kênh nhận yêu cầu nhạc? Bảng cũ sẽ được thay thế nếu khác kênh.')) {
       set('channel','board',{mode:'setup',channelId,previous:current()?.boardMessage || null});
     }

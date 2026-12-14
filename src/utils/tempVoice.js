@@ -80,7 +80,7 @@ function isLocked(channel) {
     return !!ow?.deny?.has?.(PermissionFlagsBits.Connect);
   } catch { return false; }
 }
-function panelPayload(channel, row) {
+function panelPayload(channel, row, look) {
   const locked = isLocked(channel);
   const embed = new EmbedBuilder()
     .setColor(0xd63031)
@@ -89,6 +89,7 @@ function panelPayload(channel, row) {
       `Chủ phòng: <@${row.ownerId}>\nTrạng thái: ${locked ? '🔒 Đang khóa (chỉ người được phép mới vào được)' : '🔓 Đang mở'}\nGiới hạn: ${channel.userLimit > 0 ? channel.userLimit + ' người' : 'không giới hạn'}\n\n` +
       'Chủ phòng dùng các nút dưới đây để quản lý phòng. Phòng tự xóa khi mọi người rời hết.\nNếu chủ phòng đã rời, người đang ở trong phòng có thể bấm **👑 Nhận phòng** để tiếp quản.'
     );
+  require('./messageStyle').apply(embed,look);
   const rowBtns = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId(locked ? 'tv:unlock' : 'tv:lock').setLabel(locked ? 'Mở khóa phòng' : 'Khóa phòng').setEmoji(locked ? '🔓' : '🔒').setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId('tv:rename').setLabel('Đổi tên').setEmoji('✏️').setStyle(ButtonStyle.Secondary),
@@ -135,7 +136,7 @@ async function createTempChannel(member, cfg) {
     await removeRow(channel.id);
     return null;
   }
-  await channel.send(panelPayload(channel, row)).catch(() => {});
+  await channel.send(panelPayload(channel, row, cfg.look)).catch(() => {});
   require('./activity').record(guild.id, 'voice', `@${member.user.tag} tạo kênh voice tạm “${name}”`).catch(() => {});
   return channel;
 }
@@ -216,20 +217,20 @@ async function handleButton(interaction) {
     await channel.permissionOverwrites.edit(oldOwner, { ManageChannels: null, MoveMembers: null }).catch(() => {});
     await channel.permissionOverwrites.edit(interaction.user.id, { ViewChannel: true, Connect: true, Speak: true, ManageChannels: true, MoveMembers: true }).catch(() => {});
     await interaction.reply({ content: `👑 ${interaction.user} đã **nhận phòng** và trở thành chủ phòng mới!` }).catch(() => {});
-    await channel.send(panelPayload(channel, { ...row, ownerId: interaction.user.id })).catch(() => {});
+    await channel.send(panelPayload(channel, { ...row, ownerId: interaction.user.id }, (await getCfg(channel.guild.id)).look)).catch(() => {});
     return;
   }
   if (row.ownerId !== interaction.user.id) return notOwner(interaction);
   if (action === 'lock') {
     await channel.permissionOverwrites.edit(interaction.guild.roles.everyone, { Connect: false });
     await interaction.reply({ content: '🔒 Đã **khóa phòng** — chỉ người được cho phép mới vào được. Dùng ô “Cho phép” bên dưới để mời thêm người.', ephemeral: true }).catch(() => {});
-    await channel.send(panelPayload(channel, row)).catch(() => {});
+    await channel.send(panelPayload(channel, row, (await getCfg(channel.guild.id)).look)).catch(() => {});
     return;
   }
   if (action === 'unlock') {
     await channel.permissionOverwrites.edit(interaction.guild.roles.everyone, { Connect: null });
     await interaction.reply({ content: '🔓 Đã **mở khóa phòng** — mọi người vào tự do.', ephemeral: true }).catch(() => {});
-    await channel.send(panelPayload(channel, row)).catch(() => {});
+    await channel.send(panelPayload(channel, row, (await getCfg(channel.guild.id)).look)).catch(() => {});
     return;
   }
   if (action === 'rename') {

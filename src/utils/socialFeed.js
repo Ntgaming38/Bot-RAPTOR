@@ -98,7 +98,7 @@ async function checkGuild(client, guildId) {
   const ch = guild ? await guild.channels.fetch(cfg.channelId).catch(() => null) : null;
   if (!ch?.isTextBased()) return;
   for (const it of fresh) {
-    await ch.send({ content: `🎬 **Video mới trên TikTok!**\n${it.title ? it.title + '\n' : ''}${it.link}`, allowedMentions: { parse: [] } }).catch(() => {});
+    await ch.send({ ...require('./messageStyle').content(`🎬 **Video mới trên TikTok!**\n${it.title ? it.title + '\n' : ''}${it.link}`,cfg.look), allowedMentions: { parse: [] } }).catch(() => {});
     require('./activity').record(guildId, 'feed', `Đăng thông báo video TikTok mới: ${it.title || it.link}`).catch(() => {});
   }
   console.log(`[socialFeed] ${guildId}: đã đăng ${fresh.length} video mới`);

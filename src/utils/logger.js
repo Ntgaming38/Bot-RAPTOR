@@ -54,6 +54,7 @@ async function log(guild, type, { title, description, color, user, moderator, th
   await ch.send({
     embeds: [embed({
       title, description: desc, color,
+      look:(await require('./logSettings').getLogSettings(guild.id).catch(()=>null))?.look,
       thumbnail: thumbnail || user?.displayAvatarURL?.(),
       fields,
       footer: user ? `${user.tag} • ${user.id}` : undefined,
@@ -63,9 +64,9 @@ async function log(guild, type, { title, description, color, user, moderator, th
 }
 
 function send(guild, data) {
-  return getLogChannel(guild).then((ch) => {
+  return getLogChannel(guild).then(async (ch) => {
     if (!ch) return false;
-    return ch.send({ embeds: [embed(data)] }).then(() => true).catch(() => false);
+    return ch.send({ embeds: [embed({...data,look:(await require('./logSettings').getLogSettings(guild.id).catch(()=>null))?.look})] }).then(() => true).catch(() => false);
   });
 }
 

@@ -10,6 +10,14 @@ module.exports = {
     const run = fn => client.player?.context
       ? client.player.context.provide({ guild: interaction.guild }, fn)
       : fn();
+    if (/^(rps|rpb|rpi):/.test(id)) {
+      try { await require('../utils/roleBoards').handleChoice(interaction); }
+      catch (err) {
+        console.warn('[rolepanel]', err.message);
+        if (interaction.deferred) await interaction.editReply({ content:'Không cập nhật được role. Hãy thử lại.' }).catch(() => {});
+      }
+      return;
+    }
     if (id.startsWith('rp:') || id.startsWith('fav:')) {
       try {
         const handler = id.startsWith('rp:') ? require('../utils/panelActions').handle : require('../commands/music/favorite').select;
@@ -50,7 +58,7 @@ module.exports = {
     }
 
     // 2) Chọn loại ticket (select menu) + priority ticket + select-menu role + menu trợ giúp /help + bảng chọn bài nhạc
-    if (interaction.isStringSelectMenu() && (interaction.customId === 'ticket-select' || interaction.customId === 'ticket-priority' || interaction.customId.startsWith('rps:') || interaction.customId.startsWith('help:') || interaction.customId.startsWith('musicpick:'))) {
+    if (interaction.isStringSelectMenu() && (interaction.customId === 'ticket-select' || interaction.customId === 'ticket-priority' || interaction.customId.startsWith('help:') || interaction.customId.startsWith('musicpick:'))) {
       try {
         if (interaction.customId.startsWith('musicpick:')) {
           await require('../music/suggest').handlePickSelect(interaction, client);
@@ -58,26 +66,6 @@ module.exports = {
           await require('../utils/helpMenu').handleSelect(interaction);
         } else if (interaction.customId === 'ticket-priority') {
           await require('../utils/ticketsPro').handlePriority(interaction);
-        } else if (interaction.customId.startsWith('rps:')) {
-          const bid = interaction.customId.split(':')[1];
-          try {
-            const rb = require('../utils/roleBoards');
-            const board = await rb.getBoard(interaction.guildId, bid);
-            if (!board) {
-              await interaction.reply({ content: 'Bảng này không còn tồn tại.', ephemeral: true }).catch(() => {});
-              return;
-            }
-            const out = [];
-            for (const roleId of interaction.values || []) {
-              const item = (board.items || []).find((i) => i.roleId === roleId);
-              if (!item) continue;
-              const r = await rb.toggleBoardRole(interaction.guild, interaction.member, board, item);
-              out.push(r.action === 'added' ? `+${r.role.name}` : r.action === 'removed' ? `−${r.role.name}` : `⚠ ${r.reason}`);
-            }
-            await interaction.reply({ content: out.join('\n').slice(0, 2000) || 'Xong.', ephemeral: true }).catch(() => {});
-          } catch (e) {
-            console.error('[rps]', e?.message);
-          }
         } else {
           await require('../utils/tickets').handleSelect(interaction);
         }
@@ -137,26 +125,6 @@ module.exports = {
         }
         if (id.startsWith('role-toggle:')) {
           await require('../utils/rolePanels').handleToggle(interaction, id.split(':')[1]);
-          return;
-        }
-        if (id.startsWith('rpb:')) {
-          const [, bid, roleId] = id.split(':');
-          try {
-            const rb = require('../utils/roleBoards');
-            const board = await rb.getBoard(interaction.guildId, bid);
-            const item = board?.items?.find((i) => i.roleId === roleId);
-            if (!board || !item) {
-              await interaction.reply({ content: 'Bảng này không còn tồn tại.', ephemeral: true }).catch(() => {});
-              return;
-            }
-            const r = await rb.toggleBoardRole(interaction.guild, interaction.member, board, item);
-            const msg = r.action === 'added' ? `✅ Đã nhận role **${r.role.name}**!`
-              : r.action === 'removed' ? `➖ Đã bỏ role **${r.role.name}**.`
-              : `⚠️ ${r.reason}`;
-            await interaction.reply({ content: msg, ephemeral: true }).catch(() => {});
-          } catch (e) {
-            console.error('[rpb]', e?.message);
-          }
           return;
         }
         if (id.startsWith('giveaway-join:')) {

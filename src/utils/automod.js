@@ -176,9 +176,8 @@ async function punishAutomod(message, st, violation) {
       }
     } catch {}
   }
-  const warn = await message.channel.send(
-    `⚠️ ${message.author}, tin nhắn của bạn bị xóa (vi phạm: **${label}**).`
-  ).catch(() => null);
+  const warning = `⚠️ ${message.author}, tin nhắn của bạn bị xóa (vi phạm: **${label}**).`;
+  const warn = await message.channel.send(require('./messageStyle').content(warning,st?.automodLook)).catch(() => null);
   if (warn) setTimeout(() => warn.delete().catch(() => {}), 5000);
   try {
     require('./logger').logMod(

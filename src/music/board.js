@@ -128,6 +128,13 @@ async function musicView(i, client, shared = false, st) {
 async function payload(client, channel, st) {
   const i = { guildId:channel.guild.id, guild:channel.guild, user:client.user, appPermissions:channel.permissionsFor(channel.guild.members.me) };
   const view = await musicView(i, client, true, st);
+  const style = require('../utils/messageStyle');
+  const look = style.clean(st?.musicLook);
+  if (look) {
+    const { banner,...rest } = look;
+    style.apply(view.embeds[0],rest);
+    if (banner) view.embeds.unshift(new EmbedBuilder().setImage(banner).setColor(look.color || '#73f7fe'));
+  }
   return { ...view, attachments:[], allowedMentions:{ parse:[] } };
 }
 function canPost(channel) {

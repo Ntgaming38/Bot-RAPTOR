@@ -4,6 +4,7 @@ const session = require('express-session');
 const config = require('../config');
 const views = require('./views');
 const renameGrants = require('../utils/renameGrants');
+const messageStyle = require('../utils/messageStyle');
 const musicDiag = require('../music/diag');
 
 const API = 'https://discord.com/api/v10';
@@ -506,9 +507,14 @@ function mount(app) {
     const roleList = [];
     for (const r of roles.values()) {
       if (!r || r.id === guild.id) continue; // bỏ @everyone
-      roleList.push({ id: r.id, name: r.name });
+      roleList.push({ id: r.id, name: r.name, managed:!!r.managed, color:r.hexColor });
     }
-    res.json({ guild: { id: guild.id, name: guild.name }, channels: list, categories: cats, voice, roles: roleList });
+    const status = guild.members.cache.size === guild.memberCount
+      ? require('../utils/statusBoard').summarize(guild,guild.members.cache) : null;
+    res.json({ guild: { id:guild.id,name:guild.name,memberCount:guild.memberCount,icon:guild.iconURL?.({size:128}) },
+      viewer:req.session.user.username,
+      avatar:req.session.user.avatar ? `https://cdn.discordapp.com/avatars/${req.session.user.id}/${req.session.user.avatar}.png?size=128` : null,
+      status, channels:list, categories:cats, voice, roles:roleList });
   });
 
   // Cài đặt chung theo server: Level/XP, kiểm duyệt, log, ticket
@@ -517,9 +523,12 @@ function mount(app) {
     res.json({ ...s, bannedWords: (s.bannedWords || []).join(', ') });
   });
 
-  app.put('/dashboard/api/guilds/:gid/settings', guard, async (req, res) => {
+  app.put('/dashboard/api/guilds/:gid/settings', guard, messageStyle.validate, async (req, res) => {
     const b = req.body || {};
     const patch = {};
+    for (const key of ['levelLook','ticketLook','automodLook','giveawayLook','starboardLook']) {
+      if (b[key] !== undefined) patch[key]=b[key];
+    }
     const num = (v, min, max) => {
       const n = parseInt(v, 10);
       return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : undefined;
@@ -536,7 +545,7 @@ function mount(app) {
     if (cd !== undefined) patch.xpCooldownSec = cd;
     if (b.levelUpMessage !== undefined) patch.levelUpMessage = !!b.levelUpMessage;
     if (b.bannedWords !== undefined) {
-      patch.bannedWords = String(b.bannedWords || '').split(/[,\\n]/).map((w) => w.trim().toLowerCase()).filter(Boolean);
+      patch.bannedWords = String(b.bannedWords || '').split(/[,\n]/).map((w) => w.trim().toLowerCase()).filter(Boolean);
     }
     for (const k of ['logChannelId', 'ticketCategoryId', 'ticketStaffRoleId']) patch[k] = idOrNull(b[k]);
     if (b.ticketPanelImageUrl !== undefined) patch.ticketPanelImageUrl = String(b.ticketPanelImageUrl || '') || null;
@@ -673,30 +682,19 @@ function mount(app) {
     res.json(s);
   });
 
-  app.put('/dashboard/api/guilds/:gid/welcome', guard, async (req, res) => {
+  app.put('/dashboard/api/guilds/:gid/welcome', guard, messageStyle.validate, async (req, res) => {
     const b = req.body || {};
     const patch = {};
+    if (b.look !== undefined) patch.look=b.look;
     for (const k of ['channelId', 'title', 'roleChannelId', 'rulesChannelId', 'announceChannelId', 'chatChannelId', 'imageUrl', 'color', 'autoRoleId']) {
       if (b[k] !== undefined) patch[k] = String(b[k] || '') || null;
     }
     if (b.bannerUrl !== undefined) patch.bannerUrl = String(b.bannerUrl || '') || null;
     if (b.bannerRainbow !== undefined) patch.bannerRainbow = !!b.bannerRainbow;
     if (b.welcomeText !== undefined) patch.welcomeText = String(b.welcomeText || '').slice(0, 2000) || null;
-    if (b.cardEnabled !== undefined) patch.cardEnabled = !!b.cardEnabled;
-    if (b.dmEnabled !== undefined) patch.dmEnabled = !!b.dmEnabled;
-    if (b.acceptRoleId !== undefined) patch.acceptRoleId = String(b.acceptRoleId || '') || null;
     if (patch.channelId) {
       const err = await checkTextChannel(req.params.gid, patch.channelId);
       if (err) return res.status(400).json({ error: err });
-    }
-    if (b.cardEnabled !== undefined) patch.cardEnabled = !!b.cardEnabled;
-    if (b.dmEnabled !== undefined) patch.dmEnabled = !!b.dmEnabled;
-    if (b.acceptRoleId !== undefined) patch.acceptRoleId = String(b.acceptRoleId || '') || null;
-    if (b.welcomeButtons !== undefined && Array.isArray(b.welcomeButtons)) {
-      patch.welcomeButtons = b.welcomeButtons.slice(0, 4)
-        .filter((x) => x && x.label && /^https?:\/\//i.test(x.url || ''))
-        .map((x) => ({ label: String(x.label).slice(0, 80), url: x.url }));
-      if (!patch.welcomeButtons.length) patch.welcomeButtons = null;
     }
     if (b.cardEnabled !== undefined) patch.cardEnabled = !!b.cardEnabled;
     if (b.dmEnabled !== undefined) patch.dmEnabled = !!b.dmEnabled;
@@ -738,9 +736,10 @@ function mount(app) {
     res.json(s);
   });
 
-  app.put('/dashboard/api/guilds/:gid/leaderboard', guard, async (req, res) => {
+  app.put('/dashboard/api/guilds/:gid/leaderboard', guard, messageStyle.validate, async (req, res) => {
     const b = req.body || {};
     const patch = {};
+    if (b.look !== undefined) patch.look=b.look;
     if (b.channelId !== undefined) patch.channelId = String(b.channelId || '') || null;
     if (b.limit !== undefined) {
       const n = parseInt(b.limit, 10);
@@ -748,8 +747,9 @@ function mount(app) {
     }
     const s = await require('../utils/leaderboardSettings').saveLeaderboardSettings(req.params.gid, patch);
     // Áp dụng ngay, khỏi đợi lịch 10 phút
-    require('../utils/leaderboardSettings').updateLeaderboardChannel(client, req.params.gid).catch(() => {});
-    res.json({ ok: true, settings: s });
+    const msg = s.channelId ? await require('../utils/leaderboardSettings')
+      .updateLeaderboardChannel(client, req.params.gid).catch(() => null) : null;
+    res.json({ ok: true, settings:s, posted:!!msg });
   });
 
   app.post('/dashboard/api/guilds/:gid/leaderboard/refresh', guard, async (req, res) => {
@@ -778,9 +778,10 @@ function mount(app) {
     res.json(await require('../utils/announceSettings').getAnnounce(req.params.gid));
   });
 
-  app.put('/dashboard/api/guilds/:gid/announce', guard, async (req, res) => {
+  app.put('/dashboard/api/guilds/:gid/announce', guard, messageStyle.validate, async (req, res) => {
     const b = req.body || {};
     const patch = {
+      look:b.look,
       channelId: b.channelId !== undefined ? (String(b.channelId || '') || null) : undefined,
       title: b.title !== undefined ? (String(b.title || '') || null) : undefined,
       text: b.text !== undefined ? String(b.text || '').slice(0, 2000) : undefined,
@@ -795,10 +796,15 @@ function mount(app) {
       if (err) return res.status(400).json({ error: err });
     }
     for (const k of Object.keys(patch)) if (patch[k] === undefined) delete patch[k];
+    if (patch.text !== undefined) {
+      const lines = require('../utils/announceSettings').parseLines(patch.text);
+      patch.idx = Math.max(0,Math.min(lines.length-1,parseInt(b.idx,10)||0));
+    }
     patch.lastRotated = Date.now();
     const s = await require('../utils/announceSettings').saveAnnounce(req.params.gid, patch);
-    require('../utils/announceSettings').updateBoard(client, req.params.gid).catch(() => {});
-    res.json({ ok: true, settings: s });
+    const msg = s.channelId && s.text ? await require('../utils/announceSettings')
+      .updateBoard(client, req.params.gid).catch(() => null) : null;
+    res.json({ ok:true, settings:s, posted:!!msg });
   });
 
   app.post('/dashboard/api/guilds/:gid/announce/test', guard, async (req, res) => {
@@ -813,9 +819,10 @@ function mount(app) {
     res.json(await require('../utils/statsSettings').getStats(req.params.gid));
   });
 
-  app.put('/dashboard/api/guilds/:gid/stats', guard, async (req, res) => {
+  app.put('/dashboard/api/guilds/:gid/stats', guard, messageStyle.validate, async (req, res) => {
     const b = req.body || {};
     const patch = {};
+    if (b.look !== undefined) patch.look=b.look;
     if (b.voiceChannelId !== undefined) patch.voiceChannelId = String(b.voiceChannelId || '') || null;
     if (b.template !== undefined) patch.template = String(b.template || '').slice(0, 100) || null;
     if (b.multiNames !== undefined && b.multiNames && typeof b.multiNames === 'object') {
@@ -825,7 +832,11 @@ function mount(app) {
       }
       patch.multiNames = mn;
     }
-    if (b.boardChannelId !== undefined) patch.boardChannelId = String(b.boardChannelId || '') || null;
+    if (b.boardChannelId !== undefined) {
+      patch.boardChannelId = String(b.boardChannelId || '') || null;
+      const current = await require('../utils/statsSettings').getStats(req.params.gid);
+      if (current.boardChannelId !== patch.boardChannelId) patch.boardMessageId = null;
+    }
     if (b.boardIntervalSec !== undefined) patch.boardIntervalSec = require('../utils/statusBoard').clampInterval(b.boardIntervalSec);
     const s = await require('../utils/statsSettings').saveStats(req.params.gid, patch);
     require('../utils/statsSettings').updateStatsChannel(client, req.params.gid).catch(() => {});
@@ -904,9 +915,10 @@ function mount(app) {
   app.get('/dashboard/api/guilds/:gid/goodbye', guard, async (req, res) => {
     res.json(await require('../utils/goodbyeSettings').getGoodbye(req.params.gid));
   });
-  app.put('/dashboard/api/guilds/:gid/goodbye', guard, async (req, res) => {
+  app.put('/dashboard/api/guilds/:gid/goodbye', guard, messageStyle.validate, async (req, res) => {
     const b = req.body || {};
     const patch = {};
+    if (b.look !== undefined) patch.look=b.look;
     if (b.channelId !== undefined) patch.channelId = String(b.channelId || '') || null;
     if (b.title !== undefined) patch.title = String(b.title || '').slice(0, 100) || null;
     if (b.text !== undefined) patch.text = String(b.text || '').slice(0, 2000) || null;
@@ -940,9 +952,10 @@ function mount(app) {
     res.json({ types: LOG_TYPES, ...(await require('../utils/logSettings').getLogSettings(req.params.gid)) });
   });
 
-  app.put('/dashboard/api/guilds/:gid/logs', guard, async (req, res) => {
+  app.put('/dashboard/api/guilds/:gid/logs', guard, messageStyle.validate, async (req, res) => {
     const b = req.body || {};
     const patch = {};
+    if (b.look !== undefined) patch.look=b.look;
     if (b.channelId !== undefined) {
       const id = String(b.channelId || '') || null;
       if (id) {
@@ -990,7 +1003,7 @@ function mount(app) {
     if (!legacy.items?.length) return res.status(400).json({ error: 'empty' });
     try {
       const board = await roleBoards.createBoard(req.params.gid, {
-        name: 'Bảng chính', channelId: legacy.channelId, title: legacy.title, description: legacy.description,
+        name: 'Bảng chính', theme:'classic', channelId: legacy.channelId, title: legacy.title, description: legacy.description,
       });
       const { saveBoard } = roleBoards;
       const bid = String(board._id || board.id);
@@ -1003,11 +1016,21 @@ function mount(app) {
   app.get('/dashboard/api/guilds/:gid/roleboards/:bid', guard, async (req, res) => {
     const b = await roleBoards.getBoard(req.params.gid, req.params.bid);
     if (!b) return res.status(404).json({ error: 'not-found' });
-    res.json({ id: String(b._id || b.id), name: b.name, channelId: b.channelId, title: b.title, description: b.description, items: b.items || [], display: b.display || 'buttons', exclusive: !!b.exclusive, maxPicks: b.maxPicks || 0, requiredRoleId: b.requiredRoleId || null, footer: b.footer || null, thumbnailUrl: b.thumbnailUrl || null, placeholder: b.placeholder || null, rainbowBar: b.rainbowBar !== false });
+    res.json({ id: String(b._id || b.id), name: b.name, theme:b.theme || 'classic', look:b.look, channelId: b.channelId, title: b.title, description: b.description, items: b.items || [], display: b.display || 'buttons', exclusive: !!b.exclusive, maxPicks: b.maxPicks || 0, requiredRoleId: b.requiredRoleId || null, footer: b.footer || null, thumbnailUrl: b.thumbnailUrl || null, placeholder: b.placeholder || null, rainbowBar: b.rainbowBar !== false });
   });
-  app.put('/dashboard/api/guilds/:gid/roleboards/:bid', guard, async (req, res) => {
+  app.put('/dashboard/api/guilds/:gid/roleboards/:bid', guard, messageStyle.validate, async (req, res) => {
+    const { gid,bid } = req.params;
+    const current = await roleBoards.getBoard(gid,bid);
+    if (!current) return res.status(404).json({error:'Không tìm thấy bảng role.'});
     const b = req.body || {};
     const patch = {};
+    if (b.look !== undefined) patch.look=b.look;
+    if (b.theme !== undefined) {
+      if (!require('../utils/roleView').themes.some(t => t.value === b.theme)) {
+        return res.status(400).json({error:'Giao diện không hợp lệ.'});
+      }
+      patch.theme = b.theme;
+    }
     if (b.channelId !== undefined) patch.channelId = String(b.channelId || '') || null;
     if (b.title !== undefined) patch.title = String(b.title || '').slice(0, 100) || null;
     if (b.description !== undefined) patch.description = String(b.description || '').slice(0, 1000) || null;
@@ -1021,18 +1044,34 @@ function mount(app) {
     if (b.footer !== undefined) patch.footer = String(b.footer || '').slice(0, 100) || null;
     if (b.thumbnailUrl !== undefined) {
       const u = String(b.thumbnailUrl || '').trim();
-      patch.thumbnailUrl = /^https?:\/\//i.test(u) ? u.slice(0, 500) : null;
+      patch.thumbnailUrl = u || null;
     }
     if (b.placeholder !== undefined) patch.placeholder = String(b.placeholder || '').slice(0, 150) || null;
     if (b.rainbowBar !== undefined) patch.rainbowBar = !!b.rainbowBar;
     if (b.items !== undefined) {
       if (!Array.isArray(b.items) || b.items.length > 25) return res.status(400).json({ error: 'items' });
       patch.items = b.items.filter((i) => i && i.roleId).slice(0, 25)
-        .map((i) => ({ roleId: String(i.roleId), label: String(i.label || '').slice(0, 80) || 'Role', emoji: String(i.emoji || '') || null }));
+        .map((i) => ({ roleId: String(i.roleId), label: String(i.label || '').slice(0, 80) || 'Role', emoji: String(i.emoji || '').trim().slice(0,50) || null,
+          note: String(i.note || '').trim().slice(0,100) || null }));
+      if (new Set(patch.items.map(it => it.roleId)).size !== patch.items.length) {
+        return res.status(400).json({error:'Mỗi role chỉ xuất hiện một lần.'});
+      }
     }
-    await roleBoards.saveBoard(req.params.gid, req.params.bid, patch);
-    roleBoards.renderBoard(client, req.params.gid, req.params.bid).catch(() => {});
-    res.json({ ok: true });
+    const next = { ...current, ...patch };
+    const reactionError = require('../utils/roleView').reactionError(next);
+    if (reactionError) return res.status(400).json({error:reactionError});
+    if (next.channelId !== current.channelId) patch.messageId = null;
+    let saved;
+    try {
+      saved = await roleBoards.saveBoard(gid, bid, patch);
+      if (!saved) return res.status(404).json({ error:'Bảng đã bị xóa.' });
+      if (!saved.channelId || !saved.items?.length) return res.json({ok:true,posted:false});
+      const msg = await roleBoards.renderBoard(client,gid,saved);
+      if (!msg) throw Error('missing channel');
+      res.json({ok:true,posted:true,url:`https://discord.com/channels/${gid}/${msg.channelId}/${msg.id}`});
+    } catch {
+      res.status(500).json({error:saved ? 'Đã lưu nhưng chưa đăng được. Kiểm tra kênh, emoji và quyền của bot.' : 'Không lưu được bảng role.'});
+    }
   });
   app.delete('/dashboard/api/guilds/:gid/roleboards/:bid', guard, async (req, res) => {
     const board = await roleBoards.deleteBoard(req.params.gid, req.params.bid);
@@ -1181,17 +1220,24 @@ function mount(app) {
   });
 
   // Trình tạo Embed: gửi vào kênh + lưu mẫu dùng lại
+  const checkEmbed = (req, res, next) => {
+    const b = req.body?.embed || req.body?.data || {};
+    if (!messageStyle.validImage(b.image) || !messageStyle.validImage(b.thumbnail)) {
+      return res.status(400).json({error:'Logo hoặc ảnh lớn không hợp lệ.'});
+    }
+    next();
+  };
   const cleanEmbed = (b) => ({
     title: String(b?.title || '').slice(0, 256),
     description: String(b?.description || '').slice(0, 4000),
     color: /^#[0-9a-fA-F]{6}$/.test(b?.color || '') ? b.color : '#e0322d',
-    image: /^https?:\/\//.test(b?.image || '') ? String(b.image).slice(0, 1000) : '',
-    thumbnail: /^https?:\/\//.test(b?.thumbnail || '') ? String(b.thumbnail).slice(0, 1000) : '',
+    image: messageStyle.validImage(b?.image) ? b?.image || '' : '',
+    thumbnail: messageStyle.validImage(b?.thumbnail) ? b?.thumbnail || '' : '',
     footer: String(b?.footer || '').slice(0, 200),
     btnLabel: String(b?.btnLabel || '').slice(0, 80),
     btnUrl: /^https?:\/\//.test(b?.btnUrl || '') ? String(b.btnUrl).slice(0, 500) : '',
   });
-  app.post('/dashboard/api/guilds/:gid/embed/send', guard, async (req, res) => {
+  app.post('/dashboard/api/guilds/:gid/embed/send', guard, checkEmbed, async (req, res) => {
     try {
       const guild = await client.guilds.fetch(req.params.gid).catch(() => null);
       if (!guild) return res.status(404).json({ error: 'bot-not-in-guild' });
@@ -1219,7 +1265,7 @@ function mount(app) {
     const st = await require('../utils/guildSettings').getGuildSettings(req.params.gid);
     res.json({ templates: Array.isArray(st.embedTemplates) ? st.embedTemplates : [] });
   });
-  app.post('/dashboard/api/guilds/:gid/embed/templates', guard, async (req, res) => {
+  app.post('/dashboard/api/guilds/:gid/embed/templates', guard, checkEmbed, async (req, res) => {
     const gs = require('../utils/guildSettings');
     const st = await gs.getGuildSettings(req.params.gid);
     const name = String(req.body?.name || '').slice(0, 60).trim();
@@ -1311,21 +1357,21 @@ function mount(app) {
     };
     try {
       if (d.settings) {
-        const keys = ['xpMin', 'xpMax', 'xpCooldownSec', 'levelUpMessage', 'bannedWords', 'logChannelId', 'ticketCategoryId', 'ticketStaffRoleId', 'ticketPanelImageUrl', 'ticketTypes', 'panelTitle', 'panelDescription', 'showClaim', 'showTranscript', 'showRating', 'closeDelaySec', 'archiveCategoryId', 'closeMode', 'autoCloseHours', 'defaultPriority', 'musicDefaultVolume', 'giveawayChannelId', 'giveawayWinners', 'giveawayDuration', 'language', 'timezone', 'prefix', 'levelEnabled', 'voiceXpEnabled', 'voiceXpPerMin', 'levelRoles', 'automod', 'antiraid', 'starboard', 'disabledCommands', 'shopItems', 'inviteCfg', 'embedTemplates'];
+        const keys = ['levelLook','ticketLook','automodLook','giveawayLook','starboardLook','musicLook','xpMin', 'xpMax', 'xpCooldownSec', 'levelUpMessage', 'bannedWords', 'logChannelId', 'ticketCategoryId', 'ticketStaffRoleId', 'ticketPanelImageUrl', 'ticketTypes', 'panelTitle', 'panelDescription', 'showClaim', 'showTranscript', 'showRating', 'closeDelaySec', 'archiveCategoryId', 'closeMode', 'autoCloseHours', 'defaultPriority', 'musicDefaultVolume', 'giveawayChannelId', 'giveawayWinners', 'giveawayDuration', 'language', 'timezone', 'prefix', 'levelEnabled', 'voiceXpEnabled', 'voiceXpPerMin', 'levelRoles', 'automod', 'antiraid', 'starboard', 'disabledCommands', 'shopItems', 'inviteCfg', 'embedTemplates'];
         await require('../utils/guildSettings').saveGuildSettings(gid, pick(d.settings, keys));
         done.push('cài đặt chung');
       }
     } catch {}
     try {
       if (d.welcome) {
-        const keys = ['channelId', 'message', 'subheading', 'cardEnabled', 'autoRoleId', 'reactions', 'dmEnabled', 'imageUrl', 'color'];
+        const keys = ['look','title','welcomeText','bannerUrl','bannerRainbow','roleChannelId','rulesChannelId','chatChannelId','announceChannelId','acceptRoleId','welcomeButtons','channelId', 'message', 'subheading', 'cardEnabled', 'autoRoleId', 'reactions', 'dmEnabled', 'imageUrl', 'color'];
         await require('../utils/welcomeSettings').saveWelcomeSettings(gid, pick(d.welcome, keys));
         done.push('chào mừng');
       }
     } catch {}
     try {
       if (d.goodbye) {
-        const keys = ['channelId', 'message'];
+        const keys = ['look','title','text','imageUrl','color','channelId','message'];
         await require('../utils/goodbyeSettings').saveGoodbye(gid, pick(d.goodbye, keys));
         done.push('tạm biệt');
       }
@@ -1339,7 +1385,7 @@ function mount(app) {
     } catch {}
     try {
       if (d.logs) {
-        const keys = ['channelId', 'toggles'];
+        const keys = ['channelId','look','toggles'];
         await require('../utils/logSettings').saveLogSettings(gid, pick(d.logs, keys));
         done.push('nhật ký');
       }
@@ -1354,6 +1400,7 @@ function mount(app) {
     const st = await require('../utils/guildSettings').getGuildSettings(req.params.gid);
     const cfg = st.tempVoiceCfg || {};
     res.json({
+      look:cfg.look,
       enabled: !!cfg.enabled,
       generatorId: cfg.generatorId || null,
       categoryId: cfg.categoryId || null,
@@ -1363,9 +1410,10 @@ function mount(app) {
     });
   });
 
-  app.put('/dashboard/api/guilds/:gid/tempvoice', guard, async (req, res) => {
+  app.put('/dashboard/api/guilds/:gid/tempvoice', guard, messageStyle.validate, async (req, res) => {
     const g = req.params.gid;
     const cfg = {
+      look:req.body?.look,
       enabled: !!req.body?.enabled,
       generatorId: req.body?.generatorId ? String(req.body.generatorId) : null,
       categoryId: req.body?.categoryId ? String(req.body.categoryId) : null,
@@ -1398,13 +1446,14 @@ function mount(app) {
   app.get('/dashboard/api/guilds/:gid/socialfeed', guard, async (req, res) => {
     const st = await require('../utils/guildSettings').getGuildSettings(req.params.gid);
     const cfg = st.socialFeedCfg || {};
-    res.json({ enabled: !!cfg.enabled, feedUrl: cfg.feedUrl || 'https://rsshub.app/tiktok/user/phimhayplus38', channelId: cfg.channelId || null });
+    res.json({ look:cfg.look, enabled: !!cfg.enabled, feedUrl: cfg.feedUrl || 'https://rsshub.app/tiktok/user/phimhayplus38', channelId: cfg.channelId || null });
   });
 
-  app.put('/dashboard/api/guilds/:gid/socialfeed', guard, async (req, res) => {
+  app.put('/dashboard/api/guilds/:gid/socialfeed', guard, messageStyle.validate, async (req, res) => {
     const g = req.params.gid;
     const feedUrl = String(req.body?.feedUrl || '').trim().slice(0, 400);
     const cfg = {
+      look:req.body?.look,
       enabled: !!req.body?.enabled,
       feedUrl: /^https?:\/\//i.test(feedUrl) ? feedUrl : 'https://rsshub.app/tiktok/user/phimhayplus38',
       channelId: req.body?.channelId ? String(req.body.channelId) : null,
@@ -1417,14 +1466,14 @@ function mount(app) {
   app.get('/dashboard/api/guilds/:gid/scamfilter', guard, async (req, res) => {
     const st = await require('../utils/guildSettings').getGuildSettings(req.params.gid);
     const cfg = st.scamCfg || {};
-    res.json({ enabled: cfg.enabled !== false, extraDomains: Array.isArray(cfg.extraDomains) ? cfg.extraDomains : [] });
+    res.json({ look:cfg.look, enabled: cfg.enabled !== false, extraDomains: Array.isArray(cfg.extraDomains) ? cfg.extraDomains : [] });
   });
 
-  app.put('/dashboard/api/guilds/:gid/scamfilter', guard, async (req, res) => {
+  app.put('/dashboard/api/guilds/:gid/scamfilter', guard, messageStyle.validate, async (req, res) => {
     const g = req.params.gid;
     const extraDomains = (Array.isArray(req.body?.extraDomains) ? req.body.extraDomains : [])
       .map((d) => String(d).toLowerCase().trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '')).filter(Boolean).slice(0, 100);
-    const cfg = { enabled: req.body?.enabled !== false, extraDomains };
+    const cfg = { look:req.body?.look, enabled: req.body?.enabled !== false, extraDomains };
     await require('../utils/guildSettings').saveGuildSettings(g, { scamCfg: cfg });
     res.json({ ok: true, ...cfg });
   });
@@ -1446,9 +1495,10 @@ function mount(app) {
     res.json({ ...cfg, keySet: aiChat.keyConfigured(), bridge });
   });
 
-  app.put('/dashboard/api/guilds/:gid/aichat', guard, async (req, res) => {
+  app.put('/dashboard/api/guilds/:gid/aichat', guard, messageStyle.validate, async (req, res) => {
     const b = req.body || {};
     const cfg = {
+      look:req.body?.look,
       enabled: b.enabled === true,
       channelId: String(b.channelId || '') || null,
       persona: String(b.persona || '').trim().slice(0, 1000) || null,

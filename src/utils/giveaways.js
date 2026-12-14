@@ -27,7 +27,7 @@ function useMongo() {
 
 function toDoc(g) {
   return {
-    gid: g.id, guildId: g.guildId, channelId: g.channelId, messageId: g.messageId,
+    look:g.look, gid: g.id, guildId: g.guildId, channelId: g.channelId, messageId: g.messageId,
     prize: g.prize, winnersCount: g.winnersCount, endsAt: g.endsAt,
     entries: g.entries || [], ended: !!g.ended, hostId: g.hostId, hostTag: g.hostTag,
   };
@@ -35,7 +35,7 @@ function toDoc(g) {
 function fromDoc(d) {
   if (!d) return null;
   return {
-    id: d.gid, guildId: d.guildId, channelId: d.channelId, messageId: d.messageId,
+    look:d.look, id: d.gid, guildId: d.guildId, channelId: d.channelId, messageId: d.messageId,
     prize: d.prize, winnersCount: d.winnersCount, endsAt: d.endsAt,
     entries: d.entries || [], ended: !!d.ended, hostId: d.hostId, hostTag: d.hostTag,
   };
@@ -84,7 +84,7 @@ function parseDuration(str) {
 function giveawayEmbed(g) {
   const ends = Math.floor(g.endsAt / 1000);
   return embed({
-    title: '🎉 GIVEAWAY 🎉',
+    title: '🎉 GIVEAWAY 🎉', look:g.look,
     description: `**Giải thưởng: ${g.prize}**\n👥 Số người thắng: **${g.winnersCount}**\n⏰ Kết thúc: <t:${ends}:R> (<t:${ends}:F>)\n🎟️ Tham gia: **${g.entries.length}** người\n\nNhấn nút **Tham gia** bên dưới!`,
     footer: `ID: ${g.id} • Host: ${g.hostTag || ''}`,
   });
@@ -105,6 +105,7 @@ async function start(client, { guild, channel, prize, winnersCount, durationMs, 
   const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const g = {
     id, guildId: guild.id, channelId: channel.id, messageId: null,
+    look:(await require('./guildSettings').getGuildSettings(guild.id))?.giveawayLook,
     prize, winnersCount, endsAt: Date.now() + durationMs,
     entries: [], ended: false, hostId: host.id, hostTag: host.tag,
   };
@@ -152,6 +153,7 @@ async function end(client, id, { reroll = false } = {}) {
   const mention = winners.length ? winners.map(w => `<@${w}>`).join(', ') : '_Không có ai tham gia_';
   const title = reroll ? '🎉 GIVEAWAY ROLL LẠI 🎉' : '🎉 GIVEAWAY KẾT THÚC 🎉';
   const resultEmbed = embed({
+    look:g.look,
     title,
     description: `**Giải: ${g.prize}**\n🏆 Thắng: ${mention}`,
     footer: `ID: ${g.id} • ${g.entries.length} người tham gia`,

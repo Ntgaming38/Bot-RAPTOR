@@ -93,6 +93,16 @@ function mount(app, guard, getClient) {
     if (!choices.some(c => c.value === key)) return res.sendStatus(404);
     res.sendFile(path.join(__dirname, '../../assets/music', key + '.webp'));
   });
+  // Kết xuất đúng thẻ của bot. Không lưu giao diện hay sửa tin nhắn.
+  app.get(root + '/preview/:theme', guard, async (req,res) => {
+    const {gid,theme}=req.params;
+    if (!choices.some(c=>c.value===theme)) return res.sendStatus(404);
+    try {
+      const q=getClient().player?.nodes.get(gid);
+      const image=await require('../music/art').image(theme,q);
+      res.set('Cache-Control','private, no-store').type('image/webp').send(image);
+    } catch { res.sendStatus(503); }
+  });
   tools.mount(app, root, guard, sameSite, getClient, revision);
   app.get(root, guard, async (req, res) => {
     const gid = req.params.gid, client = getClient();
@@ -100,14 +110,16 @@ function mount(app, guard, getClient) {
     const q = client.player?.nodes.get(gid);
     res.set('Cache-Control','no-store').json({ musicTheme:st.musicTheme || 'galaxy', ...state(client,gid), ...tools.details(q,gid,req.session?.user?.id,st) });
   });
-  app.put(root + '/settings', guard, sameSite, async (req,res) => {
+  app.put(root + '/settings', guard, sameSite, require('../utils/messageStyle').validate, async (req,res) => {
     const gid = req.params.gid, client = getClient(), guild = client.guilds.cache.get(gid);
     if (!guild) return res.status(404).json({ error: 'Không tìm thấy máy chủ.' });
     const patch = options(req.body || {}, guild);
     if (!patch) return res.status(400).json({ error: 'Kiểm tra vai trò, giao diện, giới hạn và âm lượng.' });
     const st = await settings.getGuildSettings(gid, { strict:true });
     const names = ['musicsettings'];
-    if (patch.musicTheme !== (st.musicTheme || 'galaxy')) names.push('theme');
+    if (req.body.musicLook !== undefined) patch.musicLook=req.body.musicLook;
+    const changedLook=patch.musicLook !== undefined && JSON.stringify(patch.musicLook) !== JSON.stringify(st.musicLook || null);
+    if (patch.musicTheme !== (st.musicTheme || 'galaxy') || changedLook) names.push('theme');
     for (const name of names) {
       const why = reason(st, { group:'music', data:{ name } });
       if (why) return res.status(403).json({ error:why });

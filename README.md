@@ -2,7 +2,15 @@
 
 Bot hoàn chỉnh, chạy 24/24, lệnh slash `/`, dễ thêm chức năng mới.
 
-## RAPTOR 1.0.22 · Phòng nhạc
+## RAPTOR 1.0.23 · Dashboard và bảng chọn role
+
+- Trong **Chào mừng**, chọn kênh, viết nội dung rồi mở **Logo, ảnh lớn và màu viền**. Dán link ảnh trực tiếp, ưu tiên HTTPS có thể xem công khai, vào **Logo góc phải** hoặc **Ảnh lớn**. Logo chỉ thay hình nhỏ trong tin nhắn. Đổi ảnh đại diện của bot là thao tác riêng của chủ bot, áp dụng cho mọi server.
+- Chọn **Viền hồng + dải cầu vồng** để thử kiểu lời chào gọn. Mẫu này tắt thẻ tự vẽ, bật dải màu và thêm 🔥, ✅ nếu chưa có cảm xúc. Ảnh lớn thay dải màu. Các nút biến như `{member}`, `{count}`, `{role}` chèn nội dung tại con trỏ. Để trống lời chào để dùng mẫu có sẵn.
+- Bản xem trước dưới mỗi mục cập nhật trong lúc soạn. Bấm **Điện thoại** để thu nhỏ. Tên, thời gian và dữ liệu của sự kiện tương lai chỉ là minh họa. Liên kết ảnh cần truy cập được từ Discord. Nếu ảnh lỗi, kiểm tra link hoặc quyền xem ảnh.
+- **Lưu** ở Chào mừng và Tạm biệt chỉ lưu cấu hình. **Gửi thử lên Discord** đăng tin thật theo cấu hình đã lưu. Các nút ghi rõ đăng, gửi hay cập nhật bảng tác động ngay đến kênh đã chọn. Với nhạc, lưu cài đặt trước khi tạo bảng.
+- Trong **Vai trò**, tạo hoặc chọn bảng, chọn kênh, kiểu chọn và giao diện. Thêm role, emoji, nhãn và ghi chú rồi bấm **Lưu và đăng bảng**. Bảng cũ dùng Cổ điển cho đến khi bạn đổi. Có thể chọn giao diện bằng `/rolepanel create` hoặc `/rolepanel edit` với tùy chọn `theme` và thêm ghi chú bằng `/rolepanel add` với `note`. Cấp quyền Quản lý vai trò và đặt role bot cao hơn các role cần cấp.
+
+## Phòng nhạc
 
 ![Bốn thẻ nhạc được dựng bằng mã của bot](assets/music/preview.webp)
 

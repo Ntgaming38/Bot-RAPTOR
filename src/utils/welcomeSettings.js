@@ -34,6 +34,7 @@ async function getWelcomeSettings(guildId) {
     color: config.welcomeColor,
     reactions: config.welcomeReactions,
     autoRoleId: config.autoRoleId,
+    look: null,
     bannerUrl: null,
     bannerRainbow: true,
     welcomeText: null,

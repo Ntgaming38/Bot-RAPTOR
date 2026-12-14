@@ -90,10 +90,14 @@ async function updateBoard(client, guildId, lineIdx = null) {
     return null;
   }
   const em = boardEmbed(guild, s.title, lines[idx], idx, lines.length, s.color);
+  require('./messageStyle').apply(em,s.look);
   if (s.messageId) {
-    const msg = await ch.messages.fetch(s.messageId).catch(() => null);
+    const msg = await ch.messages.fetch(s.messageId).catch(err => {
+      if (err.code === 10008) return null;
+      throw err;
+    });
     if (msg) {
-      await msg.edit({ embeds: [em] }).catch(() => null);
+      await msg.edit({ embeds: [em] });
       await saveAnnounce(guildId, { idx });
       return msg;
     }

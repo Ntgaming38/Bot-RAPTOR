@@ -5,7 +5,16 @@ const { embed } = require('./embeds');
 
 const RAINBOW_FILE = path.join(__dirname, '..', '..', 'assets', 'rainbow.png');
 const LOGO_NAME = 'raptor-logo.jpg';
-// Logo RAPTOR nhung trong code (base64) — cung nguon voi logo dashboard.
+const DEFAULT_WELCOME = [
+  '➔ Chào mừng {member} đã tham gia {server}!',
+  '➔ Bạn là thành viên thứ {count}.',
+  '➔ Chọn role ở ✅ {role} để mở các kênh phù hợp.',
+  '➔ Đọc nội quy ở {rules} trước khi trò chuyện.',
+  '➔ Theo dõi 📣 {announce} để nhận tin mới.',
+  '➔ Ghé 💬 {chat} để làm quen với mọi người nhé!',
+].join('\n');
+
+// Logo RAPTOR dùng chung với Dashboard.
 function logoBuffer() {
   try { return Buffer.from(require('./logoData'), 'base64'); } catch { return null; }
 }
@@ -62,20 +71,7 @@ async function buildWelcome(member, s) {
     return out;
   };
 
-  // Cho phép soạn nội dung tùy ý (dashboard/lệnh)
-  let description;
-  if (s?.welcomeText) {
-    description = fill(s.welcomeText);
-  } else {
-    description = [
-    `➔ Chào mừng ${member} đã tham gia **${server}**.`,
-    `➔ Bạn là người thứ : **${count}**`,
-    `➔ Nhớ chọn Role ở kênh ✅ ${ch(roleCh, '**role-sever**')} để xem các kênh trong sever nhé.`,
-    `➔ Hãy nhớ vào ${ch(rulesCh, '**rule-discord**')} để hiểu rõ luật của Sever phạm sai lầm...!`,
-    `➔ Luôn luôn check 🔊 ${ch(annCh, '**thông-báo**')} để không bỏ lỡ những việc quan trọng, điều đó có thể sẽ giúp bạn nha...!`,
-    `➔ Có gì khó khăn hãy vào 💬 ${ch(chatCh, '**chat-chung**')} nơi giao lưu của mọi người nhé...!`,
-  ].join('\n');
-  }
+  const description = fill(s?.welcomeText || DEFAULT_WELCOME);
 
   const em = embed({
     title: author,
@@ -124,7 +120,8 @@ async function buildWelcome(member, s) {
       new ButtonBuilder().setLabel(String(b.label).slice(0, 80)).setStyle(ButtonStyle.Link).setURL(b.url),
     );
   }
+  require('./messageStyle').apply(em,s?.look);
   return { embed: em, files, components: row.components.length ? [row] : [] };
 }
 
-module.exports = { buildWelcome, ordinal };
+module.exports = { buildWelcome, ordinal, DEFAULT_WELCOME };

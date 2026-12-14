@@ -62,6 +62,7 @@ function cfgOf(st) {
   const c = (st && st.aiChatCfg) || {};
   return {
     enabled: c.enabled === true,
+    ...(c.look ? {look:c.look} : {}),
     channelId: c.channelId || null,
     persona: String(c.persona || '').trim() || DEFAULT_PERSONA,
     model: String(c.model || '').trim() || envModel(),
@@ -492,7 +493,7 @@ async function runGeminiReply(message, cfg, text) {
     const raw = await callModel(cfg, turns, await buildServerContext(message.guild, text));
     const answer = sanitize(raw);
     if (!answer) return false;
-    await message.reply({ content: answer, allowedMentions: { parse: [], repliedUser: true } });
+    await message.reply({ ...require('./messageStyle').content(answer,cfg.look), allowedMentions: { parse: [], repliedUser: true } });
     console.log('[aichat]', `model=${cfg.model}`, `took=${((Date.now() - startedAt) / 1000).toFixed(1)}s`);
     pushHistory(key, userTurn, answer);
     return true;

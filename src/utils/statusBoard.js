@@ -40,6 +40,10 @@ async function countStats(guild) {
     console.warn('[statusboard] fetch members lỗi:', e?.message);
     members = guild.members.cache;
   }
+  return summarize(guild,members,total);
+}
+
+function summarize(guild,members,total = guild.memberCount ?? 0) {
   const arr = [...members.values()];
   const bots = arr.filter((m) => m.user.bot).length;
   const humansArr = arr.filter((m) => !m.user.bot);
@@ -88,8 +92,12 @@ async function updateBoard(client, guildId) {
   if (!channel?.isTextBased()) return null;
   const counts = await countStats(guild);
   const boardEmbed = buildBoardEmbed(guild, counts, clampInterval(s.boardIntervalSec));
+  require('./messageStyle').apply(boardEmbed,s.look);
   if (s.boardMessageId) {
-    const msg = await channel.messages.fetch(s.boardMessageId).catch(() => null);
+    const msg = await channel.messages.fetch(s.boardMessageId).catch(err => {
+      if (err.code === 10008) return null;
+      throw err;
+    });
     if (msg) {
       await msg.edit({ embeds: [boardEmbed] });
       return msg.id;
@@ -103,7 +111,9 @@ async function updateBoard(client, guildId) {
 // Bật bảng trong kênh chỉ định: lưu cấu hình rồi đăng tin đầu tiên.
 async function startBoard(client, guildId, channelId, intervalSec) {
   const sec = clampInterval(intervalSec);
-  await saveStats(guildId, { boardChannelId: channelId, boardMessageId: null, boardIntervalSec: sec });
+  const current = await getStats(guildId);
+  await saveStats(guildId, { boardChannelId:channelId, boardIntervalSec:sec,
+    boardMessageId:current.boardChannelId === channelId ? current.boardMessageId : null });
   const id = await updateBoard(client, guildId);
   if (!id) throw new Error('post-failed');
   return { messageId: id, intervalSec: sec };
@@ -163,7 +173,7 @@ function startStatusBoardLoop(client) {
 }
 
 module.exports = {
-  countStats, buildBoardEmbed, bar, clampInterval, intervalText,
+  countStats, summarize, buildBoardEmbed, bar, clampInterval, intervalText,
   updateBoard, startBoard, stopBoard, startStatusBoardLoop,
   MIN_INTERVAL_SEC, MAX_INTERVAL_SEC, DEFAULT_INTERVAL_SEC,
 };

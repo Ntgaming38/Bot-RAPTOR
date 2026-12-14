@@ -56,7 +56,8 @@ async function syncStarboard(reaction, st) {
       .addFields({ name: 'Nguồn', value: `[Nhảy tới tin nhắn](${message.url}) · ${message.channel}` })
       .setFooter({ text: `${cfg.emoji} ${count}` })
       .setTimestamp(message.createdAt);
-    if (image) em.setImage(image);
+    require('./messageStyle').apply(em,st?.starboardLook);
+    if (image) em.setImage(image); // Ưu tiên ảnh của tin được bình chọn.
     if (entry?.boardId) {
       const old = await boardChannel.messages.fetch(entry.boardId).catch(() => null);
       if (old) { await old.edit({ embeds: [em] }).catch(() => {}); }

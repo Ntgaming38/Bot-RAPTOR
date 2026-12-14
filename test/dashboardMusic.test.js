@@ -196,3 +196,16 @@ test('Dashboard serves the Arcade cover, saves the selection and reflects Discor
   st.musicTheme = 'gaming';
   assert.equal((await state()).musicTheme,'gaming');
 });
+
+test('Authenticated music preview is read-only and only accepts known themes',async t=>{
+  const f=await fixture(t);
+  const url=f.url+'/preview/arcade';
+  const res=await fetch(url);
+  assert.equal(res.status,200);
+  assert.equal(res.headers.get('content-type'),'image/webp');
+  assert.equal(Buffer.from(await res.arrayBuffer()).toString('ascii',8,12),'WEBP');
+  assert.equal((await fetch(f.url+'/preview/not-a-theme')).status,404);
+  assert.equal((await fetch(url.replace('/g/music','/other/music'))).status,403);
+  assert.deepEqual(f.st,{});
+  assert.equal(f.saves(),0);
+});

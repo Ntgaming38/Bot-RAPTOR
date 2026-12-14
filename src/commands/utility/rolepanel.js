@@ -1,10 +1,14 @@
-const { SlashCommandBuilder, PermissionFlagsBits, ChannelType } = require('discord.js');
+const { SlashCommandBuilder, PermissionFlagsBits, ChannelType, MessageFlags } = require('discord.js');
 const { successEmbed, errorEmbed } = require('../../utils/embeds');
 const { listBoards, resolveBoard, createBoard, saveBoard, deleteBoard, renderBoard, MAX_ITEMS, MAX_BOARDS } = require('../../utils/roleBoards');
 
+const { reactionError } = require('../../utils/roleView');
+const themeOption = o => o.setName('theme').setDescription('Giao diện riêng của bảng role')
+  .addChoices(...require('../../utils/roleView').choices);
+
 function needAdmin(interaction) {
   if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
-    interaction.reply({ embeds: [errorEmbed('Chỉ Admin (Manage Server) mới dùng được lệnh này.')], ephemeral: true }).catch(() => {});
+    interaction.reply({ embeds: [errorEmbed('Chỉ Admin (Manage Server) mới dùng được lệnh này.')], flags: MessageFlags.Ephemeral }).catch(() => {});
     return false;
   }
   return true;
@@ -31,13 +35,14 @@ module.exports = {
   group: 'utility',
   data: new SlashCommandBuilder()
     .setName('rolepanel')
-    .setDescription('Nhiều bảng chọn role kiểu ProBot (chỉ Admin)')
+    .setDescription('Tạo và tùy chỉnh bảng tự chọn role cho thành viên')
     .addSubcommand(s => s
       .setName('create')
       .setDescription('Tạo bảng mới (VD: Game, Màu sắc, Thông báo)')
       .addStringOption(o => o.setName('name').setDescription('Tên bảng').setRequired(true).setMaxLength(50))
       .addChannelOption(o => o.setName('channel').setDescription('Kênh đặt bảng').addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement).setRequired(true))
       .addStringOption(o => o.setName('title').setDescription('Tiêu đề embed').setMaxLength(100))
+      .addStringOption(themeOption)
       .addStringOption(o => o.setName('display').setDescription('Kiểu hiển thị').addChoices(
         { name: 'Nút bấm', value: 'buttons' },
         { name: 'Menu chọn', value: 'select' },
@@ -50,7 +55,8 @@ module.exports = {
       .addRoleOption(o => o.setName('role').setDescription('Role cần thêm').setRequired(true))
       .addStringOption(o => o.setName('panel').setDescription('Tên bảng (trống = bảng duy nhất)').setMaxLength(50))
       .addStringOption(o => o.setName('label').setDescription('Chữ trên nút').setMaxLength(80))
-      .addStringOption(o => o.setName('emoji').setDescription('Emoji trên nút').setMaxLength(50)))
+      .addStringOption(o => o.setName('emoji').setDescription('Emoji trên nút').setMaxLength(50))
+      .addStringOption(o => o.setName('note').setDescription('Ghi chú về quyền lợi của role').setMaxLength(100)))
     .addSubcommand(s => s
       .setName('remove')
       .setDescription('Xóa role khỏi bảng')
@@ -67,6 +73,7 @@ module.exports = {
       .addStringOption(o => o.setName('thumbnail').setDescription('Link ảnh góc phải'))
       .addStringOption(o => o.setName('placeholder').setDescription('Chữ trong menu chọn').setMaxLength(150))
       .addBooleanOption(o => o.setName('rainbow').setDescription('Gạch cầu vồng dưới bảng'))
+      .addStringOption(themeOption)
       .addStringOption(o => o.setName('display').setDescription('Kiểu hiển thị').addChoices(
         { name: 'Nút bấm', value: 'buttons' },
         { name: 'Menu chọn', value: 'select' },
@@ -90,7 +97,7 @@ module.exports = {
     if (!needAdmin(interaction)) return;
     const sub = interaction.options.getSubcommand();
     const guildId = interaction.guildId;
-    if (!interaction.deferred && !interaction.replied) await interaction.deferReply({ ephemeral: true }).catch(() => {});
+    if (!interaction.deferred && !interaction.replied) await interaction.deferReply({ flags: MessageFlags.Ephemeral }).catch(() => {});
 
     if (sub === 'create') {
       try {
@@ -100,8 +107,8 @@ module.exports = {
           channelId: interaction.options.getChannel('channel', true).id,
           title: interaction.options.getString('title'),
           description: interaction.options.getString('description'),
+          theme: interaction.options.getString('theme') || 'arcade', display,
         });
-        await saveBoard(guildId, bidOf(board), { display });
         return interaction.editReply({ embeds: [successEmbed(`Đã tạo bảng **${board.name}** (kiểu ${display}). Thêm role bằng \`/rolepanel add\`.`)] });
       } catch (e) {
         const msg = e?.message === 'exists' ? 'Tên này đã có rồi, đặt tên khác.'
@@ -128,7 +135,10 @@ module.exports = {
         roleId: role.id,
         label: interaction.options.getString('label') || role.name,
         emoji: interaction.options.getString('emoji') || null,
+        note: interaction.options.getString('note') || null,
       });
+      const reason=reactionError({...board,items});
+      if (reason) return interaction.editReply({embeds:[errorEmbed(reason)]});
       await saveBoard(guildId, bidOf(board), { items });
       await renderBoard(interaction.client, guildId, bidOf(board));
       return interaction.editReply({ embeds: [successEmbed(`Đã thêm ${role} vào bảng **${board.name}** (${items.length}/${MAX_ITEMS}).`)] });
@@ -149,18 +159,24 @@ module.exports = {
       if (!board) return;
       const patch = {};
       const ch = interaction.options.getChannel('channel');
-      if (ch) { patch.channelId = ch.id; patch.messageId = null; }
+      if (ch && ch.id !== board.channelId) { patch.channelId = ch.id; patch.messageId = null; }
       if (interaction.options.getString('title') !== null) patch.title = interaction.options.getString('title');
       if (interaction.options.getString('description') !== null) patch.description = interaction.options.getString('description');
       if (interaction.options.getString('footer') !== null) patch.footer = interaction.options.getString('footer');
       if (interaction.options.getString('thumbnail') !== null) patch.thumbnailUrl = interaction.options.getString('thumbnail');
       if (interaction.options.getString('placeholder') !== null) patch.placeholder = interaction.options.getString('placeholder');
       if (interaction.options.getBoolean('rainbow') !== null) patch.rainbowBar = interaction.options.getBoolean('rainbow');
+      if (interaction.options.getString('theme')) patch.theme = interaction.options.getString('theme');
       if (interaction.options.getString('display') !== null) patch.display = interaction.options.getString('display');
       if (interaction.options.getBoolean('exclusive') !== null) patch.exclusive = interaction.options.getBoolean('exclusive');
       if (interaction.options.getInteger('max') !== null) patch.maxPicks = interaction.options.getInteger('max');
       const req = interaction.options.getRole('requires');
       if (req !== null) patch.requiredRoleId = req?.id || null;
+      if (!require('../../utils/messageStyle').validImage(patch.thumbnailUrl)) {
+        return interaction.editReply({embeds:[errorEmbed('Dán link ảnh HTTP hoặc HTTPS hợp lệ.')]});
+      }
+      const reason=reactionError({...board,...patch});
+      if (reason) return interaction.editReply({embeds:[errorEmbed(reason)]});
       await saveBoard(guildId, bidOf(board), patch);
       await renderBoard(interaction.client, guildId, bidOf(board));
       return interaction.editReply({ embeds: [successEmbed(`Đã sửa bảng **${board.name}**.`)] });

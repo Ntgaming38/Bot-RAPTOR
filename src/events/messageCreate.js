@@ -31,7 +31,7 @@ module.exports = {
         const hit = require('../utils/scamFilter').findScam(message.content, scamCfg.extraDomains || []);
         if (hit) {
           await message.delete().catch(() => {});
-          const warn = await message.channel.send(`⚠️ ${message.author} — link **${hit}** bị nghi là lừa đảo nên đã bị xóa. Mọi người cẩn thận với link lạ nhé!`).catch(() => null);
+          const warn = await message.channel.send(require('../utils/messageStyle').content(`⚠️ ${message.author} — link **${hit}** bị nghi là lừa đảo nên đã bị xóa. Mọi người cẩn thận với link lạ nhé!`,scamCfg.look)).catch(() => null);
           if (warn) setTimeout(() => warn.delete().catch(() => {}), 12_000);
           require('../utils/activity').record(message.guild.id, 'scam', `Đã xóa link nghi lừa đảo (${hit}) của @${message.author.tag}`).catch(() => {});
           try { require('../utils/logger').logMod(message.guild, `🛡️ Xóa link nghi lừa đảo từ ${message.author.tag}: ${hit}`); } catch {}
@@ -77,7 +77,7 @@ module.exports = {
         require('../utils/activity').record(message.guild.id, 'level', `@${message.author.tag} lên cấp ${res.level}`).catch(() => {});
         const lvlMsg = st?.levelUpMessage ?? config.levelUpMessage;
         if (lvlMsg) {
-          await message.channel.send(`🎉 ${message.author} đã lên **level ${res.level}**!`).catch(() => {});
+          await message.channel.send(require('../utils/messageStyle').content(`🎉 ${message.author} đã lên **level ${res.level}**!`,st?.levelLook)).catch(() => {});
         }
       }
     } catch {}

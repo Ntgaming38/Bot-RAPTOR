@@ -79,7 +79,7 @@ const rank = `<div class="tool"><h3>Music Rank & tổng kết tháng</h3>
 const config = `<div class="tool"><h3>Bảng nhạc Discord</h3>
 <small>Mỗi server có một bảng. Chọn kênh văn bản dành riêng cho nhạc. Tên bài và link gửi trong đó sẽ được bot tiếp nhận. Cần quyền gửi tin, nhúng liên kết và đọc lịch sử.</small>
 <div class="line"><output id="mx-board-status"></output><a id="mx-link" target="_blank" rel="noopener noreferrer" hidden>Mở trên Discord ↗</a></div>
-<div class="line"><select id="mx-channel" aria-label="Kênh bảng nhạc"></select><button id="mx-setup">Đặt bảng</button><button class="del" id="mx-unset">Gỡ bảng</button></div></div>`;
+<div class="line"><select id="mx-channel" aria-label="Kênh bảng nhạc"></select></div><button id="u-save" disabled>Lưu cài đặt nhạc</button><div class="line"><button id="mx-setup">Đặt bảng</button><button class="del" id="mx-unset">Gỡ bảng</button></div></div>`;
 const health = `<div class="tool"><h3>Chẩn đoán nhạc</h3><small>Thử nguồn YouTube, SoundCloud và kiểm tra FFmpeg, yt-dlp, Opus cùng quyền voice. Không phát âm thanh vào phòng.</small>
 <button id="mx-check">Kiểm tra ngay</button><div id="mx-report" role="status"></div></div>`;
 module.exports = { css, nav, play, find, library, rank, config, health };

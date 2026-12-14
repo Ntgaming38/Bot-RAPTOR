@@ -1,11 +1,11 @@
 {
   "name": "discord-bot-24-7",
-  "version": "1.0.22",
+  "version": "1.0.23",
   "description": "Bot Discord ch\u1ea1y 24/24 - d\u1ec5 m\u1edf r\u1ed9ng th\u00eam ch\u1ee9c n\u0103ng",
   "main": "src/index.js",
   "type": "commonjs",
   "scripts": {
-    "test": "node --test test/ai.test.js test/music.test.js test/panel.test.js test/upgrades.test.js test/dashboardMusic.test.js",
+    "test": "node --test test/ai.test.js test/music.test.js test/panel.test.js test/upgrades.test.js test/dashboardMusic.test.js test/dashboardUi.test.js test/studio.test.js",
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
     "deploy": "node src/deploy-commands.js",

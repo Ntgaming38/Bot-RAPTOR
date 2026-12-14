@@ -1,7 +1,7 @@
 const { EmbedBuilder } = require('discord.js');
 const config = require('../config');
 
-function embed({ title, description, color, fields, thumbnail, footer, timestamp = true } = {}) {
+function embed({ title, description, color, fields, thumbnail, footer, look, timestamp = true } = {}) {
   const e = new EmbedBuilder()
     .setColor(color || config.embedColor);
   if (title) e.setTitle(title);
@@ -10,7 +10,7 @@ function embed({ title, description, color, fields, thumbnail, footer, timestamp
   if (thumbnail) e.setThumbnail(thumbnail);
   if (footer) e.setFooter(typeof footer === 'string' ? { text: footer } : footer);
   if (timestamp) e.setTimestamp();
-  return e;
+  return look ? require('./messageStyle').apply(e,look) : e;
 }
 
 function errorEmbed(message) {

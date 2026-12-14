@@ -67,6 +67,7 @@ function buildGoodbye(member, s) {
   let text = s?.text || DEFAULT_TEXT;
   for (const [k, v] of Object.entries(vars)) text = text.replaceAll(`{${k}}`, v);
   return embed({
+    look:s?.look,
     title: s?.title || `👋 Tạm biệt ${member.user.username}`,
     description: text.slice(0, 2000),
     thumbnail: s?.imageUrl || member.user.displayAvatarURL(),

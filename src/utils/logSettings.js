@@ -65,6 +65,7 @@ async function getLogSettings(guildId) {
     over = loadAll()[guildId] || {};
   }
   if (over.channelId !== undefined && over.channelId !== null && over.channelId !== '') data.channelId = over.channelId;
+  data.look=over.look || null;
   for (const [k] of LOG_TYPES) {
     data.toggles[k] = over.toggles?.[k] !== undefined ? !!over.toggles[k] : true;
   }
@@ -74,11 +75,13 @@ async function getLogSettings(guildId) {
 
 async function saveLogSettings(guildId, patch) {
   const clean = {};
+  if (patch.look !== undefined) clean.look=patch.look;
   if (patch.channelId !== undefined) clean.channelId = patch.channelId || null;
   if (patch.toggles !== undefined) clean.toggles = patch.toggles;
   if (useMongo()) {
     const { LogSettings } = require('../db');
     const ops = {};
+    if (clean.look !== undefined) ops.look=clean.look;
     if (clean.channelId !== undefined) ops.channelId = clean.channelId;
     if (clean.toggles) {
       for (const [k, v] of Object.entries(clean.toggles)) ops[`toggles.${k}`] = !!v;
@@ -88,6 +91,7 @@ async function saveLogSettings(guildId, patch) {
     const all = loadAll();
     const cur = all[guildId] || { toggles: {} };
     all[guildId] = {
+      look:clean.look !== undefined ? clean.look : cur.look,
       channelId: clean.channelId !== undefined ? clean.channelId : cur.channelId,
       toggles: { ...(cur.toggles || {}), ...(clean.toggles || {}) },
     };

@@ -220,6 +220,7 @@ const PANEL_DESC_DEFAULT = [
 function setupEmbed(st) {
   const thumb = (st?.ticketPanelImageUrl) ?? config.ticketPanelImageUrl;
   return embed({
+    look:st?.ticketLook,
     title: st?.panelTitle || '🎫 Bạn cần hỗ trợ - hãy mở ticket!',
     description: st?.panelDescription || PANEL_DESC_DEFAULT,
     thumbnail: thumb || undefined,
@@ -617,7 +618,7 @@ async function createPanelChannel(guild, name) {
 }
 
 module.exports = {
-  TICKET_TYPES, setupComponents, setupSelectComponents, setupEmbed, setupRow, ticketRow, ratingRow,
+  TICKET_TYPES, PANEL_DESC_DEFAULT, setupComponents, setupSelectComponents, setupEmbed, setupRow, ticketRow, ratingRow,
   handleSelect, handleModal, handleCreate, handleClose, handleClaim,
   handleTranscript, handleRate, handleAdd, handleRemove, handleRename,
   isTicketChannel, generateTranscript, fetchAllMessages, lockPanelChannel, createPanelChannel,
