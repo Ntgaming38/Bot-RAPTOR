@@ -23,6 +23,7 @@ module.exports = {
     const mode = interaction.options.getString('mode', true);
     const map = { off: QueueRepeatMode.OFF, track: QueueRepeatMode.TRACK, queue: QueueRepeatMode.QUEUE, autoplay: QueueRepeatMode.AUTOPLAY };
     try {
+      if (mode !== 'off') require('../../music/radio').stop(interaction.guildId);
       if (q.setRepeatMode) await q.setRepeatMode(map[mode]);
       await interaction.reply({ embeds: [successEmbed(`🔁 Chế độ lặp: **${mode}**`)] });
     } catch (e) { await interaction.reply({ embeds: [errorEmbed(e.message)], ephemeral: true }); }

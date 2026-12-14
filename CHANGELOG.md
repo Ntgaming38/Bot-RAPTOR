@@ -4,6 +4,23 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.15 — 2026-12-14 · Bảng điều khiển, nhạc và vận hành
+
+- **Bảng lệnh.** Mở `/panel` hoặc `/help` để chọn 77 lệnh theo 9 nhóm.
+  Bảng riêng có banner RAPTOR, nút nhanh và ô nhập. Lệnh phức tạp mở
+  liên kết slash để nhập tham số trong Discord.
+- **#17–20.** `/musiccheck` kiểm tra mẫu YouTube, tìm kiếm SoundCloud,
+  FFmpeg, yt-dlp, Opus và voice. Thử nối lại một lần khi âm thanh gián đoạn
+  hoặc ngừng tiến triển 30 giây. Báo lỗi theo nguồn, mạng, bộ giải mã và quyền.
+- **#21–26.** Bảng Nhạc cập nhật mỗi 15 giây trong 10 phút. Thêm `/seek`,
+  `/favorite`, `/radio`, `/equalizer`, `/musicstats`.
+- **Vận hành.** Thêm `/botstatus`, `/diagnose`, `/errorlog`, `/changelog`
+  và `/maintenance`. Thử lại tác vụ nền riêng lẻ, giới hạn cảnh báo cho
+  chủ bot. Thêm `/ai reset` cho bộ nhớ kênh hiện tại.
+
+**Kiểm chứng.** Chạy `npm test`, kiểm tra cú pháp, nạp bộ lệnh, thử bộ lọc
+FFmpeg với tín hiệu mẫu. Kiểm thử tự động dùng Discord và MongoDB mô phỏng.
+
 ## 1.0.14 — 2026-12-14 · Nhạc và kết nối voice
 
 - **#11 · Hạn chọn bài.** Trước đây thời gian gửi menu bị trừ vào 60 giây.

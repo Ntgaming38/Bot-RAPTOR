@@ -46,6 +46,7 @@ module.exports = {
     await interaction.deferReply();
     let result;
     try {
+      require('../../music/radio').stop(guildId);
       cancelAloneTimer(guildId);
       if (queue) {
         leaveVoice(queue, 'Người nghe dùng /disconnect.');

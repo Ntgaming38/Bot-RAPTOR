@@ -68,10 +68,9 @@ function startScanner(client) {
           }
         } catch {}
       }
-    } catch (e) { console.warn('[remind] quét lỗi:', e?.message); }
+    } catch (e) { console.warn('[remind] quét lỗi:', e?.message); throw e; }
   };
-  setInterval(tick, 20_000);
-  setTimeout(tick, 8_000);
+  require('./operations').supervise(client, 'Remind', tick, 20_000, 8_000);
   console.log('⏰ Đã bật quét nhắc việc (/remind)');
 }
 

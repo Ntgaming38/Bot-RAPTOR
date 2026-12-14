@@ -23,7 +23,7 @@ async function getOwner(client) {
   try {
     const app = client.application || await client.fetchApplication().catch(() => null);
     const full = app?.owner ? app : await client.application?.fetch().catch(() => null);
-    ownerId = full?.owner?.id || full?.owner?.user?.id || null;
+    ownerId = full?.owner?.ownerId || full?.owner?.id || full?.owner?.user?.id || null;
   } catch {}
   return ownerId;
 }
@@ -32,8 +32,7 @@ async function dmOwner(client, text) {
   if (!id) return false;
   const user = await client.users.fetch(id).catch(() => null);
   if (!user) return false;
-  await user.send(text).catch(() => null);
-  return true;
+  return user.send(text).then(() => true, () => false);
 }
 
 let started = false;
@@ -65,4 +64,4 @@ function start(client) {
   }, 2 * 60_000);
 }
 
-module.exports = { start, RAM_WARN_MB, RAM_LIMIT_MB };
+module.exports = { start, dmOwner, RAM_WARN_MB, RAM_LIMIT_MB };

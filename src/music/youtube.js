@@ -84,18 +84,27 @@ async function youtubeStream(track, queue) {
   events.on(GuildQueueEvent.ConnectionDestroyed, cancel);
   events.on(GuildQueueEvent.PlayerFinish, finish);
   events.on(GuildQueueEvent.PlayerSkip, finish);
-  let pipe;
+  let pipe, youtubeError;
   let searchTimer;
   track.bridgedTrack = null;
   track.bridgedExtractor = null;
   delete track.raw.playbackError;
+  delete track.raw.interrupted;
+  const source = Symbol();
+  track.raw.activeSource = source;
   try {
     for (const retry of [false, true]) {
       try {
-        pipe = await fallback.createYtdlpStream(track.url, { ...context, retry, signal });
+        pipe = await fallback.createYtdlpStream(track.url, {
+          ...context, retry, signal,
+          onInterrupted() {
+            if (!signal.aborted && track.raw.activeSource === source) track.raw.interrupted = true;
+          },
+        });
         pipe.once('close', cleanup);
         return pipe;
       } catch (error) {
+        youtubeError = error;
         signal.throwIfAborted();
         logMusicEvent({
           ...context, type: 'stream-dead', source: 'ytdlp-pipe',
@@ -119,7 +128,7 @@ async function youtubeStream(track, queue) {
     // discord-player 7 phát PlayerError nhưng vẫn có thể trả về kết quả từ play().
     track.raw.playbackError = signal.aborted
       ? 'Đã hủy yêu cầu phát nhạc.'
-      : 'YouTube không gửi được âm thanh và bot chưa tìm được bản SoundCloud có thể phát. Hãy thử /play với tên bài khác.';
+      : 'Lỗi nguồn YouTube. ' + require('./errors').explain(youtubeError) + ' Chưa tìm được bản SoundCloud thay thế.';
     controller.abort();
     throw new Error(track.raw.playbackError);
   } finally {

@@ -1,4 +1,4 @@
-const { SlashCommandBuilder } = require('discord.js');
+const { SlashCommandBuilder, MessageFlags } = require('discord.js');
 const { useQueue } = require('discord-player');
 const { successEmbed, errorEmbed } = require('../../utils/embeds');
 
@@ -17,15 +17,19 @@ module.exports = {
     if (!(await require('../../music/helpers').requireSameVoice(interaction))) return;
     const queue = getQueue(interaction, client);
     if (!queue || !(queue.currentTrack || queue.current)) {
-      return interaction.reply({ embeds: [errorEmbed('Không có gì đang phát.')], ephemeral: true });
+      return interaction.reply({ embeds: [errorEmbed('Không có gì đang phát.')], flags: MessageFlags.Ephemeral });
+    }
+    if (require('../../music/monitor').inTransition(queue)) {
+      return interaction.reply({ content: 'Đang đổi luồng. Hãy thử lại sau vài giây.', flags: MessageFlags.Ephemeral });
     }
     const cur = queue.currentTrack || queue.current;
     try {
+      if (cur.raw) delete cur.raw.interrupted;
       if (queue.node?.skip) await queue.node.skip();
       else if (queue.skip) await queue.skip();
       await interaction.reply({ embeds: [successEmbed(`⏭️ Đã skip: **${cur.cleanTitle || cur.title}**`)] });
     } catch (e) {
-      await interaction.reply({ embeds: [errorEmbed('Không skip được: ' + e.message)], ephemeral: true });
+      await interaction.reply({ embeds: [errorEmbed('Không skip được: ' + e.message)], flags: MessageFlags.Ephemeral });
     }
   },
 };

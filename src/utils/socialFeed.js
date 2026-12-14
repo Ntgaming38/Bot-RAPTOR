@@ -106,7 +106,7 @@ async function checkGuild(client, guildId) {
 
 async function tick(client) {
   for (const guild of client.guilds.cache.values()) {
-    try { await checkGuild(client, guild.id); } catch (e) { console.warn('[socialFeed]', guild.id, e?.message); }
+    try { await checkGuild(client, guild.id); } catch (e) { require('./operations').report(client, 'service', guild.id, 'RSS'); console.warn('[socialFeed]', guild.id, e?.message); }
   }
 }
 
@@ -114,8 +114,7 @@ let started = false;
 function startWatcher(client) {
   if (started) return;
   started = true;
-  setTimeout(() => tick(client).catch(() => {}), 3 * 60_000);
-  setInterval(() => tick(client).catch(() => {}), 10 * 60_000);
+  require('./operations').supervise(client, 'RSS', () => tick(client), 10 * 60_000, 3 * 60_000);
   console.log('📣 Đã bật theo dõi video mới (TikTok/RSS, mỗi 10 phút)');
 }
 

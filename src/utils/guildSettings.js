@@ -75,14 +75,22 @@ function baseFromEnv() {
 }
 
 // Cấu hình đã merge (.env làm mặc định, setting trong dashboard đè lên)
-async function getGuildSettings(guildId) {
+async function getGuildSettings(guildId, { strict = false } = {}) {
   const hit = cache.get(guildId);
   if (hit && Date.now() - hit.at < TTL) return hit.data;
   const base = baseFromEnv();
   let over = {};
   if (useMongo()) {
     const { GuildSettings } = require('../db');
-    const doc = await GuildSettings.findOne({ guildId }).lean().catch(() => null);
+    // Không ghi cấu hình mặc định đè cache lúc Atlas chập chờn. Giữ các
+    // quy tắc tắt lệnh và bảo trì gần nhất tới khi đọc được bản mới.
+    let doc;
+    try { doc = await GuildSettings.findOne({ guildId }).lean(); }
+    catch (err) {
+      if (hit) return hit.data;
+      if (strict) throw err;
+      return base;
+    }
     if (doc) over = doc;
   } else {
     over = loadAll()[guildId] || {};
@@ -112,4 +120,5 @@ async function saveGuildSettings(guildId, patch) {
   return getGuildSettings(guildId);
 }
 
-module.exports = { getGuildSettings, saveGuildSettings, getCached };
+function lastKnown(guildId) { return cache.get(guildId)?.data; }
+module.exports = { getGuildSettings, saveGuildSettings, getCached, lastKnown };

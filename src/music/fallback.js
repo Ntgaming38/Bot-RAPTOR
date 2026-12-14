@@ -92,7 +92,7 @@ async function resolveDirectUrl(query, { metadataOnly = false } = {}) {
 // Chờ dữ liệu ở chế độ paused. Đưa phần đọc thử về đầu để FFmpeg nhận đủ
 // header của tệp. Chỉ lấy stdout của tiến trình chưa qua bước xác minh này
 // sẽ khiến một luồng 0 byte bị hiểu nhầm là đã phát hết bài.
-function createYtdlpStream(url, { retry = false, signal, guildId, title } = {}) {
+function createYtdlpStream(url, { retry = false, signal, guildId, title, onInterrupted } = {}) {
   return new Promise((resolve, reject) => {
     signal?.throwIfAborted();
     const bin = resolveYtdlpBinaryPath();
@@ -121,6 +121,7 @@ function createYtdlpStream(url, { retry = false, signal, guildId, title } = {}) 
       stop();
       const message = redactText(reason).replace(/https?:\/\/\S+/gi, '[link]');
       if (!ready) return reject(new Error(message));
+      onInterrupted?.();
       diag.logMusicEvent({ type: 'stream-dead', guildId, title, url, source: 'ytdlp-pipe', detail: message });
     }
 

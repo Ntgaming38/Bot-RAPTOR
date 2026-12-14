@@ -33,6 +33,7 @@ function registerVoiceGuard(client, musicPersist, autoplay) {
   player.events.on(GuildQueueEvent.PlayerStart, cancelIdle);
   player.events.on(GuildQueueEvent.QueueDelete, (queue) => {
     cancelIdle(queue);
+    require('./radio').stop(queue.guild.id, queue);
     cancelAloneTimer(queue.guild.id);
     logMusicEvent({
       type: 'disconnect', guildId: queue.guild.id,

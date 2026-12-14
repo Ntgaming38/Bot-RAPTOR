@@ -350,9 +350,9 @@ let started = false;
 function startLoop(client) {
   if (started) return;
   started = true;
-  setTimeout(() => tick(client).catch(() => {}), 20_000);
-  setInterval(() => tick(client).catch(() => {}), SWEEP_MS);
-  setInterval(() => { refreshTypingOnce(client).catch(() => {}); }, TYPING_MS);
+  const { supervise } = require('./operations');
+  supervise(client, 'AI', () => tick(client), SWEEP_MS);
+  supervise(client, 'Typing', () => refreshTypingOnce(client), TYPING_MS);
   console.log('🌉 Đã bật cầu nối AI (nick 2) — quét hàng đợi mỗi 15s, quá 4 phút thì Gemini dự phòng');
 }
 

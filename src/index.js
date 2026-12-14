@@ -11,15 +11,21 @@ const { Client, Collection, GatewayIntentBits, Partials } = require('discord.js'
 const { Player, GuildQueueEvent, onBeforeCreateStream } = require('discord-player');
 const { DefaultExtractors } = require('@discord-player/extractor');
 const { YoutubeExtractor } = require('discord-player-youtubei');
-const ffmpegPath = require('ffmpeg-static');
+const ffmpegPath = require('./music/ffmpeg');
 const config = require('./config');
 const { loadCommands } = require('./deploy-commands');
 
 // Tự động chống crash khi chạy 24/24.
 // formatErr lọc bí mật (token/cookie...) khỏi object lỗi trước khi in —
 // object lỗi của extractor từng kéo theo cookie YouTube vào Console (1.0.5).
-process.on('unhandledRejection', (err) => console.error('[unhandledRejection]', formatErr(err)));
-process.on('uncaughtException', (err) => console.error('[uncaughtException]', formatErr(err)));
+const ops = require('./utils/operations');
+let activeClient;
+for (const event of ['unhandledRejection', 'uncaughtException']) {
+  process.on(event, err => {
+    console.error('[' + event + ']', formatErr(err));
+    ops.report(activeClient, 'process', null, event, true);
+  });
+}
 
 async function main() {
   if (!config.token) {
@@ -61,6 +67,11 @@ async function main() {
     ],
     partials: [Partials.GuildMember, Partials.Message, Partials.Channel, Partials.Reaction],
   });
+  activeClient = client;
+  const db = require('./db');
+  db.mongoose.connection.on('disconnected', () => {
+    if (db.isMongo()) ops.report(client, 'db', null, 'MongoDB', true);
+  });
   try { require('./dashboard').setClient(client); } catch {}
 
   client.commands = new Collection();
@@ -98,6 +109,9 @@ async function main() {
   client.on('shardError', (e) => console.error('[shardError]', e?.message));
   client.on('shardDisconnect', (e) => console.warn('[shardDisconnect]', e?.code, e?.reason));
   client.on('shardReconnecting', () => console.log('[shardReconnecting] đang nối lại Discord...'));
+  for (const event of ['error', 'shardError']) {
+    client.on(event, () => ops.report(client, 'gateway', null, event, true));
+  }
   client.on('warn', (m) => console.warn('[discord warn]', m));
 
   // LOGIN TRƯỚC — Render free handshake rất chậm (lần trước mất ~5p mới xong),
@@ -173,6 +187,7 @@ async function main() {
   const musicHistory = require('./music/history');
   const musicAutoplay = require('./music/autoplay');
   const musicDiag = require('./music/diag');
+  const monitor = require('./music/monitor').register(client);
   const { youtubeStream } = require('./music/youtube');
   require('./music/voiceGuard').registerVoiceGuard(client, musicPersist, musicAutoplay);
   onBeforeCreateStream(async (track, _type, queue) => {
@@ -214,8 +229,9 @@ async function main() {
   const errorNoticeAt = new Map();
   player.events.on(GuildQueueEvent.PlayerError, (queue, error, failedTrack) => {
     const cur = failedTrack || queue.currentTrack;
-    const reason = cur?.raw?.playbackError || 'Lỗi giải mã hoặc tải âm thanh. Xem nhật ký nhạc trên Dashboard.';
+    const reason = cur?.raw?.playbackError || require('./music/errors').explain(error);
     if (queue.deleted) return;
+    ops.report(client, 'player', queue.guild.id);
     console.error('[PlayerError]', reason);
     musicDiag.logMusicEvent({
       type: 'playerError', guildId: queue.guild.id, title: cur?.title,
@@ -230,10 +246,9 @@ async function main() {
         content: `⚠️ ${title} — ${reason}`, allowedMentions: { parse: [] },
       }).catch(() => {});
     }
-    // Khi không lấy được stream, v7 đã tự chuyển bài. Chỉ bỏ qua tài
-    // nguyên đang phát nếu chính nó bị lỗi, tránh bỏ luôn bài tiếp theo.
+    // v7 tự chuyển bài khi không lấy được nguồn. Chỉ nối lại luồng đang phát.
     if (!cur?.raw?.playbackError && queue.isPlaying() && queue.currentTrack === cur) {
-      queue.node.skip();
+      monitor.recover(queue, cur).catch(() => ops.report(client, 'recovery', gid));
     }
   });
   player.events.on(GuildQueueEvent.Error, (queue, error) => {
@@ -260,14 +275,15 @@ async function main() {
     for (const snap of await musicPersist.all()) {
       try {
         if (!snap?.current?.url || !snap.voiceChannelId) continue;
+        if (!(await require('./utils/commandPolicy').musicAvailable(snap.guildId))) continue;
         const guild = client.guilds.cache.get(snap.guildId);
         if (!guild) continue;
         const vc = await guild.channels.fetch(snap.voiceChannelId).catch(() => null);
         if (!vc?.isVoiceBased()) { await musicPersist.clear(snap.guildId); continue; }
         const tc = snap.textChannelId ? await guild.channels.fetch(snap.textChannelId).catch(() => null) : null;
-        const res = await player.play(vc, snap.current.url, {
-          requestedBy: client.user,
-          nodeOptions: { metadata: { channel: tc?.isTextBased() ? tc : vc } },
+        const res = await musicSuggest.playUrl(player, {
+          voiceChannel: vc, url: snap.current.url, requestedBy: client.user,
+          guildId: snap.guildId, textChannel: tc?.isTextBased() ? tc : vc,
         });
         const q = res?.queue;
         if (q) {
@@ -301,36 +317,28 @@ async function main() {
 
   // Tự cập nhật BXH ở kênh riêng mỗi 10 phút
   const refreshBoards = async () => {
-    try {
-      const { listLeaderboardGuilds, updateLeaderboardChannel } = require('./utils/leaderboardSettings');
-      for (const gid of await listLeaderboardGuilds()) {
-        await updateLeaderboardChannel(client, gid).catch(() => null);
-      }
-    } catch {}
+    const { listLeaderboardGuilds, updateLeaderboardChannel } = require('./utils/leaderboardSettings');
+    for (const gid of await listLeaderboardGuilds()) {
+      await updateLeaderboardChannel(client, gid).catch(() => null);
+    }
   };
-  setTimeout(refreshBoards, 60_000);
-  setInterval(refreshBoards, 10 * 60_000);
+  ops.supervise(client, 'Level', refreshBoards, 10 * 60_000, 60_000);
 
   // Xoay bảng thông báo (ticker) mỗi 5 phút + kênh trạng thái server mỗi 15 phút
   const announceTick = async () => {
-    try {
-      const { listAnnounceDue, rotateAnnounce } = require('./utils/announceSettings');
-      for (const gid of await listAnnounceDue()) {
-        await rotateAnnounce(client, gid).catch(() => null);
-      }
-    } catch {}
+    const { listAnnounceDue, rotateAnnounce } = require('./utils/announceSettings');
+    for (const gid of await listAnnounceDue()) {
+      await rotateAnnounce(client, gid).catch(() => null);
+    }
   };
   const statsTick = async () => {
-    try {
-      const { listStatsGuilds, updateStatsChannel } = require('./utils/statsSettings');
-      for (const gid of await listStatsGuilds()) {
-        await updateStatsChannel(client, gid).catch(() => null);
-      }
-    } catch {}
+    const { listStatsGuilds, updateStatsChannel } = require('./utils/statsSettings');
+    for (const gid of await listStatsGuilds()) {
+      await updateStatsChannel(client, gid).catch(() => null);
+    }
   };
-  setTimeout(() => { announceTick(); statsTick(); }, 90_000);
-  setInterval(announceTick, 5 * 60_000);
-  setInterval(statsTick, 15 * 60_000);
+  ops.supervise(client, 'Announce', announceTick, 5 * 60_000, 90_000);
+  ops.supervise(client, 'Stats', statsTick, 15 * 60_000, 90_000);
 
   // Bảng trạng thái embed tự sửa tin (online/offline/bot) — quét mỗi 20 giây,
   // mỗi guild tự giữ chu kỳ riêng (mặc định 60 giây)
@@ -338,26 +346,20 @@ async function main() {
 
   // Tự đóng ticket im lặng quá lâu
   const ticketTick = async () => {
-    try {
-      await require('./utils/ticketsPro').autoCloseTick(client);
-    } catch {}
+    await require('./utils/ticketsPro').autoCloseTick(client);
   };
-  setTimeout(ticketTick, 120_000);
-  setInterval(ticketTick, 10 * 60_000);
+  ops.supervise(client, 'Ticket', ticketTick, 10 * 60_000, 120_000);
   // XP thoại (ProBot): quét voice mỗi phút, cộng XP + role thưởng
   const voiceTick = async () => {
-    try { await require('./utils/voiceXp').tickVoiceXp(client); } catch (e) { console.warn('[voiceXp]', e?.message); }
+    try { await require('./utils/voiceXp').tickVoiceXp(client); } catch (e) { console.warn('[voiceXp]', e?.message); throw e; }
   };
-  setInterval(voiceTick, 60_000);
+  ops.supervise(client, 'VoiceXP', voiceTick, 60_000);
 
   // Gỡ role tạm thời hết hạn
   const tempTick = async () => {
-    try {
-      await require('./utils/tempRoles').sweepTempRoles(client);
-    } catch {}
+    await require('./utils/tempRoles').sweepTempRoles(client);
   };
-  setTimeout(tempTick, 180_000);
-  setInterval(tempTick, 5 * 60_000);
+  ops.supervise(client, 'TempRoles', tempTick, 5 * 60_000, 180_000);
 }
 
 main().catch(e => {

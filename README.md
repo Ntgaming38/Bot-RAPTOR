@@ -2,6 +2,34 @@
 
 Bot hoàn chỉnh, chạy 24/24, lệnh slash `/`, dễ thêm chức năng mới.
 
+## Bảng điều khiển RAPTOR
+
+Gõ `/panel` hoặc `/help` trong server. Chọn nhóm ở menu đầu, chọn lệnh ở
+menu thứ hai. Các nút nhanh thao tác trực tiếp. Với các lệnh cần chọn
+thành viên, role hoặc kênh, bấm liên kết lệnh rồi điền trong Discord.
+Bảng riêng chỉ người mở điều khiển được. Nếu bot không có quyền đính kèm
+ảnh, các nút và menu vẫn dùng được.
+
+| Mục | Cách sử dụng |
+| --- | --- |
+| Bảng Nhạc | `/nowplaying` hoặc **Phòng nhạc**. Bảng gần nhất tự cập nhật mỗi 15 giây trong 10 phút. Bấm **Làm mới** để tiếp tục. |
+| Tua và hiệu ứng | `/seek` nhận giây, MM:SS hoặc HH:MM:SS. `/equalizer` có Bass Boost, Nightcore, Slowed, Karaoke và Âm gốc. Đổi hiệu ứng có thể cần tải lại bài. |
+| Tủ nhạc | `/favorite add` lưu bài hiện tại. `/favorite list` phát lại, `/favorite remove` bỏ một bài. Tối đa 25 bài cho mỗi người trong mỗi server. |
+| Radio | `/radio` chọn 1 trong 8 thể loại SoundCloud. Radio ưu tiên hàng chờ, tắt lặp và chỉ hoạt động khi còn người nghe. Tắt bằng lựa chọn **Tắt radio** hoặc ngắt voice. Cài đặt `/autoplay` độc lập. |
+| Thống kê | `/musicstats` đếm lượt, thời gian phát và ước tính thời gian nghe theo mẫu 10 giây từ 1.0.15. Lưu tối đa 500 bài và 2.000 người trong bảng xếp hạng mỗi server. |
+| Chẩn đoán nhạc | `/musiccheck` đọc thử phần đầu âm thanh YouTube của video mẫu 0909mbJpvGY, thử tìm SoundCloud, kiểm tra chương trình và trạng thái voice. Kết quả nguồn lưu 60 giây. Kiểm tra không phát âm thanh vào phòng. |
+| Hệ thống | `/botstatus` hiển thị CPU tiến trình theo một lõi, RAM, ping, thời gian chạy và kho dữ liệu. `/changelog` xem ba bản gần nhất. |
+| Quản lý máy chủ | `/diagnose` kiểm tra thêm tác vụ nền và cấu hình AI. `/errorlog` hiện lỗi hệ thống trong phiên và lỗi nhạc gần đây của server, chỉ hiển thị nhóm lỗi. |
+| Bảo trì | `/maintenance` xem trạng thái hoặc bật/tắt một nhóm lệnh trong server. AI bảo trì sẽ ngừng nhận câu hỏi mới. Các tác vụ đã bắt đầu được giữ nguyên. `/disconnect` và `/musiccheck` vẫn dùng được nếu được bật trên Dashboard. |
+| AI Chat | `/ai status` xem nhà cung cấp. `/ai reset` xóa ngữ cảnh hội thoại trong bộ nhớ của kênh hiện tại, giữ tin nhắn Discord và các kênh khác. |
+
+Tủ nhạc và thống kê lưu trong MongoDB khi bot đã chọn Mongo lúc khởi động,
+hoặc `data/music-library.json` với chế độ JSON. Không cần thêm khóa API.
+Bộ giám sát thử chạy lại riêng các tác vụ thất bại và tránh chạy chồng.
+Khi có lỗi nghiêm trọng, bot thử gửi tin riêng cho chủ ứng dụng, tối đa
+một lần mỗi 15 phút cho cùng loại lỗi. Có thể xem trạng thái bằng
+`/diagnose` nếu chủ ứng dụng tắt tin nhắn riêng.
+
 ## ✨ Chức năng
 
 ### Cơ bản
@@ -24,8 +52,8 @@ Bot hoàn chỉnh, chạy 24/24, lệnh slash `/`, dễ thêm chức năng mới
 Vào voice rồi dùng:
 - `/play <bài>` — phát nhạc YouTube / SoundCloud / link trực tiếp
 - `/queue`, `/nowplaying`, `/skip`, `/pause`, `/resume`
-- `/volume <0-100>`, `/loop <off/track/queue/autoplay>`, `/shuffle`, `/stop`
-- Lưu ý: YouTube hay chặn bot. Nếu lỗi, thêm `YOUTUBE_COOKIE` trong `.env` (xem `.env.example`), hoặc dùng link SoundCloud / mp3 trực tiếp (luôn chạy).
+- `/volume <0-100>`, `/loop <off/track/queue/autoplay>`, `/shuffle`, `/disconnect`
+- Lưu ý: YouTube hay chặn bot. Nếu lỗi, thêm `YOUTUBE_COOKIE` trong `.env` (xem `.env.example`), hoặc thử link SoundCloud hay mp3 trực tiếp.
 
 ### 🎉 Giveaway (nút tham gia, tự quay, giữ được khi restart)
 - `/giveaway start <giai> <thoigian> [nguoithang]` — VD thời gian: `30s`, `10m`, `2h`, `1d`

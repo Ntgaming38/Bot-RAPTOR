@@ -188,6 +188,7 @@ async function playUrl(player, { voiceChannel, url, requestedBy, textChannel, gu
   const res = await player.play(voiceChannel, target, options);
   if (res.track?.raw?.playbackError) {
     const error = new Error(res.track.raw.playbackError);
+    error.code = 'PLAYBACK_ERROR';
     if (res.queue?.deleted) error.code = 'QUEUE_DELETED';
     throw error;
   }
@@ -267,6 +268,11 @@ async function autoPlayFirst(client, nonce) {
     const vc = guild?.channels?.cache?.get(entry.voiceChannelId);
     const member = guild?.members?.cache?.get(entry.userId)
       ?? await guild?.members?.fetch?.(entry.userId).catch(() => null);
+    if (!(await require('../utils/commandPolicy').musicAvailable(entry.guildId)) ||
+        (guild?.members?.me?.voice?.channelId && guild.members.me.voice.channelId !== entry.voiceChannelId)) {
+      await entry.message?.edit({ content: 'Phòng hoặc cài đặt nhạc đã thay đổi nên không tự phát.', embeds: [], components: [] }).catch(() => {});
+      return;
+    }
     if (!vc || member?.voice?.channelId !== entry.voiceChannelId) {
       await entry.message?.edit({
         content: 'Người yêu cầu đã rời phòng nên không tự phát.',

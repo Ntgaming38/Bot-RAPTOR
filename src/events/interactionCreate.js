@@ -1,28 +1,46 @@
-const { Events } = require('discord.js');
+const { allowed } = require('../utils/commandPolicy');
+const { report } = require('../utils/operations');
+const { Events, MessageFlags } = require('discord.js');
 const { errorEmbed } = require('../utils/embeds');
 
 module.exports = {
   name: Events.InteractionCreate,
   async execute(interaction, client) {
+    const id = interaction.customId || '';
+    const run = fn => client.player?.context
+      ? client.player.context.provide({ guild: interaction.guild }, fn)
+      : fn();
+    if (id.startsWith('rp:') || id.startsWith('fav:')) {
+      try {
+        const handler = id.startsWith('rp:') ? require('../utils/panelActions').handle : require('../commands/music/favorite').select;
+        await run(() => handler(interaction, client));
+      } catch (error) {
+        report(client, 'component', interaction.guildId);
+        console.error('[panel]', error?.message);
+        const payload = { content: 'Không thực hiện được thao tác. Hãy mở lại /panel.', flags: MessageFlags.Ephemeral };
+        if (interaction.replied) await interaction.followUp(payload).catch(() => {});
+        else if (interaction.deferred) await interaction.editReply({ content: payload.content }).catch(() => {});
+        else await interaction.reply(payload).catch(() => {});
+      }
+      return;
+    }
+    if (/^(musicpick|musicadd|historyplay):/.test(id)) {
+      if (!(await allowed(interaction, client, 'play'))) return;
+      if (id.startsWith('historyplay:') && !(await allowed(interaction, client, 'history'))) return;
+      const voice = interaction.guild.members.me?.voice?.channelId;
+      if (voice && voice !== interaction.member?.voice?.channelId) return interaction.reply({
+        content: 'Hãy vào cùng phòng voice với bot.', flags: MessageFlags.Ephemeral,
+      });
+    }
     // 1) Lệnh slash — bọc trong player.context để nhạc chạy đúng guild
     if (interaction.isChatInputCommand()) {
       const cmd = client.commands.get(interaction.commandName);
       if (!cmd) return;
-      // Lệnh bị tắt trên dashboard (trang Commands) → báo, không chạy
       try {
-        const st = await require('../utils/guildSettings').getGuildSettings(interaction.guildId).catch(() => null);
-        const off = st?.disabledCommands || [];
-        if (Array.isArray(off) && off.includes(interaction.commandName)) {
-          return interaction.reply({ embeds: [errorEmbed('Lệnh này đang tắt trên server (mở dashboard trang Commands để bật lại).')], ephemeral: true }).catch(() => {});
-        }
-      } catch {}
-      try {
-        if (client.player?.context) {
-          await client.player.context.provide({ guild: interaction.guild }, () => cmd.execute(interaction, client));
-        } else {
-          await cmd.execute(interaction, client);
-        }
+        if (!(await allowed(interaction, client, interaction.commandName))) return;
+        await run(() => cmd.execute(interaction, client));
       } catch (err) {
+        report(client, 'command', interaction.guildId, interaction.commandName);
         console.error(`[Lỗi lệnh /${interaction.commandName}]`, err);
         const payload = { embeds: [errorEmbed('Có lỗi khi chạy lệnh này.')], ephemeral: true };
         if (interaction.replied || interaction.deferred) await interaction.followUp(payload).catch(() => {});

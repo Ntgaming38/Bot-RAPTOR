@@ -395,7 +395,8 @@ async function callModel(cfg, turns, serverContext) {
       const bodyText = await res.text().catch(() => '');
       if (res.status === 400 && /reasoning|thinking/i.test(bodyText)) {
         // Provider không nhận reasoning_effort → gọi lại không kèm tham số này.
-        console.warn('[aichat]', `model=${cfg.model}`, 'reasoning_effort bị từ chối — gọi lại không kèm tham số này');
+        require('./operations').report(message.client, 'ai', message.guild.id);
+    console.warn('[aichat]', `model=${cfg.model}`, 'reasoning_effort bị từ chối — gọi lại không kèm tham số này');
         res = await post(base);
         if (!res.ok) throw await fail(res);
       } else {
@@ -417,6 +418,7 @@ async function maybeReply(message, st) {
   const bridgeMode = cfg.provider === 'bridge';
   // Chế độ bridge không đòi AI_API_KEY để xếp hàng (key chỉ cần cho fallback
   // Gemini — thiếu key thì item quá hạn sẽ đóng 'expired', xem aiBridge).
+  if (st?.maintenanceGroups?.includes('ai')) return false;
   if (!cfg.enabled || (!bridgeMode && !keyConfigured())) return false;
   const botId = message.client?.user?.id;
   if (!botId) return false;
@@ -458,7 +460,8 @@ async function maybeReply(message, st) {
       console.log('[aichat]', 'bridge: đã xếp hàng 1 tin, chờ nick 2 trả lời');
       return true;
     } catch (e) {
-      console.warn('[aichat]', 'bridge enqueue lỗi:', e?.message || e);
+      require('./operations').report(message.client, 'ai', message.guild.id);
+    console.warn('[aichat]', 'bridge enqueue lỗi:', e?.message || e);
       return false;
     }
   }
@@ -495,6 +498,7 @@ async function runGeminiReply(message, cfg, text) {
     pushHistory(key, userTurn, answer);
     return true;
   } catch (e) {
+    require('./operations').report(message.client, 'ai', message.guild.id);
     console.warn('[aichat]', `model=${cfg.model}`, e?.message || e);
     // Báo lỗi vào kênh tối đa 1 lần/phút để khỏi spam khi API sập/quá tải
     const now = Date.now();
@@ -513,6 +517,7 @@ async function runGeminiReply(message, cfg, text) {
 }
 
 module.exports = {
+  clearHistory: (guildId, channelId) => history.delete(guildId + ':' + channelId),
   maybeReply, cfgOf, keyConfigured, baseUrl, envModel, sanitize,
   buildServerContext, wantsMemberList, buildDirectoryContext, wantsRules, getRulesContext,
   wantsStats, wantsActivity, buildStatsContext, buildActivityContext,

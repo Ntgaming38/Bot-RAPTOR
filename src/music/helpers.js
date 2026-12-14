@@ -1,4 +1,4 @@
-const { PermissionFlagsBits } = require('discord.js');
+const { PermissionFlagsBits, MessageFlags } = require('discord.js');
 const { useQueue, useMainPlayer } = require('discord-player');
 const { errorEmbed } = require('../utils/embeds');
 
@@ -7,16 +7,20 @@ const { errorEmbed } = require('../utils/embeds');
 async function requireVoice(interaction) {
   const channel = interaction.member?.voice?.channel;
   if (!channel) {
-    await interaction.reply({ embeds: [errorEmbed('Bạn phải vào kênh voice trước đã!')], ephemeral: true }).catch(() => {});
+    await interaction.reply({ embeds: [errorEmbed('Bạn phải vào kênh voice trước đã!')], flags: MessageFlags.Ephemeral }).catch(() => {});
     return null;
   }
   const me = interaction.guild.members.me;
+  if (me?.voice?.channelId && me.voice.channelId !== channel.id) {
+    await interaction.reply({ content: 'Hãy vào cùng phòng voice với bot.', flags: MessageFlags.Ephemeral });
+    return null;
+  }
   if (!channel.permissionsFor(me)?.has(PermissionFlagsBits.Connect)) {
-    await interaction.reply({ embeds: [errorEmbed('Bot không có quyền vào kênh voice này.')], ephemeral: true }).catch(() => {});
+    await interaction.reply({ embeds: [errorEmbed('Bot không có quyền vào kênh voice này.')], flags: MessageFlags.Ephemeral }).catch(() => {});
     return null;
   }
   if (!channel.permissionsFor(me)?.has(PermissionFlagsBits.Speak)) {
-    await interaction.reply({ embeds: [errorEmbed('Bot không có quyền nói trong kênh voice này.')], ephemeral: true }).catch(() => {});
+    await interaction.reply({ embeds: [errorEmbed('Bot không có quyền nói trong kênh voice này.')], flags: MessageFlags.Ephemeral }).catch(() => {});
     return null;
   }
   return channel;
@@ -28,12 +32,12 @@ async function requireVoice(interaction) {
 async function requireSameVoice(interaction) {
   const myChannel = interaction.member?.voice?.channel;
   if (!myChannel) {
-    await interaction.reply({ embeds: [errorEmbed('Bạn phải vào kênh voice trước đã!')], ephemeral: true }).catch(() => {});
+    await interaction.reply({ embeds: [errorEmbed('Bạn phải vào kênh voice trước đã!')], flags: MessageFlags.Ephemeral }).catch(() => {});
     return false;
   }
   const botChannel = interaction.guild?.members?.me?.voice?.channel;
   if (botChannel && botChannel.id !== myChannel.id) {
-    await interaction.reply({ embeds: [errorEmbed('Bạn phải ở cùng kênh voice với bot mới điều khiển nhạc được.')], ephemeral: true }).catch(() => {});
+    await interaction.reply({ embeds: [errorEmbed('Bạn phải ở cùng kênh voice với bot mới điều khiển nhạc được.')], flags: MessageFlags.Ephemeral }).catch(() => {});
     return false;
   }
   return true;
@@ -72,20 +76,7 @@ function trackTitle(t) {
 }
 
 // Dịch lỗi kỹ thuật thành tiếng Việt dễ hiểu
-function friendlyPlayError(e) {
-  const msg = e?.message || String(e || '');
-  if (e?.code === 'YOUTUBE_DISABLED') return msg;
-  if (/No results|Empty|Noresult/i.test(msg)) {
-    return 'Không tìm thấy bài này. Thử link trực tiếp, thêm `sc` ở đầu để tìm SoundCloud (VD: `sc tên bài`), hoặc từ khóa khác.';
-  }
-  if (/Sign in to confirm|confirm.*not a bot|403|429/i.test(msg)) {
-    return 'YouTube đang chặn bot (IP host bị chặn). Hãy dùng link SoundCloud hoặc mp3 trực tiếp, hoặc báo admin thêm YOUTUBE_COOKIE.';
-  }
-  if (/ffmpeg|FFmpeg|opus|encode/i.test(msg)) {
-    return 'Lỗi giải mã audio. Thử bài khác hoặc báo admin kiểm tra ffmpeg.';
-  }
-  return `Không phát được: ${msg}`.slice(0, 500);
-}
+const { explain: friendlyPlayError } = require('./errors');
 
 function playerOf(client) {
   try {

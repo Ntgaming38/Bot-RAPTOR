@@ -129,7 +129,7 @@ let loopStarted = false;
 
 async function boardTick(client) {
   const { listBoardGuilds } = require('./statsSettings');
-  const guildIds = await listBoardGuilds().catch(() => []);
+  const guildIds = await listBoardGuilds();
   const alive = new Set(guildIds);
   for (const gid of [...nextDue.keys()]) if (!alive.has(gid)) nextDue.delete(gid);
   for (const gid of guildIds) {
@@ -149,6 +149,7 @@ async function boardTick(client) {
       // 429 rate-limit: lùi thêm theo retryAfter nếu Discord trả về
       const retryMs = Number(e?.retryAfter) ? Number(e.retryAfter) * 1000 : 0;
       if (retryMs) nextDue.set(gid, Date.now() + Math.max(retryMs, sec * 1000));
+      require('./operations').report(client, 'service', gid, 'Status');
       console.warn(`[statusboard] cập nhật guild ${gid} lỗi:`, e?.message || e);
     }
   }
@@ -157,8 +158,7 @@ async function boardTick(client) {
 function startStatusBoardLoop(client) {
   if (loopStarted) return;
   loopStarted = true;
-  const t = setInterval(() => { boardTick(client).catch(() => {}); }, TICK_MS);
-  if (t.unref) t.unref();
+  require('./operations').supervise(client, 'Status', () => boardTick(client), TICK_MS);
   console.log('📊 Đã bật vòng lặp bảng trạng thái server (quét mỗi 20 giây)');
 }
 

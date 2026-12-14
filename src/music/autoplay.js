@@ -33,13 +33,6 @@ function countHumans(queue) {
   } catch { return 0; }
 }
 
-async function isEnabled(guildId) {
-  try {
-    const st = await require('../utils/guildSettings').getGuildSettings(guildId);
-    return st?.musicAutoplay === true;
-  } catch { return false; }
-}
-
 // Thử tự phát 1 bài khi hàng chờ cạn. Trả true nếu đã bắt đầu phát được bài mới
 // (index.js dùng để huỷ hẹn giờ rời kênh + không báo "hết nhạc").
 async function tryAutoplay(client, queue) {
@@ -50,10 +43,18 @@ async function tryAutoplay(client, queue) {
   try {
     const player = queue?.player || playerOf(client);
     if (!player?.search) return false;
+    const st = await require('../utils/guildSettings').getGuildSettings(guildId, { strict: true });
+    if (st.maintenanceGroups?.includes('music') || st.disabledCommands?.includes('play')) return false;
+    const radio = require('./radio');
+    if (radio.current(guildId)) {
+      if (st.disabledCommands?.includes('radio')) { radio.stop(guildId); return false; }
+      return await radio.resume(client, queue);
+    }
+    if (st.disabledCommands?.includes('autoplay')) return false;
     const entries = await history.list(guildId).catch(() => []);
     const last = entries[0] || null;
     const decision = decideAutoplay({
-      enabled: await isEnabled(guildId),
+      enabled: st.musicAutoplay === true,
       humans: countHumans(queue) > 0,
       hasLast: !!last?.url,
       inFlight: false, // cờ đang do chính lượt này giữ — lượt chồng đã bị chặn ở trên
