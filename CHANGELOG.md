@@ -4,6 +4,14 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.24 — 2026-12-15 · Làm mới trang chủ và Dashboard
+
+- **Giao diện.** Trang chủ có năm cảnh Tokyo và gaming. Dashboard gom điều hướng vào một thanh trên điện thoại, thêm tám lối tắt và tìm kiếm tiếng Việt không dấu bằng Ctrl/⌘ + K. Giữ 19 danh mục và 18 bản xem trước.
+- **Chọn server.** Trước đây, server thiếu bot vẫn mở trang cấu hình rồi báo lỗi. Giờ có bộ lọc, nút mời đúng server, kiểm tra lại khi quay về và chuyển hướng khi truy cập nhầm. Nút mở Dashboard đưa người chưa đăng nhập đến Discord.
+- **Tổng quan.** Thay nhãn Online cố định bằng trạng thái kết nối của bot khi lấy số liệu. Có giờ cập nhật và nút làm mới. Đồng bộ hai chiều công tắc XP, XP thoại, Starboard và Anti-Raid sau khi lưu thành công.
+- **Quản lý lệnh.** Giữ lựa chọn khi tìm kiếm và chuyển mục. Khóa Lưu khi chưa tải được dữ liệu, cho phép thử lại. Bỏ giới hạn âm thầm cắt danh sách sau 100 lệnh và chỉ nhận tên lệnh hợp lệ, không trùng.
+- **Kiểm chứng.** Chạy `npm test`. Thử tìm không dấu, lọc server, đổi cảnh, thu gọn menu, bật tắt nhanh và lưu lại từ phần chi tiết. Kiểm tra cả hai chế độ sáng tối trên màn hình nhỏ và lớn. Các thử nghiệm dùng dữ liệu mô phỏng, không đăng tin lên Discord.
+
 ## 1.0.23 — 2026-12-15 · Dashboard và bảng tự chọn role
 
 - Gom 19 danh mục quản trị theo nhóm, thêm hướng dẫn và các thẻ phụ để bớt cuộn. Đồng bộ giao diện Tokyo cho trang đăng nhập, danh sách server và phần quản trị. Thêm bản xem thử khi chủ bot đổi ảnh đại diện.

@@ -158,6 +158,15 @@ function friendlyDiscordError(e) {
   return 'Discord từ chối thay đổi: ' + msg.slice(0, 200);
 }
 
+function overviewToggles(st) {
+  return {
+    leveling: st.levelEnabled !== false,
+    voicexp: st.voiceXpEnabled !== false,
+    starboard: !!st.starboard?.enabled,
+    antiraid: !!st.antiraid?.enabled,
+  };
+}
+
 async function botInGuild(gid) {
   if (!client) return false;
   if (client.guilds.cache.has(gid)) return true;
@@ -283,7 +292,10 @@ function mount(app) {
     const u = req.session?.user;
     if (!u) return res.status(401).json({ error: 'login' });
     const guilds = [];
-    for (const g of u.guilds) guilds.push({ ...g, bot: await botInGuild(g.id) });
+    for (const g of u.guilds) {
+      const bot = client?.isReady?.() ? client.guilds.cache.has(g.id) : await botInGuild(g.id);
+      guilds.push({ ...g, bot, inviteUrl: bot ? null : views.inviteUrl(g.id) });
+    }
     res.json({
       user: { id: u.id, username: u.username, avatar: u.avatar },
       guilds,
@@ -1178,8 +1190,8 @@ function mount(app) {
     } catch {}
     let toggles = null, activity = [];
     try {
-      const st = await require('../utils/guildSettings').getGuildSettings(req.params.gid);
-      toggles = { leveling: st.levelEnabled !== false, voicexp: st.voiceXpEnabled !== false, starboard: !!st.starboard?.enabled, antiraid: !!st.antiraid?.enabled };
+      const st = await require('../utils/guildSettings').getGuildSettings(req.params.gid, { strict: true });
+      toggles = overviewToggles(st);
     } catch {}
     try { activity = await require('../utils/activity').list(req.params.gid, 7); } catch {}
     res.json({
@@ -1188,7 +1200,7 @@ function mount(app) {
       channels: channels?.size ?? 0,
       roles: roles?.size ?? 0,
       openTickets, boards, top, toggles, activity,
-      bot: { tag: client.user?.tag || null, uptime: client.uptime || 0, ping: Math.round(client.ws?.ping ?? -1), memMB: Math.round(process.memoryUsage().rss / 1048576), guilds: client.guilds.cache.size },
+      bot: { ready: !!client.isReady?.(), tag: client.user?.tag || null, uptime: client.uptime || 0, ping: Math.round(client.ws?.ping ?? -1), memMB: Math.round(process.memoryUsage().rss / 1048576), guilds: client.guilds.cache.size },
       botPerms: (() => {
         try {
           const p = guild.members.me?.permissions;
@@ -1205,18 +1217,21 @@ function mount(app) {
   // Bật/tắt nhanh trên Overview — nối thẳng vào cài đặt thật của từng module
   app.post('/dashboard/api/guilds/:gid/overview/toggles', guard, async (req, res) => {
     const { key, value } = req.body || {};
+    if (typeof value !== 'boolean' || !['leveling','voicexp','starboard','antiraid'].includes(key)) {
+      return res.status(400).json({ error: 'Công tắc không hợp lệ.' });
+    }
     const gs = require('../utils/guildSettings');
-    const st = await gs.getGuildSettings(req.params.gid);
-    const v = !!value;
-    const patch = {};
-    if (key === 'leveling') patch.levelEnabled = v;
-    else if (key === 'voicexp') patch.voiceXpEnabled = v;
-    else if (key === 'starboard') patch.starboard = { ...(st.starboard || {}), enabled: v };
-    else if (key === 'antiraid') patch.antiraid = { ...(st.antiraid || {}), enabled: v };
-    else return res.status(400).json({ error: 'bad-key' });
-    await gs.saveGuildSettings(req.params.gid, patch);
-    const now = await gs.getGuildSettings(req.params.gid);
-    res.json({ ok: true, toggles: { leveling: now.levelEnabled !== false, voicexp: now.voiceXpEnabled !== false, starboard: !!now.starboard?.enabled, antiraid: !!now.antiraid?.enabled } });
+    try {
+      const st = await gs.getGuildSettings(req.params.gid, { strict: true });
+      const patch = {};
+      if (key === 'leveling') patch.levelEnabled = value;
+      else if (key === 'voicexp') patch.voiceXpEnabled = value;
+      else patch[key] = { ...st[key], enabled: value };
+      await gs.saveGuildSettings(req.params.gid, patch);
+      res.json({ ok: true, toggles: overviewToggles({ ...st, ...patch }) });
+    } catch {
+      res.status(503).json({ error: 'Không lưu được cài đặt. Vui lòng thử lại.' });
+    }
   });
 
   // Trình tạo Embed: gửi vào kênh + lưu mẫu dùng lại
@@ -1573,7 +1588,8 @@ function mount(app) {
 
   // Bật/tắt lệnh theo server (trang Commands)
   app.get('/dashboard/api/guilds/:gid/commands', guard, async (req, res) => {
-    const st = await require('../utils/guildSettings').getGuildSettings(req.params.gid).catch(() => ({}));
+    const st = await require('../utils/guildSettings').getGuildSettings(req.params.gid, { strict: true }).catch(() => null);
+    if (!st) return res.status(503).json({ error: 'Không đọc được cài đặt lệnh.' });
     const off = new Set(Array.isArray(st?.disabledCommands) ? st.disabledCommands : []);
     const list = [...client.commands.values()]
       .map((c) => ({ name: c.data.name, description: c.data.description, group: c.group === 'music' ? 'nhạc' : c.group || 'khác', enabled: !off.has(c.data.name) }))
@@ -1583,17 +1599,27 @@ function mount(app) {
 
   app.put('/dashboard/api/guilds/:gid/commands', guard, async (req, res) => {
     const valid = new Set([...client.commands.values()].map((c) => c.data.name));
-    const disabled = Array.isArray(req.body?.disabled) ? req.body.disabled.filter((n) => valid.has(n)).slice(0, 100) : [];
-    await require('../utils/guildSettings').saveGuildSettings(req.params.gid, { disabledCommands: disabled });
-    res.json({ ok: true });
+    if (!Array.isArray(req.body?.disabled)) return res.status(400).json({ error: 'Thiếu danh sách lệnh.' });
+    const disabled = [...new Set(req.body.disabled.filter((n) => valid.has(n)))];
+    try {
+      await require('../utils/guildSettings').saveGuildSettings(req.params.gid, { disabledCommands: disabled });
+      res.json({ ok: true });
+    } catch {
+      res.status(503).json({ error: 'Không lưu được danh sách lệnh.' });
+    }
+  });
+
+  // Các phông chữ đã dùng để vẽ thẻ nhạc, phục vụ trực tiếp từ bot.
+  app.get('/dashboard/fonts/:name', (req,res) => {
+    if (!['Inter.ttf','InterBold.ttf','Barlow.ttf'].includes(req.params.name)) return res.sendStatus(404);
+    res.sendFile(path.join(__dirname,'../../assets/music',req.params.name),{maxAge:'7d'});
   });
 
   // --- Pages ---
   app.get('/dashboard', (req, res) => {
     if (!req.session?.user) {
-      const cfg = require('../config');
-      const invite = cfg.clientId ? `https://discord.com/oauth2/authorize?client_id=${cfg.clientId}&permissions=8&scope=bot%20applications.commands` : null;
-      return res.send(views.landing(invite));
+      if (req.query.open === '1') return res.redirect('/dashboard/login');
+      return res.send(views.landing());
     }
     res.send(views.home(req.session.user));
   });
@@ -1608,8 +1634,9 @@ function mount(app) {
       return res.sendFile(path.join(__dirname, '..', '..', 'assets', 'raptor-logo.jpg'));
     }
   });
-  app.get('/dashboard/:gid', (req, res) => {
-    if (!req.session?.user) return res.redirect('/dashboard');
+  app.get('/dashboard/:gid', async (req, res) => {
+    const allowed = req.session?.user?.guilds?.some(g => g.id === req.params.gid && canManage(g));
+    if (!allowed || !(await botInGuild(req.params.gid))) return res.redirect('/dashboard');
     res.send(views.guild(req.params.gid, req.session.user));
   });
 

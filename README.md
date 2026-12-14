@@ -2,7 +2,15 @@
 
 Bot hoàn chỉnh, chạy 24/24, lệnh slash `/`, dễ thêm chức năng mới.
 
-## RAPTOR 1.0.23 · Dashboard và bảng chọn role
+## RAPTOR 1.0.24 · Trang chủ và Dashboard
+
+- Tại `/`, chọn một trong năm cảnh để đổi nền trang giới thiệu. Lựa chọn này chỉ có tác dụng trên trang đang mở. Giao diện bảng nhạc và bảng vai trò trong Discord vẫn được chọn riêng.
+- Bấm **Mở Dashboard** để đăng nhập nếu cần. Tại `/dashboard`, lọc **Đã có bot** hoặc **Chưa mời**. Nút **Mời bot** mở Discord ở tab mới và chọn sẵn server. Kiểm tra quyền trước khi xác nhận. Trở về trang chọn server để quản lý sau khi mời.
+- Trong server, nhấn **Ctrl + K** hoặc **⌘ + K** rồi gõ `chao mung`, `nhac`, `role` hoặc `xp`. Dùng phím mũi tên và Enter để mở, Esc để đóng. Trên điện thoại, ô tìm kiếm và nút mở menu nằm cùng một hàng.
+- **Tổng quan** hiển thị trạng thái bot tại lần tải gần nhất. Nút làm mới chỉ cập nhật số liệu. Các công tắc nhanh lưu ngay, không lưu kèm nội dung đang soạn ở mục khác.
+- **Quản lý lệnh** cho phép tìm theo tên, nhóm và mô tả. Bấm **Lưu** để áp dụng mọi lựa chọn, kể cả lệnh đang bị bộ lọc ẩn.
+
+## Soạn tin và bảng chọn vai trò
 
 - Trong **Chào mừng**, chọn kênh, viết nội dung rồi mở **Logo, ảnh lớn và màu viền**. Dán link ảnh trực tiếp, ưu tiên HTTPS có thể xem công khai, vào **Logo góc phải** hoặc **Ảnh lớn**. Logo chỉ thay hình nhỏ trong tin nhắn. Đổi ảnh đại diện của bot là thao tác riêng của chủ bot, áp dụng cho mọi server.
 - Chọn **Viền hồng + dải cầu vồng** để thử kiểu lời chào gọn. Mẫu này tắt thẻ tự vẽ, bật dải màu và thêm 🔥, ✅ nếu chưa có cảm xúc. Ảnh lớn thay dải màu. Các nút biến như `{member}`, `{count}`, `{role}` chèn nội dung tại con trỏ. Để trống lời chào để dùng mẫu có sẵn.

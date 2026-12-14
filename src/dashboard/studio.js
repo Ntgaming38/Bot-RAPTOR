@@ -31,7 +31,7 @@ function mountStudio($,templates,describe,ordinal,validImage,appearance,previews
     set:['Cài đặt','Tùy chỉnh server, chọn kênh nổi bật, quản lý bản sao lưu và nguồn video.'],
   };
   const synonyms={w:'welcome wellcome lời chào',g:'goodbye good bye tạm biệt',r:'role phân quyền',
-    s:'thông báo trạng thái',x:'xp level xếp hạng',set:'video tiktok sao lưu lọc link starboard',
+    am:'anti raid antiraid bộ lọc kiểm duyệt tự động',s:'thông báo trạng thái',x:'xp level xếp hạng',set:'video tiktok sao lưu lọc link starboard',
     embed:'tin nhắn ảnh logo',u:'music âm nhạc',o:'log',t:'hỗ trợ ticket'};
   for(const [id,[name]] of Object.entries(guides)) {
     const link=$('t-'+id);
@@ -46,6 +46,7 @@ function mountStudio($,templates,describe,ordinal,validImage,appearance,previews
   main.querySelector('.pagehead').after(bar);
   function navigate() {
     const active=document.querySelector('.side .nav.on')?.id?.slice(2) || 'ov';
+    main.querySelector('.pagehead').hidden=active==='ov';
     const [title,note]=guides[active] || guides.ov;
     main.querySelector('.pagehead h1').textContent=title;
     main.querySelector('.pagehead p').textContent=note;
@@ -167,7 +168,7 @@ function mountStudio($,templates,describe,ordinal,validImage,appearance,previews
     const el=document.createElement('div');el.className='impact';
     const label=document.createElement('b');label.textContent='Khi áp dụng   ·   ';
     const text=document.createElement('span');el.append(label,text);
-    if(id==='nk-save')$(id).parentElement.after(el);
+    if(id==='nk-save' || id==='cmd-save')$(id).parentElement.after(el);
     else if(id==='r-tmp-add')$(id).closest('.grid').before(el);
     else $(id).before(el);
     notes.push({el,text,read});

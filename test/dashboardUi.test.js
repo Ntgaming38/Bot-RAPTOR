@@ -8,7 +8,7 @@ const views = require('../src/dashboard/views');
 const guild = {id:'123',name:'RAPTOR',memberCount:186};
 const channelId='99';
 const logo='https://example.org/logo.jpg', banner='https://example.org/banner.webp';
-async function dashboard(t) {
+async function dashboard(t,options={}) {
   const writes=[], errors=[];
   const data = {
     meta:{guild,viewer:'Minh',channels:[{type:0,id:channelId,name:'welcome'}],
@@ -19,7 +19,13 @@ async function dashboard(t) {
     announce:{channelId,text:'Chào {server}\n---\n{members} thành viên'},stats:{boardChannelId:channelId},
     roleboards:[{id:'b1',name:'Games',itemCount:1}],
     'roleboards/b1':{id:'b1',name:'Games',channelId,theme:'arcade',items:[{roleId:'22',label:'DJ',note:'Chọn nhạc'}]},
-    temproles:[],commands:[],overview:{top:[],features:[],stats:{}},
+    temproles:[],commands:[
+      {name:'play',description:'Phát nhạc',group:'nhạc',enabled:true},
+      {name:'welcome',description:'Chào mừng',group:'Cộng đồng',enabled:false},
+    ],
+    overview:{guild,top:[],activity:[],bot:{ready:false,ping:36},toggles:{
+      leveling:true,voicexp:true,starboard:false,antiraid:false,
+    }},
     music:{musicTheme:'tokyo',queue:[],volume:75,playing:false,health:{}},
     'embed/templates':{templates:[{name:'Mẫu',data:{title:'Đã lưu',image:banner}}]},
   };
@@ -33,6 +39,7 @@ async function dashboard(t) {
       };
       w.fetch=async(path,opts={})=>{
         const key=path.split('/123/').pop();
+        if(options.fail===key)return Response.json({error:'Unavailable'},{status:503});
         if(!opts.method || opts.method==='GET')return Response.json(data[key]||{});
         const body=opts.body?JSON.parse(opts.body):{};
         writes.push({key,body});
@@ -54,7 +61,7 @@ async function dashboard(t) {
   assert.doesNotMatch($('toast').textContent,/Lỗi tải|Chưa tải/);
   const check=()=>{assert.deepEqual(errors,[]);assert.equal($('errbox').textContent,'');};
   check();
-  return {doc,$,click,input,writes,check};
+  return {doc,$,click,input,writes,check,data};
 }
 
 test('Dashboard renders 19 categories and 18 previews without sending messages',async t=>{
@@ -211,4 +218,122 @@ test('Server chooser shows avatar drafts without submitting profile changes',asy
   assert.ok(doc.getElementById('list').textContent.includes('RAPTOR'));
   assert.equal(requests.every(m=>m==='GET'),true);
   assert.deepEqual(errors,[]);
+});
+
+
+test('Landing offers five switchable scenes without changing server settings',t=>{
+  const dom=new JSDOM(views.landing('https://discord.com/oauth2/authorize?client_id=123&permissions=8'),{
+    url:'https://example.org/',runScripts:'dangerously',
+  });
+  t.after(()=>dom.window.close());
+  const doc=dom.window.document;
+  assert.equal(doc.querySelector('.actions .ghost').getAttribute('href'),'/dashboard?open=1');
+  assert.equal(doc.querySelectorAll('[data-bg]').length,5);
+  doc.getElementById('back').click();
+  assert.equal(doc.querySelector('.scene').dataset.scene,'gaming');
+  doc.getElementById('next').click();
+  assert.equal(doc.querySelector('.scene').dataset.scene,'arcade');
+  doc.querySelector('[data-bg=rain]').click();
+  assert.equal(doc.querySelector('#scene-name').textContent,'Tokyo Rain');
+  assert.equal(doc.querySelectorAll('[data-bg][aria-pressed=true]').length,1);
+});
+
+test('Server filters route to either a guild or its Discord invitation, with literal guild names',async t=>{
+  const url='https://discord.com/oauth2/authorize?guild_id=456';
+  const guilds=[{...guild,bot:true},{id:'456',name:'Đêm <b>Tokyo</b>',bot:false,inviteUrl:url}];
+  const dom=new JSDOM(views.home({username:'Minh'}),{
+    url:'http://localhost/dashboard',runScripts:'dangerously',beforeParse(w){
+      w.fetch=async path=>Response.json(path.endsWith('/me')?{guilds}:{},{status:path.endsWith('/me')?200:403});
+    },
+  });
+  t.after(()=>dom.window.close());
+  const w=dom.window,doc=w.document;
+  await flush();
+  const results=()=>[...doc.querySelectorAll('#list a')].map(a=>a.getAttribute('href'));
+  assert.deepEqual(results(),['/dashboard/123',url]);
+  doc.querySelector('[data-filter="out"]').click();
+  assert.deepEqual(results(),[url]);
+  assert.match(doc.querySelector('#list').textContent,/Đêm <b>Tokyo<\/b>/);
+  doc.querySelector('[data-filter=all]').click();
+  const field=doc.getElementById('guild-search');
+  field.value='dem';
+  field.dispatchEvent(new w.Event('input'));
+  assert.deepEqual(results(),[url]);
+});
+
+test('Keyboard search and drawer navigate without saving data',async t=>{
+  const {doc,$,click,input,writes,check}=await dashboard(t);
+  const key=(target,key,opts)=>target.dispatchEvent(new doc.defaultView.KeyboardEvent('keydown',{key,bubbles:true,...opts}));
+  await click('mbar-btn');
+  assert.equal($('mbar-btn').getAttribute('aria-expanded'),'true');
+  key(doc,'Escape');
+  assert.equal($('mbar-btn').getAttribute('aria-expanded'),'false');
+  key(doc,'k',{ctrlKey:true});
+  assert.equal(doc.activeElement,$('nav-search'));
+  await input('nav-search','chao mung');
+  assert.equal($('jump-list').firstChild.id,'jump-t-w');
+  key($('nav-search'),'Enter');
+  assert.equal($('t-w').getAttribute('aria-current'),'page');
+  assert.equal($('jump-list').hidden,true);
+  doc.querySelector('#ov-links [data-t="t-r"]').click();
+  await flush();
+  assert.equal($('t-r').getAttribute('aria-current'),'page');
+  await click('rail-btn');
+  assert.equal($('layout').classList.contains('rail'),true);
+  assert.deepEqual(writes,[]);
+  check();
+});
+
+test('Overview uses bot readiness and syncs only the saved switches in both directions',async t=>{
+  const opts={};
+  const {$,data,click,input,writes,check}=await dashboard(t,opts);
+  const state=key=>$('ov-'+key).getAttribute('aria-checked');
+  assert.equal($('ov-ready').textContent,'Bot chưa sẵn sàng');
+  assert.equal($('ov-ping').textContent,'');
+  data.overview.bot.ready=true;
+  await click('ov-refresh');
+  assert.equal($('ov-ready').textContent,'Bot trực tuyến');
+  assert.equal($('ov-ping').textContent,'36 ms');
+  await input('w-title','Bản nháp');
+  for(const [key,field,expected] of [['leveling','x-on','0'],['voicexp','x-vc-on','0'],['starboard','sb-on',true],['antiraid','ar-on',true]]){
+    await click('ov-'+key);
+    const value=typeof expected==='boolean'?$(field).checked:$(field).value;
+    assert.equal(value,expected);
+    assert.equal(state(key),String(expected===true));
+    assert.deepEqual(writes.at(-1),{key:'overview/toggles',body:{key,value:expected===true}});
+  }
+  await input('x-on','1');
+  await click('x-save');
+  assert.equal(state('leveling'),'true');
+  assert.equal(state('starboard'),'true');
+  assert.equal($('w-title').value,'Bản nháp');
+  opts.fail='overview/toggles';
+  await click('ov-leveling');
+  assert.equal(state('leveling'),'true');
+  assert.equal($('x-on').value,'1');
+  assert.equal($('ov-leveling').disabled,false);
+  check();
+});
+
+test('Command editor blocks an empty save on failed loading and retains filtered drafts',async t=>{
+  const opts={fail:'commands'};
+  const {doc,$,click,input,writes,check}=await dashboard(t,opts);
+  await click('t-cmd');
+  assert.equal($('cmd-save').disabled,true);
+  assert.equal(doc.querySelector('.command-tools .impact'),null);
+  await click('cmd-save');
+  assert.deepEqual(writes,[]);
+  delete opts.fail;
+  doc.querySelector('#cmd-result button').click();
+  await flush();
+  assert.equal($('cmd-save').disabled,false);
+  doc.querySelector('[data-n=play]').click();
+  await input('cmd-search','chao mung');
+  assert.equal(doc.querySelector('[data-n=play]').closest('label').hidden,true);
+  assert.equal(doc.querySelector('[data-n=welcome]').closest('label').hidden,false);
+  await click('t-ov');
+  await click('t-cmd');
+  await click('cmd-save');
+  assert.deepEqual(writes,[{key:'commands',body:{disabled:['play','welcome']}}]);
+  check();
 });

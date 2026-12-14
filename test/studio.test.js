@@ -188,3 +188,74 @@ test('Dashboard routes persist styles separately, validate links and send only o
   await call('goodbye',{look:{}});
   assert.ok(!(await call('goodbye')).look);
 });
+
+
+test('Website serves fonts and scenes, guards pages and preserves 100+ valid command choices',async t=>{
+  const dash=require('../src/dashboard');
+  const config=require('../src/config');
+  const originalId=config.clientId;
+  config.clientId='987';
+  const app=express(), gs=require('../src/utils/guildSettings');
+  let ready=true,failed=false;
+  let saved={starboard:{enabled:false,emoji:'★',channelId:'99'}};
+  t.mock.method(gs,'getGuildSettings',async(gid,opts)=>{
+    assert.equal(opts.strict,true);
+    if(failed)throw Error('unavailable');
+    return saved;
+  });
+  t.mock.method(gs,'saveGuildSettings',async(gid,patch)=>{saved={...saved,...patch};});
+  t.mock.method(require('../src/utils/tickets'),'listTickets',async()=>({}));
+  t.mock.method(role,'listBoards',async()=>[]);
+  t.mock.method(require('../src/utils/levels'),'getLeaderboard',async()=>[]);
+  t.mock.method(require('../src/utils/activity'),'list',async()=>[]);
+  const g={...guild,channels:{fetch:async()=>new Map()},roles:{fetch:async()=>new Map()},members:{}};
+  const names=Array.from({length:121},(_,i)=>'cmd'+i);
+  dash.setClient({isReady:()=>ready,guilds:{
+    cache:new Map([[g.id,g]]),fetch:async id=>id===g.id?g:null,
+  },commands:new Map(names.map(name=>[name,{data:{name}}]))});
+  t.after(()=>{dash.setClient(null);config.clientId=originalId;});
+  app.use((req,res,next)=>{
+    if(!req.query.guest)req.session={user:{id:'12345',username:'Minh',
+      guilds:[{id:g.id,permissions:'32'},{id:'456',permissions:'32'}]}};
+    next();
+  });
+  dash.mount(app);
+  const server=app.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  t.after(()=>{server.closeAllConnections();server.close();});
+  const request=(path,body,method='PUT')=>fetch('http://127.0.0.1:'+server.address().port+'/dashboard'+path,{
+    redirect:'manual',method:body?method:'GET',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),
+  });
+  assert.equal((await request('?open=1&guest=1')).headers.get('location'),'/dashboard/login');
+  assert.equal((await request('/123')).status,200);
+  for(const path of ['/456','/777','/123?guest=1'])assert.equal((await request(path)).headers.get('location'),'/dashboard');
+  const me=await (await request('/api/me')).json();
+  assert.equal(me.guilds[0].bot,true);
+  assert.equal(me.guilds[0].inviteUrl,null);
+  const invite=new URL(me.guilds[1].inviteUrl);
+  assert.equal(invite.hostname,'discord.com');
+  assert.equal(invite.searchParams.get('guild_id'),'456');
+  assert.equal(invite.searchParams.get('disable_guild_select'),'true');
+  assert.equal(invite.searchParams.get('client_id'),'987');
+  assert.equal((await request('/fonts/invalid.ttf')).status,404);
+  for(const asset of ['fonts/Inter.ttf','fonts/InterBold.ttf','fonts/Barlow.ttf',
+    'music-art/arcade','music-art/rain','music-art/tokyo','music-art/sakura','music-art/gaming']){
+    const r=await request('/'+asset);
+    assert.equal(r.status,200,asset);
+    assert.ok((await r.arrayBuffer()).byteLength>1024);
+  }
+  const root='/api/guilds/123/';
+  for(ready of [true,false])assert.equal((await (await request(root+'overview')).json()).bot.ready,ready);
+  const toggle=body=>request(root+'overview/toggles',body,'POST');
+  assert.equal((await toggle({key:'starboard',value:'false'})).status,400);
+  assert.equal((await toggle({key:'starboard',value:true})).status,200);
+  assert.deepEqual(saved.starboard,{enabled:true,emoji:'★',channelId:'99'});
+  assert.equal((await request(root+'commands',{disabled:[...names,'cmd1','unknown']})).status,200);
+  assert.deepEqual(saved.disabledCommands,names);
+  assert.equal((await request(root+'commands',{})).status,400);
+  failed=true;
+  assert.equal((await request(root+'commands')).status,503);
+  assert.equal((await toggle({key:'starboard',value:false})).status,503);
+  assert.equal(saved.starboard.enabled,true);
+  assert.deepEqual(saved.disabledCommands,names);
+});

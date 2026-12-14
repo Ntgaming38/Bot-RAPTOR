@@ -1,0 +1,67 @@
+.landing{--bg:#090a13;--paper:#131522;--line:#27283b}
+.band{width:min(1220px,89%);margin:auto}
+.front-nav{border-bottom:1px solid #ffffff12;background:#0a0a14}
+.front-nav .band,footer.band{display:flex;align-items:center;gap:30px;min-height:76px}
+.front-nav nav{display:flex;gap:36px;margin:auto;color:#c2c1d8;font-weight:500}
+.front-nav nav a:hover,footer a:hover{color:#8bf7ff}
+.front-nav .btn{background:#191929;color:#eeeaff;border-color:#393651;font-size:13px}
+.scene{position:relative;isolation:isolate;background:#090a13}
+.city,.scene:after{content:"";position:absolute;inset:0;z-index:-1}
+.city{background:url(/dashboard/music-art/arcade) right 45% / cover no-repeat}
+.scene[data-scene=rain] .city{background-position:74% 45%}
+.scene:after{background:linear-gradient(0deg,#090a13 0%,#090a1330 23%,transparent 50%),linear-gradient(90deg,#090a13 1%,#0b0b1afc 23%,#101026e3 37%,#130d2688 51%,#100d2208 75%)}
+.scene .band{position:relative;display:flex;align-items:center;min-height:clamp(495px,39vw,650px);padding:45px 0 65px}
+.intro{width:54%;text-shadow:0 2px 20px #09091c}
+.edition{display:flex;align-items:center;gap:13px;color:#97f4ff;font-size:11px;letter-spacing:.22em;font-weight:700}
+.edition i{display:block;width:30px;height:2px;background:#62f6ff;box-shadow:0 0 11px #41cfff}
+.edition b{color:#a88cff}
+.intro h1{font:900 clamp(90px,9.4vw,151px)/1 Barlow,sans-serif;letter-spacing:-.02em;transform:skew(-10deg);display:flex;align-items:center;width:max-content;margin:5px 0 13px -2px;background:linear-gradient(175deg,#fff 40%,#cbb8ff 93%);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none}
+.intro h1 span{margin:7px 0 0 .18em;width:.08em;height:.65em;background:#80edff;box-shadow:.12em 0 #a083ff,.24em 0 #ff73ce;transform:skew(-8deg)}
+.intro h2{font-size:clamp(22px,2.12vw,33px);letter-spacing:-.045em;line-height:1.3}
+.intro p{max-width:485px;color:#cecedd;font-size:clamp(15px,1.15vw,18px);line-height:1.65;margin:13px 0 26px}
+.actions{display:flex;flex-wrap:wrap;gap:12px}
+.actions .btn,.begin .btn{padding:14px 21px;border-radius:12px;font-size:15px;font-weight:700;text-shadow:none}
+.actions .ghost{background:#18182deb;border-color:#ffffff32}
+.actions .add,.begin .btn{background:linear-gradient(115deg,#8862fa,#6947eb);box-shadow:0 6px 30px #6436df47}
+.actions .ico{width:22px;height:22px}
+.scene-controls{position:absolute;bottom:32px;right:0;display:flex;align-items:center;gap:9px;text-shadow:0 2px 12px #03030a}
+.scene-controls span{font-size:13px;font-weight:bold;letter-spacing:.02em;margin-right:7px}
+.scene-controls .square{border-radius:50%;background:#141327ae;border-color:#ffffff3d;backdrop-filter:blur(16px)}
+.scene-controls .square:hover{background:#693fed}
+.scene-list{position:relative;display:flex;gap:14px;padding:4px 0;scroll-margin-top:65vh}
+.scene-list button{position:relative;isolation:isolate;flex:1 1 20%;aspect-ratio:2.12;padding:13px;justify-content:flex-start;align-items:end;overflow:hidden;background:#161525;border-radius:13px;border:1px solid #ffffff17;transition:transform .2s}
+.scene-list img,.scene-list button:before{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:78% center;z-index:-2}
+.scene-list button:before{content:"";z-index:-1;background:linear-gradient(transparent 28%,#0c0d1ceb)}
+.scene-list [aria-pressed=true]{border-color:#a493ff;box-shadow:0 0 0 1px #a493ff}
+.scene-list button:hover{transform:translateY(-2px)}
+.scene-list [aria-pressed=true]:after{content:"";position:absolute;top:12px;right:12px;background:#84fffb;width:7px;height:7px;border-radius:100%;box-shadow:0 0 9px #29e6ff}
+.explore{padding:54px 0 60px;scroll-margin-top:5px}
+.sect-title{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:23px}
+.sect-title h2,.begin h2{font-size:clamp(24px,2.3vw,33px);letter-spacing:-.045em}
+.sect-title span{color:var(--soft);font-size:13px}
+.features{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.features article{padding:23px;border-radius:17px;background:linear-gradient(120deg,#171827,#10101e);border:1px solid var(--line);display:flex;flex-direction:column}
+.features h3{font-size:19px;display:flex;align-items:center;gap:11px}
+.features .ico{color:var(--tone);width:24px;height:24px}
+.features article:nth-child(3n+2) .ico{color:var(--glow)}
+.features article:nth-child(3n) .ico{color:var(--pink)}
+.features p,.begin ol{line-height:1.75;color:#b7bed4;margin:14px 0 18px;flex:1}
+.features code{display:inline-block;background:#282342;border-radius:6px;color:#d2bcff;font-size:12px;padding:4px 8px;margin:4px 6px 0 0}
+.begin{background:linear-gradient(90deg,#151425 20%,#151425ed 44%,#15142516),url(/dashboard/music-art/tokyo) center/cover;border:1px solid #41355f;border-radius:18px;padding:40px}
+.begin ol{padding-left:20px;color:#e1e2ef}
+footer.band{color:var(--soft);font-size:13px;padding:36px 0}
+footer.band .brand{margin-right:auto;color:white}
+@media(max-width:950px){.features{grid-template-columns:1fr 1fr}.intro{width:61%}.scene-list{overflow:auto;scrollbar-width:none;gap:11px;padding:3px}.scene-list button{min-width:168px;font-size:13px}.actions .btn{padding:12px 14px;font-size:14px}.front-nav nav{gap:18px}}
+@media(max-width:760px){
+  .front-nav .band{min-height:66px;justify-content:space-between}.front-nav nav{display:none}
+  .band{width:90%}.front-nav .btn{padding:9px 12px}.scene .band{min-height:auto;padding:clamp(210px,57vw,325px) 0 24px}
+  .city{bottom:auto;height:clamp(288px,75vw,405px);background-position:right center}
+  .scene:after{bottom:auto;height:clamp(290px,75vw,405px);background:linear-gradient(0deg,#090a13 0%,#090a13b3 22%,transparent 58%)}
+  .intro{width:100%}.intro h1{font-size:clamp(68px,20vw,96px);margin:5px 0 8px}.intro h2{font-size:clamp(19px,5.25vw,27px)}.intro p{font-size:14px;margin:9px 0 20px;max-width:100%}
+  .edition{font-size:10px;gap:8px;letter-spacing:.14em}.scene-controls{top:14px;bottom:auto}.scene-controls span{display:none}.scene-controls .square{width:34px;height:34px}
+  .actions{gap:8px}.actions .btn{padding:13px 5px;font-size:13px;gap:6px;flex:1 1 140px}.actions .ico{width:17px;height:17px}
+  .scene-list{width:95%;margin-left:auto;margin-right:0;scroll-margin-top:66vh}.scene-list button{min-width:149px;padding:9px}
+  .explore{padding:32px 0}.sect-title{margin-bottom:15px}.begin{padding:24px;background-image:linear-gradient(#131528db,#131528db),url(/dashboard/music-art/tokyo)}footer.band{gap:15px;font-size:12px}footer .brand b{display:none}
+}
+@media(max-width:580px){.features{grid-template-columns:1fr;gap:10px}.features article{padding:18px}.features p{margin:9px 0}}
+@media(max-width:355px){.actions .btn{font-size:12px;padding-inline:3px}.actions .btn svg{width:15px}.actions .btn.add svg{display:none}}

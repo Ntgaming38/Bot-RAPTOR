@@ -6,8 +6,7 @@ function startKeepAlive() {
   app.get('/', (req, res) => {
     try {
       const views = require('./dashboard/views');
-      const invite = config.clientId ? `https://discord.com/oauth2/authorize?client_id=${config.clientId}&permissions=8&scope=bot%20applications.commands` : null;
-      res.send(views.landing(invite));
+      res.send(views.landing());
     } catch {
       res.send('🤖 Bot đang online 24/24!');
     }

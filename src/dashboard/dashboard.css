@@ -1,0 +1,205 @@
+/* Điều hướng và vùng làm việc */
+.layout{--rail:226px;--pad:clamp(20px,2.5vw,40px);--blue:#84bcff;--gold:#ffcc83;--cyan:var(--glow);min-height:100vh}
+.light .layout{--blue:#2e66bd;--gold:#a8640a}
+#sidewrap,.topbar{background:var(--surface)}
+#sidewrap{position:fixed;inset:0 auto 0 0;width:var(--rail);z-index:51;border-right:1px solid var(--line)}
+.side{height:100%;display:flex;flex-direction:column}
+.side-title,.account,.topbar,.server-link,.command-tools{display:flex;align-items:center;gap:12px}
+.side-title{min-height:69px;padding:0 21px;justify-content:space-between}
+.side nav{overflow:auto;overscroll-behavior:contain;flex:1;scrollbar-width:thin;scrollbar-color:var(--line) transparent;padding:12px}
+.glabel{color:var(--soft);font-weight:600;text-transform:uppercase;font-size:10px;letter-spacing:.15em;margin:18px 13px 7px}
+.side .nav,#jump-list button{display:flex;width:100%;align-items:center;justify-content:flex-start;gap:12px;background:none;color:var(--soft);font-size:13px;font-weight:500;min-height:38px;padding:8px 13px;margin:1px 0;border:0;border-radius:9px}
+.side .nav:hover,#jump-list button[aria-selected=true],#jump-list button:hover{background:var(--selected);color:var(--txt)}
+.side .nav.on{color:var(--txt);font-weight:bold;background:linear-gradient(100deg,#805cff43,#935af81c);box-shadow:inset 3px 0 #9474ff}
+.side .nav.on svg,.side .nav:hover svg,#jump-list button svg{color:var(--tone)}
+.account{padding:15px 18px;font-size:13px;border-top:1px solid var(--line)}
+.account .avatar,.event span,.metric span,.rank span{display:grid;place-items:center;color:var(--c,var(--tone));background:color-mix(in srgb,currentColor 12%,transparent);width:35px;height:35px;border-radius:11px;flex-shrink:0}
+.avatar img{width:100%;border-radius:inherit}
+.account div{min-width:0}
+.account small{display:block;color:var(--soft);font-size:11px}
+.account a{margin-left:auto;color:var(--soft)}
+.account a:hover{color:var(--pink)}
+.mainwrap{margin-left:var(--rail)}
+.topbar{position:sticky;top:0;z-index:30;min-height:69px;padding:10px var(--pad);border-bottom:1px solid var(--line)}
+.topbar .square{background:transparent;color:var(--soft);border-color:transparent}
+.topbar .square:hover{color:var(--txt);background:var(--selected)}
+#rail-btn,#mbar-btn{margin-left:-10px}
+.server-link{gap:10px;color:var(--txt);min-width:0;font-weight:600}
+#srv-chip,.account b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.server-link svg{width:16px;color:var(--soft)}
+.server-link:hover svg{color:var(--tone)}
+.open-discord{font-size:13px;padding:9px 14px}
+.open-discord svg{color:var(--tone)}
+.jump{margin-left:auto;position:relative;width:min(30vw,370px)}
+.jump .search{background:var(--paper)}
+.jump kbd{white-space:nowrap;color:var(--soft);font:11px Inter,sans-serif;border:1px solid var(--line);background:var(--surface);border-radius:5px;padding:2px 6px}
+#jump-list{position:absolute;top:calc(100% + 8px);right:0;min-width:100%;width:max-content;padding:6px;background:var(--paper);box-shadow:0 16px 36px #02031445;border:1px solid var(--line);border-radius:13px;max-height:min(50vh,370px);overflow:auto;overscroll-behavior:contain}
+#jump-list p{padding:12px}
+#close-side,#mbar-btn,.scrim{display:none}
+#main{max-width:1400px;padding:24px var(--pad) 64px;margin:0 auto}
+.studio .grid>*,.studio .mainwrap,.studio main,.studio .row>*{min-width:0;max-width:100%}
+.pagehead,.server-hero{position:relative;isolation:isolate;border-radius:19px;color:white;overflow:hidden;background:#110f28}
+.pagehead:before,.server-hero:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(95deg,#13122d 8%,#17132ff0 31%,#181536bb 54%,#130d2d15),url(/dashboard/music-art/tokyo) 50% 53%/cover}
+.pagehead:after,.server-hero:after{content:"";position:absolute;pointer-events:none;inset:0;box-shadow:inset 0 0 0 1px #aea1ff35;border-radius:inherit}
+.pagehead{padding:23px 27px}
+#page-server{display:none}
+.pagehead h1{letter-spacing:-.03em;font-size:clamp(23px,2.4vw,30px)}
+.pagehead p{font-size:13px;margin-top:5px;color:#e2e1f8;max-width:min(70%,640px)}
+.command-tools{position:sticky;top:69px;z-index:4;background:var(--paper);padding:8px 0;justify-content:space-between}
+#p-cmd .command-tools .search{flex:1;max-width:500px}
+#p-cmd .command-tools #cmd-search{border:0;padding:9px 0;background:transparent;outline:none}
+#p-cmd .command-tools button{margin:0;flex:none}
+#cmd-list h2{font-size:13px;margin:22px 0 8px;text-transform:uppercase;letter-spacing:.08em;color:var(--tone)}
+#cmd-list label{display:grid;align-items:center;grid-template-columns:18px minmax(120px,20%) 1fr;gap:10px;padding:10px;margin:0;cursor:pointer;border-bottom:1px solid var(--line)}
+#cmd-list label:hover{background:var(--surface)}
+#cmd-list label:has(input:not(:checked)) b{color:var(--soft);text-decoration:line-through}
+
+/* Tổng quan */
+.server-hero{padding:clamp(23px,3vw,43px) clamp(24px,3vw,44px)}
+.server-hero:before{background:linear-gradient(90deg,#12112c 2%,#151435e6 28%,#15183261 54%,#0323330a 78%),url(/dashboard/music-art/rain) center 47%/cover}
+.kicker{display:flex;gap:9px;font-size:10px;line-height:18px;color:#87f8f2;align-items:center;font-weight:bold;letter-spacing:.18em}
+.kicker svg{width:16px}
+.server-hero h1{font-size:clamp(32px,3.5vw,51px);max-width:70%;line-height:1.18;letter-spacing:-.045em;margin:12px 0 17px;text-shadow:0 2px 14px #14102460}
+.live{display:flex;align-items:center;gap:13px;font-size:12px;color:#e3e4f8}
+#ov-ready{display:flex;gap:8px;align-items:center;font-weight:600}
+#ov-ready:before{content:"";color:#ffd478;width:8px;height:8px;background:currentColor;box-shadow:0 0 9px currentColor;border-radius:50%}
+#ov-ready[data-state=ready]:before{color:#5ff3b5}
+.live span:empty{display:none}
+.live span+span{border-left:1px solid #ffffff40;padding-left:13px}
+#ov-refresh{position:absolute;right:20px;top:20px;background:#0c0b1e99;color:white;border-color:#ffffff40}
+#ov-error{color:var(--pink);padding-top:16px}
+#ov-body,.overview-grid,#ov-links{display:grid;gap:16px;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:18px}
+.metric,.panel,#ov-links button{background:var(--paper);border-radius:15px;border:1px solid var(--line);min-width:0}
+.metric{display:flex;gap:15px;align-items:center;color:var(--soft);font-size:13px;padding:19px clamp(16px,1.6vw,25px)}
+.metric span{width:46px;height:46px;border-radius:14px}
+.metric svg{width:23px;height:23px}
+.metric b{display:block;color:var(--txt);font-size:25px;line-height:1.25;letter-spacing:-.04em}
+.metric:nth-child(2),#ov-links button:is(:nth-child(2),:nth-child(5)),.event:nth-child(3n+1){--c:var(--cyan)}
+.metric:nth-child(3),#ov-links button:is(:nth-child(3),:nth-child(8)),.event:nth-child(3n){--c:var(--blue)}
+.metric:nth-child(4),#ov-links button:nth-child(7){--c:var(--gold)}
+#ov-links button:is(:nth-child(1),:nth-child(6)){--c:var(--pink)}
+.fast{margin:25px 0}
+#p-ov h2{display:flex;align-items:center;gap:9px;font-size:17px;letter-spacing:-.02em}
+#p-ov h2 svg{color:var(--tone)}
+#ov-links{grid-template-columns:repeat(8,minmax(0,1fr));margin-top:12px;gap:10px}
+#ov-links button{flex-direction:column;color:var(--txt);padding:16px 4px;font-size:12px;border-radius:13px}
+#ov-links button svg{color:var(--c,var(--tone));width:22px;height:22px}
+#ov-links button:hover{border-color:var(--c,var(--tone));background:var(--surface)}
+.overview-grid{grid-template-columns:1.3fr 1fr;align-items:start;gap:18px}
+.panel{padding:20px 23px}
+.panel h2{margin-bottom:13px}
+.event,.rank,#ov-toggles button,#ov-status p{display:flex;align-items:center;gap:12px;padding:12px 0;font-size:13px}
+.event+.event,.rank+.rank,#ov-toggles button+button{border-top:1px solid var(--line)}
+.event time,.rank small{font-size:12px;margin-left:auto;color:var(--soft);white-space:nowrap}
+.rank small:first-child{margin:0}
+.rank img,.rank span{width:34px;height:34px;border-radius:50%}
+.rank div{flex:1}
+.rank progress{display:block;width:100%;height:5px;border:0;appearance:none;border-radius:5px;overflow:hidden;margin-top:8px;accent-color:var(--tone)}
+.rank progress::-webkit-progress-bar{background:var(--line)}
+.rank progress::-webkit-progress-value{background:linear-gradient(90deg,#906bfa,#63d4eb)}
+#ov-toggles button{width:100%;justify-content:space-between;text-align:left;background:none;color:var(--txt);border-radius:0;border-width:1px 0 0;padding:11px 0}
+#ov-toggles small{display:block;color:var(--soft);font-size:12px;font-weight:400;margin-top:3px}
+#ov-toggles i{display:block;position:relative;background:var(--soft);border-radius:15px;width:37px;height:22px;flex:none}
+#ov-toggles i:before{content:"";position:absolute;inset:3px auto auto 3px;transition:transform .15s;background:white;border-radius:50%;height:16px;width:16px}
+#ov-toggles [aria-checked=true] i{background:var(--pri)}
+#ov-toggles [aria-checked=true] i:before{transform:translateX(15px)}
+#ov-hint{font-size:12px;padding:10px 0 0}
+#ov-status p{color:var(--soft);padding:7px 0;justify-content:space-between}
+#ov-status b{color:var(--txt)}
+#ov-perms div{display:flex;flex-wrap:wrap;gap:9px 14px;font-size:12px}
+.has{color:var(--glow)}
+.missing{color:var(--pink)}
+#ov-restart{font-size:13px;width:100%}
+@media(min-width:901px){
+ .layout.rail{--rail:72px}
+ .rail :is(.account>div,.account .avatar,.brand b,.nav span){display:none}
+ .rail .nav,.rail .side-title,.rail .account{justify-content:center}
+ .rail .account a{margin:0}
+ .rail .glabel{height:1px;color:transparent;overflow:hidden;background:var(--line);margin:12px}
+}
+@media(min-width:901px) and (min-height:840px) and (max-height:1030px){
+ .side .nav{min-height:0;height:calc((100dvh - 232px)/20);margin:0;padding:5px 11px}
+ .side nav{padding-block:8px}
+ .glabel{margin:9px 11px 3px}
+ .account{padding-block:11px}
+}
+@media(max-width:1120px){
+ .layout{--rail:210px}
+ #ov-links{grid-template-columns:repeat(4,minmax(0,1fr))}
+ #ov-links button{flex-direction:row;padding:14px 5px}
+ .metric{padding:14px;gap:10px;font-size:12px}
+ .metric span{width:37px;height:37px}
+ .metric b{font-size:22px}
+ .panel{padding:17px}
+ .overview-grid{grid-template-columns:1.15fr 1fr}
+ .jump kbd{display:none}
+}
+@media(max-width:900px){
+ .layout{--rail:0px;--pad:18px}
+ #sidewrap{display:none;width:min(85%,290px)}
+ #mbar-btn,#close-side{display:inline-flex}
+ .opened #sidewrap,.opened #scrim{display:block}
+ .opened #scrim{position:fixed;inset:0;background:#04081bbd;z-index:50}
+ body:has(.opened){overflow:hidden}
+ #rail-btn{display:none}
+ .side .nav{min-height:43px;font-size:14px}
+ .topbar{min-height:62px;padding-block:8px;gap:8px}
+ .command-tools{top:62px}
+ .jump{width:min(33vw,330px)}
+ #main{padding-top:17px}
+}
+@media(max-width:740px){
+ .layout{--pad:15px}
+ .topbar .open-discord{padding:0;width:39px;height:39px}
+ .server-link,.open-discord span{display:none}
+ .jump{flex:1;min-width:0}
+ #jump-list{left:0;right:auto;max-width:calc(100vw - 85px)}
+ .jump .search{padding:0 10px;gap:7px}
+ .jump .search input{padding:8px 0}
+ .overview-grid{grid-template-columns:1fr}
+ #ov-body{gap:10px}
+ .metric{padding:11px}
+ .metric span{width:31px;height:31px;border-radius:9px}
+ .metric svg{width:18px;height:18px}
+ .metric b{font-size:20px}
+ .server-hero,.pagehead{padding:21px;border-radius:15px}
+ .server-hero h1{font-size:28px;max-width:82%}
+ #ov-refresh{right:12px;top:12px}
+ #page-server{display:block;width:fit-content;max-width:85%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-weight:600;color:#87f8f2;margin-bottom:3px}
+ .pagehead p{max-width:92%}
+ .pagehead:before{background-image:linear-gradient(90deg,#100e26fa,#181534db 64%,#14132f9c),url(/dashboard/music-art/tokyo)}
+ .fast{margin:20px 0}
+ #ov-links{gap:8px}
+ #ov-links button{flex-direction:column;padding:12px 3px;gap:6px}
+ #ov-links button svg{width:21px;height:21px}
+ #cmd-list label{grid-template-columns:18px 1fr;gap:4px 9px}
+ #cmd-list label span{grid-column:2}
+}
+@media(max-width:600px){
+ .layout{--pad:13px}
+ #main{padding-top:12px}
+ #ov-body{grid-template-columns:1fr 1fr;margin-top:12px}
+ .metric{padding:11px 14px;gap:12px}
+ .metric span{width:36px;height:36px}
+ #ov-links button{font-size:11px}
+ #ov-time{display:none}
+ .live{font-size:11px}
+ .server-hero{padding:22px 17px}
+ .server-hero:before{background-image:linear-gradient(90deg,#12112cef,#151435cb 38%,#15183233),url(/dashboard/music-art/rain);background-position:61% center}
+ .server-hero h1{font-size:clamp(21px,6.4vw,32px);margin:13px 0}
+ .kicker{font-size:9px;letter-spacing:.13em}
+ .event{display:grid;grid-template-columns:33px minmax(0,1fr);gap:3px 11px}
+ .event span{grid-row:1/3}
+ .event time{margin:0;font-size:11px}
+ .overview-grid{gap:12px}
+ .pagehead p{max-width:none}
+ #x-role-add{width:100%}
+ #layout.studio main .card :is(select,input:not([type=checkbox],[type=radio]),textarea){font-size:16px}
+}
+@media(max-width:380px){
+ .layout{--pad:11px}
+ #ov-links{gap:6px}
+ #ov-links button{font-size:10px}
+ .metric{padding:10px;gap:9px}
+ .jump .search svg{display:none}
+}
