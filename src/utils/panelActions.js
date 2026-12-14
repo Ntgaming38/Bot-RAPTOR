@@ -6,13 +6,13 @@ const flags = MessageFlags.Ephemeral;
 
 // Chỉ chuyển tiếp các thao tác đã khai báo. Lệnh quản trị có tham số đối
 // tượng/kênh/role dùng liên kết slash để Discord tự kiểm tra và nhập liệu.
-const direct = new Set(['pause', 'resume', 'queue', 'skip', 'shuffle', 'history', 'lyrics', 'nowplaying',
+const direct = new Set(['previous', 'pause', 'resume', 'queue', 'skip', 'shuffle', 'history', 'lyrics', 'nowplaying',
   'musiccheck', 'musicstats', 'botstatus', 'errorlog', 'diagnose', 'changelog',
   'rank', 'roll', 'quests', 'colors', 'uptime', 'ping', 'botinfo', 'serverinfo', 'userinfo', 'avatar']);
 const confirm = new Set(['disconnect', 'clearqueue']);
 const choices = new Set(['theme', 'radio', 'equalizer', 'autoplay', 'loop']);
 const subcommands = new Map([
-  ['favorite', ['add', 'list', 'remove']], ['playlist', ['list', 'save', 'play', 'delete']],
+  ['musicboard', ['setup', 'remove', 'status']], ['favorite', ['add', 'list', 'remove']], ['playlist', ['list', 'save', 'play', 'delete']],
   ['ai', ['status', 'on', 'off', 'reset']], ['leaderboard', ['show']],
 ]);
 const inputs = new Map([
@@ -79,8 +79,9 @@ function select(i, action, prompt, options) {
   return i.reply({ flags, content: prompt, components: [ui.menu(i.user.id, action, 'Chọn thao tác', options)] });
 }
 
-async function handle(i, client) {
-  const [, owner, event, target, param] = i.customId.split(':');
+async function handle(i, client, id = i.customId) {
+  const [, owner, event, target, param] = id.split(':');
+  if (event === 'deck') return require('../music/board').handle(i, client);
   const deny = () => i.reply({ flags, content: 'Thao tác không hợp lệ. Hãy mở /panel của bạn.' });
   if (owner !== i.user.id || !i.guildId) return deny();
   const value = i.values?.[0];
@@ -153,4 +154,4 @@ async function handle(i, client) {
   return usage(i, client, cmd);
 }
 
-module.exports = { handle };
+module.exports = { handle, run };

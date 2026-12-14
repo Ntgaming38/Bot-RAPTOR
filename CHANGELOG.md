@@ -4,6 +4,12 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.17 — 2026-12-14 · Bảng nhạc cố định
+
+- /musicboard setup đặt một bảng chung trong kênh văn bản, nhận tên hoặc link và phát kết quả đầu tiên. Dùng status để xem vị trí và remove để tắt. Kiểm tra AutoMod, lệnh bị tắt và kênh voice trước khi phát.
+- Khôi phục theo ID sau khi khởi động lại. Cập nhật khi đổi bài và mỗi 15 giây khi phát. Bốn hàng nút, menu nâng cao, /previous, âm lượng ±10 và thông tin hàng chờ. Các thao tác mở riêng theo từng người.
+- Kiểm chứng bằng npm test với hai yêu cầu tạo bảng cùng lúc, đọc lại bảng đã lưu, nút cũ, kênh khác và người chưa vào voice.
+
 ## 1.0.16 — 2026-12-14 · Bốn giao diện phòng nhạc
 
 - Bảng nhạc trước đây chỉ có chữ. Thêm /theme cho quản trị viên để chọn Galaxy Neon, RAPTOR Gaming, Tokyo Night (Shibuya hoặc Tokyo Rain) và Anime Sakura theo server.

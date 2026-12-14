@@ -46,6 +46,10 @@ module.exports = {
       ccHandled = await require('../utils/customCommands').handleMessage(message, st);
     } catch {}
 
+    if (!ccHandled && st?.musicBoardChannelId === message.channelId) {
+      ccHandled = await require('../music/board').request(message, st);
+    }
+
     // 1d) AI Chat: được tag @RAPTOR hoặc chat trong kênh AI chỉ định thì bot trả lời
     // (bỏ qua nếu tin nhắn vừa là lệnh tự tạo — tránh bot trả lời 2 lần)
     if (!ccHandled) {

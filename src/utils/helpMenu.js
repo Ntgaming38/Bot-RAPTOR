@@ -129,7 +129,10 @@ async function open(i, client, key = 'home', update = false) {
   const id = i.guildId + ':' + i.user.id;
   stopLive(id);
   const payload = render(i, client, key);
-  if (key === 'music') await require('../music/art').decorate(payload, i, client);
+  if (key === 'music') {
+    payload.components = require('../music/board').controls(client.player?.nodes.get(i.guildId), i.user.id);
+    await require('../music/art').decorate(payload, i, client);
+  }
   if (update) payload.attachments = [];
   if (key === 'home' && i.appPermissions?.has(PermissionFlagsBits.AttachFiles)) {
     const image = await banner();
@@ -148,6 +151,7 @@ async function open(i, client, key = 'home', update = false) {
     view.pending = true;
     try {
       const next = render(i, client, 'music');
+      next.components = require('../music/board').controls(client.player?.nodes.get(i.guildId), i.user.id);
       await require('../music/art').decorate(next, i, client);
       if (live.get(id) === view) await i.editReply({ ...next, attachments: [] });
     } catch { if (live.get(id) === view) stopLive(id); }

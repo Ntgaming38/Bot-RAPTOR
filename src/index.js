@@ -187,6 +187,8 @@ async function main() {
   const musicHistory = require('./music/history');
   const musicAutoplay = require('./music/autoplay');
   const musicDiag = require('./music/diag');
+  const board = require('./music/board');
+  board.register(client);
   const monitor = require('./music/monitor').register(client);
   const { youtubeStream } = require('./music/youtube');
   require('./music/voiceGuard').registerVoiceGuard(client, musicPersist, musicAutoplay);
@@ -213,7 +215,7 @@ async function main() {
   player.events.on(GuildQueueEvent.PlayerStart, (queue, track) => {
     const playing = track.bridgedTrack || track;
     const source = track.bridgedTrack?.source === 'soundcloud' ? ' (bản thay thế trên SoundCloud)' : '';
-    queue.metadata?.channel?.send({
+    if (!board.enabled(queue.guild.id)) queue.metadata?.channel?.send({
       content: `▶️ Đang phát: **${playing.cleanTitle || playing.title}**${source} — yêu cầu bởi ${track.requestedBy}`,
       allowedMentions: { parse: [] },
     }).catch(() => {});
@@ -221,7 +223,7 @@ async function main() {
     // Ghi lịch sử nghe (cho /history + bài gốc để autoplay tìm bài liên quan)
     try { musicHistory.record(queue.guild.id, playing).catch(() => {}); } catch {}
     // Gợi ý bài liên quan kèm nút thêm vào hàng chờ (chạy nền, lỗi tự nuốt trong module)
-    try { musicSuggest.suggestRelated(queue, playing); } catch {}
+    try { if (!board.enabled(queue.guild.id)) musicSuggest.suggestRelated(queue, playing); } catch {}
   });
   player.events.on(GuildQueueEvent.AudioTrackAdd, (queue) => saveQueue(queue));
   // Báo lỗi phát trong kênh: tối đa 1 tin mỗi server mỗi 30 giây (tránh spam
