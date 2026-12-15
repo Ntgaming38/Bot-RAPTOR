@@ -19,7 +19,7 @@ const html=`<section id="p-casino" class="card" style="display:none">
 <div id="tx-keys"></div></div>
 <div><h3>Xem trước trong Discord</h3>
 <label for="tx-phase">Trạng thái mẫu</label><select id="tx-phase"><option value="waiting">Chưa có người chọn</option><option value="open">Đang chọn</option><option value="rolling">Lắc xúc xắc</option><option value="result">Kết quả</option><option value="personal">Bảng cá nhân</option><option value="large">Chữ lớn</option></select>
-<p class="mut">Bảng mẫu. Bảng chung và bảng riêng hiển thị cùng giờ khóa theo múi giờ của bạn. Discord tự hiển thị thời gian tương đối. Bảng riêng theo dõi tối đa 5 phút, bấm Làm mới để tiếp tục. Khi lắc, Discord hiển thị mốc mở bát. Mở bàn lớn để theo dõi từng giây khi chọn cửa và lắc. Sau 4 giây lắc và 6 giây hiện kết quả, bot tự mở phiên tiếp theo kể cả khi chưa có người chọn.</p>
+<p class="mut">Bảng mẫu. Khi chọn cửa, bot cập nhật số giây và tổng xu trong phần chữ, giữ nguyên ảnh. Nếu Discord chậm, hãy xem giờ khóa hoặc Mở bàn lớn. Bảng riêng theo dõi tối đa 5 phút, bấm Làm mới để tiếp tục. Sau 4 giây lắc và 6 giây hiện kết quả, bot tự mở phiên tiếp theo kể cả khi chưa có người chọn.</p>
 <p><b>Ví ban đầu · 5.000 xu</b></p><p id="tx-income" class="mut"></p>
 <p class="mut">/casino mở bảng cá nhân. /coin nhận thưởng từ 20 tin nhắn và 15 phút voice có bật XP thoại. Xu chỉ dùng trong server.</p>
 <button id="tx-save">Lưu và đăng bảng</button>
@@ -49,7 +49,7 @@ function mount($,G,api,toast) {
     if(!large && el('image').getAttribute('src')!==url) el('image').src=url;
     const waiting=phase==='waiting',rolling=phase==='rolling',result=phase==='result';
     const hint=rolling?'Đã khóa lựa chọn · Đang lắc xúc xắc…\n🎲 Mở bát sau 4 giây':result?'3 + 5 + 4 = 12 · Tài thắng':
-      '⏱️ Khóa lúc 19:03:01 · sau '+num('seconds')+' giây';
+      '⏱️ Còn '+num('seconds')+' giây · Khóa lúc 19:03:01';
     el('hint').classList.toggle('tx-big',large);
     el('hint').textContent=[hint,waiting?'Tài · 0 xu · 0 người':'Tài · 700 xu · 2 người',
       waiting?'Xỉu · 0 xu · 0 người':'Xỉu · 1.000 xu · 1 người',

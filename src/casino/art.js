@@ -54,6 +54,12 @@ function sideCard(c,side,t,won) {
   box(c,x,29,352,422,34,panel,color);c.restore();
   text(c,label[side].toUpperCase(),center,115,116,color,'center',true);
   box(c,center-125,187,250,3,1,tai?'#4edfff66':'#ff6cd666');
+  // Ảnh giữ nguyên suốt lúc chọn cửa. Chỉ in luật cố định, tổng nằm trong chữ.
+  if(!t) {
+    text(c,tai?'11–17':'4–10',center,275,86,'white','center',false,317);
+    text(c,'ĐIỂM',center,369,54,color);
+    return;
+  }
   // Ghi nguyên số trong tin Discord. Tách đơn vị khi số dài để tránh ép chữ.
   const amount=t.total.toLocaleString('vi-VN');
   text(c,amount,center,252,76,'white','center',false,322);
@@ -103,12 +109,12 @@ async function render(s,now=Date.now(),balance) {
     fontSetup();
     background=bowl.poster().catch(e=>{background=null;throw e;});
   }
-  const art=await background, totals=tally(s.round);
+  const art=await background, open=s.round.phase==='open', totals=open?null:tally(s.round);
   const canvas=createCanvas(W,H), c=canvas.getContext('2d');
   backdrop(c,art);
-  for(const side of ['tai','xiu']) sideCard(c,side,totals[side],s.round.result===side);
+  for(const side of ['tai','xiu']) sideCard(c,side,totals?.[side],s.round.result===side);
   middle(c,s.round);
-  footer(c,s,balance);
+  footer(c,s,open?null:balance);
   if(s.round.phase==='open' || s.round.phase==='rolling') return bowl.board(canvas,s.round.phase);
   return canvas.encode('webp',90);
 }

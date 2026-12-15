@@ -34,6 +34,18 @@ async function send(i,h) {
     setTimeout(()=>webhook.deleteMessage(reply.id).catch(()=>{}),30_000).unref();
   }
 }
+async function notify(client,uid,r,h,interaction) {
+  // Trên Discord, ưu tiên phản hồi riêng của đúng lần đặt. Trên web, sau khi
+  // bot khởi động lại hoặc nếu phản hồi hết hạn, chỉ nhắn riêng cho chủ ví.
+  if(interaction) {
+    try { await send(interaction,h);return; }
+    catch { /* Discord có thể đã hủy phản hồi riêng. */ }
+  }
+  if(!client?.users?.send) throw new Error('Không gửi được tin riêng.');
+  await client.users.send(uid,{
+    content:'🎲 **Tài Xỉu** · <#'+r.channelId+'>\n'+message(h),allowedMentions:{parse:[]},
+  });
+}
 function createNotices() {
   // Không lưu interaction/token vào Mongo hoặc JSON. Đổi vị trí bảng không đổi ID phiên.
   const waiting=new Map();
@@ -43,19 +55,19 @@ function createNotices() {
     const timer=setTimeout(()=>waiting.delete(key),180_000).unref();
     waiting.set(key,{i,timer});
   }
-  function deliver(gid,s) {
+  function deliver(gid,s,client) {
     const r=s.round;
-    if(!waiting.size || r?.phase!=='result') return;
+    if(r?.phase!=='result') return;
     for(const uid of Object.keys(r.bets)) {
       const key=gid+':'+r.id+':'+uid;
       const pending=waiting.get(key);
-      if(!pending) continue;
+      if(!pending && !client?.users?.send) continue;
       waiting.delete(key);
-      clearTimeout(pending.timer);
+      clearTimeout(pending?.timer);
       const h=s.users[uid]?.recent?.[0];
       if(h?.id!==r.id) continue;
       // Gửi sau khi đã ghi ví, không chặn chuyển phiên hay trả lại xu nếu Discord lỗi.
-      send(pending.i,h).catch(()=>console.warn('[casino] Không gửi được kết quả riêng, vẫn có thể xem trong Ví của tôi.'));
+      notify(client,uid,r,h,pending?.i).catch(()=>console.warn('[casino] Không gửi được kết quả riêng, vẫn có thể xem trong Ví của tôi.'));
     }
   }
   return {watch,deliver};

@@ -59,6 +59,7 @@ async function main() {
   try { await require('./utils/social').migrateJsonOnce(); } catch (e) { console.warn('[social] migrate bỏ qua:', e?.message); }
 
   const client = new Client({
+    rest: { rejectOnRateLimit: require('./casino/countdown').rejectOnRateLimit },
     intents: [
       GatewayIntentBits.Guilds,
       GatewayIntentBits.GuildMembers,

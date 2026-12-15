@@ -4,6 +4,13 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.37 — 2026-12-15 · Đếm giây bằng chữ trên bảng Tài Xỉu
+
+- Khi Discord trên điện thoại giữ nguyên thời gian tương đối, người chơi khó biết còn bao nhiêu giây. Bảng chung, **Ví của tôi**, **Chữ lớn** và `/casino` cùng đếm từ giờ khóa của máy chủ. Giờ khóa vẫn hiện bên cạnh số giây.
+- Chỉ cập nhật chữ trong lúc mở. Ảnh ghi khoảng điểm cố định của từng cửa, còn số người, tổng xu và số dư riêng nằm trong tin nhắn. Bot gộp lượt đặt trùng giây, dùng trạng thái trong bộ nhớ, chờ Discord phản hồi rồi mới hẹn nhịp tiếp theo. Khi chậm hoặc bị giới hạn tốc độ, bot bỏ qua số đã trễ. Giữ thời gian theo dõi bảng riêng tối đa 5 phút và nút **Làm mới**.
+- Khi mở bát và ghi ví thành công, bot báo riêng số xu trúng, trượt hoặc hoàn cùng số dư sau phiên. Nếu đặt trên web, bot khởi động lại giữa phiên hoặc phản hồi riêng hết hạn, bot thử gửi tin nhắn trực tiếp. Vẫn xem được kết quả trong **Lịch sử** nếu chặn tin nhắn.
+- Kiểm chứng bằng `node --check`, `npm test` và mô phỏng với discord.js. Phiên trống đếm 59 đến 1 với một ảnh, 58 lần sửa chữ và không đọc lại dữ liệu theo giây. Thử 10 lượt đặt trong 2 giây, phản hồi chậm, lỗi 429, đổi bảng, khởi động lại và gửi kết quả riêng. Giữ nguyên nhịp 59/4/6 giây, mốc mở bát, đồng hồ web, lịch sử, tỷ lệ và trả xu.
+
 ## 1.0.36 — 2026-12-15 · Dùng mốc giờ Discord khi chọn cửa Tài Xỉu
 
 - Khi sửa tin mỗi giây, bảng có thể đứng số rồi nhảy cóc nếu Discord phản hồi chậm. Bảng chung, **Ví của tôi**, **Chữ lớn** và `/casino` nay hiển thị giờ khóa cùng thời gian tương đối theo `endAt`. Bỏ nhịp sửa từng giây và màu đỏ cuối phiên. Discord quyết định cách hiển thị thời gian. **Mở bàn lớn** vẫn đếm từng giây.

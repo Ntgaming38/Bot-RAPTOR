@@ -22,6 +22,9 @@ function tableLink(gid,cfg=config) {
     return new ButtonBuilder().setLabel('Mở bàn lớn').setStyle(5).setURL(href);
   } catch { return null; }
 }
+function secondsLeft(r,now) {
+  return Number.isFinite(r.endAt)?Math.max(0,Math.ceil((r.endAt-now)/1000)):0;
+}
 function status(s,now) {
   const r=s.round;
   if(r.phase==='result') {
@@ -35,9 +38,10 @@ function status(s,now) {
     return locked+'\n🎲 Mở bát <t:'+Math.ceil(r.revealAt/1000)+':R>';
   }
   if(r.phase==='open') {
-    if(!Number.isFinite(r.endAt) || now>=r.endAt) return '🔒 0 giây · Đã khóa lựa chọn';
+    const left=secondsLeft(r,now);
+    if(!left) return '🔒 0 giây · Đã khóa lựa chọn';
     const until=Math.ceil(r.endAt/1000);
-    return '⏱️ Khóa lúc <t:'+until+':T> · <t:'+until+':R>';
+    return '⏱️ Còn '+left+' giây · Khóa lúc <t:'+until+':T>';
   }
   return 'Đang mở phiên…';
 }
@@ -64,7 +68,7 @@ async function display(s,now,balance,large=false) {
     const rolling=s.round.phase==='rolling';
     const history=s.history.slice(0,10).reverse().map(h=>game.label[h.result]).join(', ');
     const alt=status(s,now)
-      .replace(/⏱️ Khóa lúc <t:\d+:T> · /,'Đang nhận lựa chọn · Giờ khóa ')
+      .replace(/⏱️ Còn \d+ giây · Khóa lúc <t:\d+:T>/,'Đang nhận lựa chọn')
       .replace(/<t:\d+:R>/g,'sắp tới');
     body.files.push({attachment:await art.render(s,now,balance),
       name:rolling?'rolling.gif':s.round.phase==='open'?'raptor.gif':'raptor.webp',
@@ -95,4 +99,4 @@ async function payload(s,now=Date.now(),gid) {
 }
 function url(gid,r) { return 'https://discord.com/channels/'+gid+'/'+r.channelId+'/'+r.messageId; }
 
-module.exports={payload,caption,display,tableLink,button,row,url,selector};
+module.exports={payload,caption,display,summary,secondsLeft,tableLink,button,row,url,selector};

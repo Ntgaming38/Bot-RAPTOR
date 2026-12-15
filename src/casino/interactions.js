@@ -107,10 +107,10 @@ async function submitChoice(i,id,original,balance,view) {
     game.confirmChoice(state,ref,i.user.id,side,amount,amount===Number(balance),Date.now());
   });
   service.watchResult(i,ref.id);
-  service.betsChanged(i.guildId);
+  service.betsChanged(i.guildId,s);
   // Chỉ sửa phản hồi riêng của người chơi. Bảng công khai do service làm mới.
   if(view!=='public' && i.message?.flags?.has(MessageFlags.Ephemeral)) {
-    await service.showPanel(i,s,view==='large',true);
+    await service.showPanel(i,s,view==='large',true,true);
   }
 }
 async function choice(i,parts) {

@@ -2,19 +2,19 @@
 
 Bot hoàn chỉnh, chạy 24/24, lệnh slash `/`, dễ thêm chức năng mới.
 
-## RAPTOR 1.0.36 · Tài Xỉu Tokyo Neon
+## RAPTOR 1.0.37 · Tài Xỉu Tokyo Neon
 
 Bát sứ úp trên đĩa lắc nhẹ khi nhận cược, tăng tốc trong 4 giây khóa lựa chọn rồi chuyển sang 3 viên xúc xắc thật của phiên. Discord, bàn web và bản xem trước trên Dashboard dùng chung hoạt ảnh. Nếu Discord đang tắt tự phát GIF, bạn có thể chỉ thấy khung đầu.
 
 ![Bát úp trên đĩa khi khóa lựa chọn](docs/taixiu-lac.gif)
 
-**Bảng chung và bảng riêng trên Discord** hiển thị giờ khóa theo múi giờ của bạn và thời gian tương đối đến lúc khóa. Bot dùng cùng một mốc cho cả hai. Discord quyết định cách hiển thị và tần suất cập nhật. Để theo dõi từng giây trong cả 59 giây chọn cửa và 4 giây lắc, bấm **Mở bàn lớn**.
+**Bảng chung và bảng riêng trên Discord** hiển thị số giây còn lại và giờ khóa theo múi giờ của bạn. Trong 59 giây chọn cửa, bot cập nhật số giây, tổng xu và số người qua phần chữ. Ảnh giữ nguyên để tránh nhấp nháy. Nếu Discord phản hồi chậm hoặc giới hạn tốc độ, bot bỏ qua số đã trễ. Giờ khóa vẫn giữ nguyên. Bấm **Mở bàn lớn** để theo dõi đồng hồ trên web trong cả lúc chọn cửa và 4 giây lắc.
 
 Bấm **Tài**, **Xỉu** hoặc chọn mức xu rồi nhấn **Gửi** để xác nhận trước khi hết giờ. Dùng `/casino`, **Ví của tôi** hoặc **Chữ lớn** để mở bảng riêng. Chỉ bạn thấy số dư của mình.
 
-Bảng riêng mới nhất của bạn trong mỗi server cập nhật khi có lượt chọn, chuyển bảng hoặc đổi giai đoạn. Bảng theo dõi tối đa 5 phút và dừng sau khi hiện kết quả. Bấm **Làm mới** hoặc mở lại **Ví của tôi** để tiếp tục. Sau khi bot khởi động lại, hãy mở lại bảng riêng. Bảng chung tự khôi phục.
+Bảng riêng mới nhất của bạn trong mỗi server đếm cùng nhịp với bảng chung. Bảng theo dõi tối đa 5 phút và dừng sau khi hiện kết quả. Bấm **Làm mới** hoặc mở lại **Ví của tôi** để tiếp tục. Sau khi bot khởi động lại, hãy mở lại bảng riêng. Bảng chung tự khôi phục.
 
-**Kết quả cá nhân** hiện sau khi mở bát. Nếu bạn đặt trên Discord, bot gửi phản hồi chỉ bạn thấy và tự gỡ sau 30 giây. Nếu đặt trên web, kết quả hiện ngay dưới bàn. Ví dụ, đặt 500 xu và trúng thì lãi 500 xu, nhận tổng 1.000 xu gồm cả gốc. Nếu trượt, 500 xu đã trừ khi xác nhận là toàn bộ số xu mất. Bộ ba hoàn lại 500 xu. Mỗi kết quả ghi số dư sau phiên. Nếu bot khởi động lại giữa phiên hoặc tin riêng bị lỗi, xem lại trong **Ví của tôi** hoặc **Thống kê**. Mục **Thống kê** tóm tắt 50 kết quả chung và 10 lượt riêng gần nhất.
+**Kết quả cá nhân** hiện sau khi mở bát. Nếu bạn đặt trên Discord, bot gửi phản hồi chỉ bạn thấy và tự gỡ sau 30 giây. Nếu đặt trên web, kết quả hiện ngay dưới bàn và bot gửi tin nhắn trực tiếp trên Discord. Ví dụ, đặt 500 xu và trúng thì lãi 500 xu, nhận tổng 1.000 xu gồm cả gốc. Nếu trượt, 500 xu đã trừ khi xác nhận là toàn bộ số xu mất. Bộ ba hoàn lại 500 xu. Mỗi kết quả ghi số dư sau phiên. Nếu bot khởi động lại giữa phiên hoặc phản hồi riêng bị lỗi, bot sẽ thử nhắn trực tiếp. Nếu bạn chặn tin nhắn, hãy xem lại trong **Ví của tôi** hoặc **Thống kê**. Mục **Thống kê** tóm tắt 50 kết quả chung và 10 lượt riêng gần nhất.
 
 **Lịch sử** nằm cạnh **Ví của tôi** trên bảng chung và có trong bảng cá nhân. Bot mở tin chỉ bạn thấy. Chọn một trong 50 phiên đã kết thúc, mỗi trang có tối đa 10 phiên. Bạn xem được ba mặt xúc xắc, tổng điểm, kết quả, giờ mở bát, số người và tổng xu từng cửa. Chỉ bạn thấy lựa chọn, lãi/lỗ hoặc khoản hoàn và số dư sau phiên của mình. Phiên cũ hiển thị các thông tin đã lưu.
 
