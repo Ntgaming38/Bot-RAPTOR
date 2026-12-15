@@ -37,7 +37,7 @@ test('startFunnel: thiếu TS_AUTHKEY thì bỏ qua, không spawn gì', () => {
   assert.deepEqual(calls, []);
 });
 
-test('startFunnel: có key thì up với hostname raptor, funnel về đúng cổng, key chỉ qua env', () => {
+test('startFunnel: có key thì up với hostname raptor, funnel về đúng cổng, key qua cờ --authkey', () => {
   const spawned = [];
   const mkChild = () => {
     const h = { stdout: { on: () => {} }, stderr: { on: () => {} }, on: (ev, cb) => { if (ev === 'exit') h._exit = cb; }, kill: () => {} };
@@ -58,7 +58,10 @@ test('startFunnel: có key thì up với hostname raptor, funnel về đúng c�
   const up = spawned[1];
   assert.ok(up._args.includes('--hostname=raptor'));
   assert.equal(up._env.TS_AUTHKEY, 'khoa-bi-mat');
-  assert.ok(!up._args.join(' ').includes('khoa-bi-mat'), 'khóa không được đưa vào argv');
+  // Cờ --authkey là bắt buộc: tailscale up không nhận khóa chỉ qua biến môi
+  // trường (node không đăng ký, daemon chờ xác thực tương tác — 2026-12-16).
+  // Khóa không được ghi log: runCli chỉ ghi nhãn và mã thoát, không ghi argv.
+  assert.ok(up._args.includes('--authkey=khoa-bi-mat'));
   up._exit(0, null);
   assert.equal(spawned.length, 3);
   const funnel = spawned[2];

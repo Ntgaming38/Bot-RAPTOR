@@ -3,9 +3,14 @@
 // — nút này bắt buộc địa chỉ https: (xem src/casino/board.js tableLink).
 // Chạy trong tiến trình bot, KHÔNG chặn khởi động: thiếu TS_AUTHKEY thì bỏ qua,
 // tải/chạy Tailscale lỗi thì chỉ ghi log, bot vẫn chạy bằng IP:port như cũ.
-// Khóa auth KHÔNG bao giờ ghi log: truyền qua biến môi trường của tiến trình
-// con, không qua argv. Địa chỉ IP:port cũ vẫn hoạt động song song — Funnel
-// chỉ mở thêm một cửa, không đóng cửa cũ.
+// Khóa auth truyền bằng cờ --authkey= (như wrapper TCG đã chạy tốt từ
+// 2026-12-14). Bản 1.0.32–1.0.39 chỉ truyền khóa qua biến môi trường
+// TS_AUTHKEY, nhưng tailscale up không nhận khóa theo đường đó — node không
+// đăng ký vào tailnet, daemon chờ xác thực tương tác (xác nhận 2026-12-16).
+// Cờ --authkey hiện trong danh sách tiến trình của máy chủ lúc chạy lệnh,
+// nhưng module không bao giờ ghi argv ra log (chỉ ghi nhãn và mã thoát).
+// Địa chỉ IP:port cũ vẫn hoạt động song song — Funnel chỉ mở thêm một cửa,
+// không đóng cửa cũ.
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn, spawnSync } = require('node:child_process');
@@ -82,7 +87,7 @@ function startFunnel(opts = {}) {
   };
 
   setTimeoutFn(() => {
-    runCli(['--socket=' + sock, 'up', '--hostname=' + hostname, '--accept-dns=false'], 'tailscale up', (upStatus) => {
+    runCli(['--socket=' + sock, 'up', '--authkey=' + authkey, '--hostname=' + hostname, '--accept-dns=false'], 'tailscale up', (upStatus) => {
       if (upStatus !== 0) return;
       runCli(['--socket=' + sock, 'funnel', '--bg', '--yes', '--https=443', 'http://127.0.0.1:' + port], 'funnel', () => {});
     });

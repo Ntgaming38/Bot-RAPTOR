@@ -4,6 +4,12 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.40 — 2026-12-16 · Funnel: truyền khóa Tailscale bằng cờ --authkey
+
+- Sau khi thêm TS_AUTHKEY vào .env và khởi động lại, node `raptor` vẫn không đăng ký vào tailnet, tailscaled chờ xác thực tương tác, địa chỉ https://raptor.taila33658.ts.net không mở được. Khóa trong .env đã kiểm tra là đúng định dạng (tskey-auth-, 61 ký tự, không khoảng trắng). Nguyên nhân: module funnel bản 1.0.32–1.0.39 chỉ truyền khóa qua biến môi trường TS_AUTHKEY, nhưng `tailscale up` không nhận khóa theo đường đó.
+- Sửa: truyền khóa bằng cờ `--authkey=` (đúng cách wrapper TCG đã chạy tốt từ 2026-12-14), giữ thêm biến môi trường. Khóa không ghi ra log (module chỉ ghi nhãn và mã thoát, không ghi argv).
+- Kiểm tra bằng `node --check`, `npm test` và kiểm chứng địa chỉ Funnel trả HTTP 200 sau khi triển khai.
+
 ## 1.0.39 — 2026-12-16 · Giữ nhịp khi bảng chung phải chờ gửi
 
 - Bảng chung có thể đứng ở 23 rồi nhảy xuống 21, trong khi bảng riêng vẫn hiện 22. Bản 1.0.38 bỏ cả nhịp và báo nhầm lỗi 429 ngay cả khi discord.js chỉ yêu cầu chờ ngắn trước khi gửi.
