@@ -916,6 +916,59 @@ test('a late Discord reply skips missed boundaries and never queues or overlaps 
   assert.equal(render.mock.callCount(),1);
 });
 
+test('a 1100 ms public edit still displays the next second, without blocking the wallet',async t=>{
+  const {ref,d,step,view}=await panelFixture(t);
+  const wallet=view('7');
+  await ui.handle(wallet.i);
+  let release;
+  const edit=d.channel.messages.edit;
+  d.channel.messages.edit=async(id,body)=>{
+    await edit(id,body);
+    if(d.edited.length===1) await new Promise(resolve=>{release=resolve;});
+  };
+  await step(1000);
+  await step(1000);
+  expectText(wallet.list.at(-1),ref.endAt,57);
+  assert.equal(d.edited.length,1);
+  await step(100);
+  release();
+  await step(0);
+  expectText(d.edited.at(-1).body,ref.endAt,57);
+  await step(900);
+  assert.equal(d.edited.length,3);
+  expectText(d.edited.at(-1).body,ref.endAt,56);
+  assert.equal(wallet.list.length,4);
+});
+
+test('private panels and settlement continue while the public edit is stuck',async t=>{
+  const {ref,d,db,step,view,render}=await panelFixture(t);
+  const panel=view('7','large');
+  await ui.handle(panel.i);
+  const info=t.mock.method(console,'info',()=>{});
+  let release;
+  const edit=d.channel.messages.edit;
+  d.channel.messages.edit=async(id,body)=>{
+    await edit(id,body);
+    if(d.edited.length===1) await new Promise(resolve=>{release=resolve;});
+  };
+  for(let n=1;n<59;n++) {
+    await step(1000);
+    expectText(panel.list.at(-1),ref.endAt,59-n);
+    assert.equal(d.edited.length,1);
+  }
+  assert.equal(render.mock.callCount(),1);
+  await step(1000);
+  assert.match(panel.list.at(-1).content,/Đã khóa/);
+  assert.match(info.mock.calls[0].arguments[0],/nhịp 58 .*bận 57/);
+  await step(4000);
+  assert.equal((await db.read('1')).round.phase,'result');
+  release();
+  await step(0);
+  await step(0);
+  assert.equal(d.edited.length,2);
+  assert.equal(d.edited.at(-1).body.files[0].name,'raptor.webp');
+});
+
 test('restart reuses the stored endAt and stops editing deleted messages without stopping the game',async t=>{
   const db=json(t)(),d=discord();
   const {round}=await db.update('1',s=>game.next(s,'2','3',t0+321));

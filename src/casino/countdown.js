@@ -9,6 +9,7 @@ async function editText(slot,now,send) {
   if(slot.retryAt>now()) return;
   try {
     await edits.run(true,send);
+    return true;
   } catch(error) {
     if(!(error instanceof RateLimitError) && error.status!==429 && error.code!==429) throw error;
     const delay=Number(error.retryAfter ?? error.timeToReset ?? 0);

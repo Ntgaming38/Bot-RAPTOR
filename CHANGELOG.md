@@ -4,6 +4,12 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.38 — 2026-12-15 · Tách nhịp hiển thị khỏi phản hồi bảng chung
+
+- Bản 1.0.37 chờ Discord sửa xong bảng chung mới hẹn giây tiếp theo, khiến cả ví và bảng chữ lớn đứng khi phản hồi chậm. Nay một đồng hồ theo giờ khóa đánh thức từng bảng riêng. Mỗi tin chỉ có một yêu cầu đang gửi. Nếu phản hồi bảng chung trễ sang giây kế tiếp và còn ít nhất nửa giây, bot gửi ngay số hiện tại.
+- Nhật ký `[casino-clock]` ghi phiên bản khi khởi động và thống kê bảng chung sau phiên đầu hoặc khi phát hiện trục trặc. Số lần Discord xác nhận là số yêu cầu sửa chữ thành công, không đo được thời điểm điện thoại vẽ lại tin nhắn.
+- Kiểm chứng bằng `npm test`, mô phỏng phản hồi mất 1,1 giây và giữ một yêu cầu đến sau khi mở bát. Kiểm tra bảng riêng, thời điểm chốt phiên và việc bỏ qua số cũ. Giữ nguyên luật chơi và thời lượng.
+
 ## 1.0.37 — 2026-12-15 · Đếm giây bằng chữ trên bảng Tài Xỉu
 
 - Khi Discord trên điện thoại giữ nguyên thời gian tương đối, người chơi khó biết còn bao nhiêu giây. Bảng chung, **Ví của tôi**, **Chữ lớn** và `/casino` cùng đếm từ giờ khóa của máy chủ. Giờ khóa vẫn hiện bên cạnh số giây.
