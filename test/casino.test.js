@@ -405,6 +405,10 @@ test('wide attachment and text mode show live totals, hide other wallets and cle
   assert.match(common.content,/Xỉu · 2\.000 xu/);
   assert.doesNotMatch(common.content,/3\.766 xu/);
   assert.match(common.content,/<t:\d+:R>/);
+  const later=await board.payload(s,t0+57000,'1');
+  assert.match(common.content,/00:58/);
+  assert.match(later.content,/00:02/);
+  assert.ok(common.files[0].attachment.equals(later.files[0].attachment));
   t.mock.method(store,'read',async()=>s);
   const button={customId:'tx:1:large',guildId:'1',channelId:'2',user:{id:'7'},message:{id:'3'},
     deferReply:async opts=>assert.equal(opts.flags,MessageFlags.Ephemeral),editReply:async body=>body};
@@ -632,6 +636,79 @@ test('idle clock updates every second without resending images or re-reading sto
   assert.equal(reads.mock.callCount(),0);
   await svc.configure(d.guild,{...game.defaults,channelId:'2',enabled:false});
   assert.equal((await db.read('1')).round,null);
+});
+
+test('after bets only the Discord text ticks, totals and phase changes still replace the image',async t=>{
+  const db=json(t)(),d=discord();
+  let now=t0;
+  const render=async(s,at)=>({content:board.caption(s,at),files:[{name:s.round.phase}]});
+  const svc=createService({store:db,now:()=>now,render});
+  await svc.start(d.client);
+  t.mock.timers.enable({apis:['setTimeout']});
+  const ref=await svc.open(d.guild,d.channel,true);
+  async function step(ms) {
+    const before=d.edited.length;
+    now+=ms;
+    t.mock.timers.tick(ms);
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(d.edited.length,before+1);
+    return d.edited.at(-1).body;
+  }
+  async function bet(uid,side,amount) {
+    await db.update('1',s=>game.choose(s,ref,uid,side,amount,now));
+    svc.wake('1');
+    const body=await step(0);
+    assert.deepEqual(body.attachments,[]);
+    assert.equal(body.files[0].name,'open');
+    return body.content;
+  }
+  assert.match(await bet('7','tai',250),/Tài · 250 xu/);
+  for(let left=58;left>=56;left--) {
+    const edit=await step(1000);
+    assert.deepEqual(Object.keys(edit).sort(),['allowedMentions','content']);
+    assert.ok(edit.content.includes('00:'+left));
+    assert.match(edit.content,/Tài · 250 xu/);
+  }
+  assert.match(await bet('8','tai',100),/Tài · 350 xu/);
+  assert.match(await bet('9','xiu',500),/Xỉu · 500 xu/);
+  for(let left=55;left>=1;left--) {
+    const edit=await step(1000);
+    assert.deepEqual(Object.keys(edit).sort(),['allowedMentions','content']);
+    assert.ok(edit.content.includes('00:'+String(left).padStart(2,'0')));
+  }
+  assert.equal((await step(1000)).files[0].name,'rolling');
+  assert.equal((await step(4000)).files[0].name,'result');
+  const next=await step(6000);
+  assert.equal(next.files[0].name,'open');
+  assert.match(next.content,/Phiên #2/);
+  assert.match(next.content,/00:59/);
+  assert.equal((await step(1000)).files,undefined);
+});
+test('moving a live board preserves its attachment and catches bets made during the move',async t=>{
+  const db=json(t)(),d=discord();
+  const svc=createService({store:db,now:()=>t0,render:async(s,at)=>({
+    content:board.caption(s,at),files:[{name:'raptor.webp'}],
+  })});
+  await svc.start(d.client);
+  t.mock.timers.enable({apis:['setTimeout']});
+  const ref=await svc.open(d.guild,d.channel,true);
+  await db.update('1',s=>game.choose(s,ref,'7','tai',100,t0));
+  await svc.move(d.guild,'2');
+  await svc.tick('1');
+  assert.equal(d.edited.at(-1).id,d.sent.at(-1).id);
+  assert.equal(d.edited.at(-1).body.files,undefined);
+  const send=d.channel.send;
+  d.channel.send=async body=>{
+    await db.update('1',s=>game.choose(s,s.round,'8','xiu',250,t0));
+    return send(body);
+  };
+  await svc.move(d.guild,'2');
+  assert.match(d.sent.at(-1).body.content,/Xỉu · 0 xu/);
+  await svc.tick('1');
+  assert.match(d.edited.at(-1).body.content,/Xỉu · 250 xu/);
+  assert.equal(d.edited.at(-1).body.files.length,1);
+  await svc.tick('1');
+  assert.equal(d.edited.at(-1).body.files,undefined);
 });
 
 test('Discord login returns a non-manager to their table only after state validation',async t=>{

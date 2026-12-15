@@ -66,7 +66,7 @@ function sideCard(c,side,t,won) {
   text(c,'XU',center,313,42,color);
   text(c,t.count+' người',center,390,53,'#faf7ff','center',false,314);
 }
-function middle(c,r,seconds,now,empty) {
+function middle(c,r,seconds,now,showTimer) {
   if(r.phase==='result') {
     box(c,391,18,418,438,24,'#10091eea');
     const draw=r.result==='draw';
@@ -80,8 +80,8 @@ function middle(c,r,seconds,now,empty) {
     text(c,draw?'HOÀN XU':sum+' ĐIỂM',600,365,75,'white','center',false,382);
     return;
   }
-  if(empty) {
-    // Đồng hồ ở phần chữ phía trên. Phiên trống chỉ cần tải ảnh một lần.
+  if(!showTimer) {
+    // Bảng chung dùng đồng hồ chữ để không phải thay tệp ảnh mỗi giây.
     text(c,'ĐANG MỞ',600,379,82,cyan,'center',true,389);
     return;
   }
@@ -119,7 +119,8 @@ async function render(s,now=Date.now(),balance) {
   const canvas=createCanvas(W,H), c=canvas.getContext('2d');
   backdrop(c,art);
   for(const side of ['tai','xiu']) sideCard(c,side,totals[side],s.round.result===side);
-  middle(c,s.round,s.config.seconds,now,!totals.tai.count&&!totals.xiu.count);
+  const showTimer=balance!=null && (totals.tai.count>0 || totals.xiu.count>0);
+  middle(c,s.round,s.config.seconds,now,showTimer);
   footer(c,s,balance);
   return canvas.encode('webp',90);
 }

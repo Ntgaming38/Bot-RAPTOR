@@ -4,6 +4,12 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.30 — 2026-12-15 · Giảm nhấp nháy bảng Tài Xỉu trên Discord
+
+- Sau lượt đặt xu đầu tiên, bot vẽ đồng hồ vào ảnh và gửi lại tệp mỗi giây. Discord phải tải lại ảnh ở từng nhịp đếm.
+- Giữ đồng hồ ở dòng chữ trên bảng chung. Khi chỉ còn thời gian thay đổi, bot giữ nguyên tệp và nút. Khi có người đặt thêm, lắc xúc xắc, hiện kết quả hoặc mở phiên mới, bot cập nhật ảnh tương ứng.
+- Kiểm chứng bằng `npm test` với 58 nhịp đếm sau khi đặt xu, nhiều lượt chọn, chuyển bảng khi có người đang đặt xu và chuyển phiên. So sánh tệp ảnh ở hai thời điểm trong cùng phiên.
+
 ## 1.0.29 — 2026-12-15 · Giới hạn chuỗi Tài và Xỉu
 
 - Mỗi cửa ra tối đa 5 phiên liên tiếp. Chuỗi dài 1, 2, 3, 4, 5 phiên có xác suất lần lượt là 50%, 30%, 15%, 4%, 1%. Bộ ba giữ xác suất 6/216, hoàn xu và ngắt chuỗi.

@@ -23,6 +23,13 @@ async function remove(channel,id) {
   if(msg?.author.id!==channel.client.user.id) return;
   await msg.delete().catch(()=>msg.edit({components:[],content:'Bảng đã đóng. Dùng /casino để tìm bảng hiện tại.'}));
 }
+// Đồng hồ nằm trong phần chữ. Ảnh bảng chung chỉ thay đổi khi có lượt chọn
+// mới hoặc đổi phiên. Mỗi tin Discord cần giữ đúng tệp đã gửi cho tin đó.
+function openImageKey(r,messageId=r.messageId) {
+  if(r.phase!=='open') return null;
+  const {tai,xiu}=game.tally(r);
+  return [messageId,r.id,tai.count,tai.total,xiu.count,xiu.total].join(':');
+}
 function createService({store=defaultStore,now=Date.now,render=board.payload}={}) {
   let client;
   const locks=new Map(), timers=new Map(), moves=new Map(), sticky=new Map(), draws=new Map();
@@ -67,7 +74,7 @@ function createService({store=defaultStore,now=Date.now,render=board.payload}={}
     if(r?.phase==='rolling') wake(gid,r.revealAt-now());
     if(r?.phase==='result') wake(gid,(r.nextAt||0)-now());
   }
-  const editing=new Map(), idleImages=new Map(), unavailable=new Map();
+  const editing=new Map(), openImages=new Map(), unavailable=new Map();
   async function tick(gid,snapshot=null) {
     // Tiến trình khóa phiên và trả xu độc lập với hàng đợi HTTP của Discord.
     // Các nhịp đếm giữa phiên dùng dữ liệu công khai đã đọc. Khi có lượt chọn
@@ -76,7 +83,7 @@ function createService({store=defaultStore,now=Date.now,render=board.payload}={}
       await store.update(gid,state=>game.advance(state,now()));
     remember(gid,s);
     const r=s.round;
-    if(!r) {idleImages.delete(gid);unavailable.delete(gid);return;}
+    if(!r) {openImages.delete(gid);unavailable.delete(gid);return;}
     plan(gid,s);
     const channel=client?.guilds.cache.get(gid)?.channels.cache.get(r.channelId);
     if(!channel) return;
@@ -92,16 +99,15 @@ function createService({store=defaultStore,now=Date.now,render=board.payload}={}
     const job={refresh:false};
     editing.set(gid,job);
     try {
-      const empty=r.phase==='open' && !Object.keys(r.bets).length;
-      const key=r.messageId+':'+r.id;
-      if(empty && idleImages.get(gid)===key) {
+      const key=openImageKey(r);
+      if(key && openImages.get(gid)===key) {
         await channel.messages.edit(r.messageId,{content:board.caption(s,now()),allowedMentions:{parse:[]}});
       } else {
         const payload=await render(s,now(),gid);
         if(!job.refresh) {
           await channel.messages.edit(r.messageId,{...payload,attachments:[]});
-          if(empty) idleImages.set(gid,key);
-          else idleImages.delete(gid);
+          if(key) openImages.set(gid,key);
+          else openImages.delete(gid);
         }
       }
     } catch(e) {
@@ -148,9 +154,9 @@ function createService({store=defaultStore,now=Date.now,render=board.payload}={}
     if(sticky.has(gid)) sticky.get(gid).last=now();
     clearTimeout(timers.get(gid)?.timer);
     timers.delete(gid);
-    if(saved.round?.phase==='open' && !Object.keys(saved.round.bets).length)
-      idleImages.set(gid,saved.round.messageId+':'+saved.round.id);
-    else idleImages.delete(gid);
+    // Lưu đúng nội dung ảnh đã gửi. Có thể có lượt chọn mới trong lúc chuyển bảng.
+    if(saved.round?.phase==='open') openImages.set(gid,openImageKey(preview.round,message.id));
+    else openImages.delete(gid);
     plan(gid,saved);
     if(old) await remove(guild.channels.cache.get(old.channelId),old.messageId).catch(warn);
     return saved;

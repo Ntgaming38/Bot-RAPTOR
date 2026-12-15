@@ -2,9 +2,9 @@
 
 Bot hoàn chỉnh, chạy 24/24, lệnh slash `/`, dễ thêm chức năng mới.
 
-## RAPTOR 1.0.29 · Tài Xỉu Tokyo Neon
+## RAPTOR 1.0.30 · Tài Xỉu Tokyo Neon
 
-**Bảng trong Discord** dùng ảnh ngang và hiển thị số xu, số người cùng thời gian bằng chữ. Bấm Tài, Xỉu hoặc chọn mức xu để mở một cửa sổ. Chọn cửa và nhập số xu rồi nhấn **Gửi** để xác nhận. Thao tác thành công không tạo tin mới dưới bảng. Xem lựa chọn qua **Ví của tôi**, hoặc mở **Chữ lớn** để đọc trong bảng riêng. **Thống kê** hiển thị tỷ lệ của tối đa 50 phiên gần nhất và 10 lượt của riêng bạn kể từ khi cập nhật.
+**Bảng trong Discord** hiển thị đồng hồ đếm ngược bằng chữ phía trên ảnh. Đồng hồ cập nhật mỗi giây. Khi đang nhận cược, bot chỉ thay ảnh nếu số xu hoặc số người thay đổi. Bấm Tài, Xỉu hoặc chọn mức xu để mở một cửa sổ. Chọn cửa và nhập số xu rồi nhấn **Gửi** để xác nhận. Thao tác thành công không tạo tin mới dưới bảng. Xem lựa chọn qua **Ví của tôi**, hoặc mở **Chữ lớn** để đọc trong bảng riêng. **Thống kê** hiển thị tỷ lệ của tối đa 50 phiên gần nhất và 10 lượt của riêng bạn kể từ khi cập nhật.
 
 **Bàn lớn** mở trong trình duyệt. Đặt `KEEP_ALIVE=true` và `DASHBOARD_URL=https://bot.example.com` trong cấu hình VPS, thay bằng tên miền HTTPS thật của bot. Cấu hình `CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `SESSION_SECRET` và đăng ký chính xác địa chỉ `https://bot.example.com/dashboard/callback` trong mục OAuth2 của Discord. Khi có `RENDER_EXTERNAL_URL`, bot có thể dùng địa chỉ đó nếu thiếu `DASHBOARD_URL`. Khởi động lại bot. Nút **Mở bàn lớn** xuất hiện trên bảng chung và bảng cá nhân khi đủ cấu hình. Nếu chưa bật web, các nút trong Discord vẫn hoạt động.
 
