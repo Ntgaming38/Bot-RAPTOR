@@ -2,11 +2,11 @@ const {MessageFlags}=require('discord.js');
 const game=require('./game');
 const {coins}=game;
 const results=require('./results');
-const {row,button,url,selector,display,tableLink,summary}=require('./board');
+const {row,button,url,selector,display,tableLink}=require('./board');
 const watchMs=5*60_000;
 
 // Các nút xác nhận riêng gắn với đúng phiên, tin nhắn gốc và số xu đã hiển thị.
-function detail(s,uid,gid,channelId,now,large) {
+async function personal(s,uid,gid,channelId,now,large=false) {
   const r=s.round, u=game.wallet(s,uid,game.periods(now).day);
   const last=results.latest(u);
   const stake=r.phase!=='result' && r.bets[uid];
@@ -18,14 +18,10 @@ function detail(s,uid,gid,channelId,now,large) {
     last?'Kết quả '+results.summary(last):'',
     channelId!==r.channelId?'Mở bảng chung để chơi trong kênh <#'+r.channelId+'>.':'',
   ];
-  return {stake,left,balance:u.balance,lines:'\n'+personalLines.filter(Boolean).join('\n')};
-}
-async function personal(s,uid,gid,channelId,now,large=false,view=detail(s,uid,gid,channelId,now,large)) {
-  const {stake,left,balance,lines}=view;
-  const r=s.round, prefix='tx:'+r.id+':', suffix=':'+r.messageId;
-  const body=await display(s,now,balance,large);
+  const prefix='tx:'+r.id+':', suffix=':'+r.messageId;
+  const body=await display(s,now,u.balance,large);
   const playing=r.phase==='open' && now<r.endAt;
-  body.content+=lines;
+  body.content+='\n'+personalLines.filter(Boolean).join('\n');
   if(channelId===r.channelId) {
     if(playing && !stake && left) body.components.push(selector(prefix,r.messageId));
     const views=[
@@ -39,7 +35,7 @@ async function personal(s,uid,gid,channelId,now,large=false,view=detail(s,uid,gi
   return body;
 }
 
-// Bảng riêng dùng chung nhịp với bảng công khai. Mỗi người chỉ theo dõi một
+// Bảng riêng chỉ cập nhật khi dữ liệu phiên thay đổi. Mỗi người theo dõi một
 // phản hồi trong mỗi server. Không lưu webhook vào dữ liệu phiên hoặc nhật ký.
 function createPanels(now) {
   const groups=new Map();
@@ -59,25 +55,17 @@ function createPanels(now) {
   async function paint(p,first) {
     const {state:s,gid,uid,channelId,large}=p;
     const at=now();
-    const full=!!first || p.drawn!==s;
-    let body,reply,view,finish=false;
+    let body,reply,finish=false;
     if(!s) {
       body={content:'Bảng đã đóng hoặc chuyển kênh. Dùng /casino để mở lại.',attachments:[],components:[]};
-    } else if(full) {
-      view=detail(s,uid,gid,channelId,at,large);
-      body=await personal(s,uid,gid,channelId,at,large,view);
+    } else {
+      body=await personal(s,uid,gid,channelId,at,large);
       body.attachments=[];
-      // Tính lại sau khi dựng GIF. Dừng ở kết quả cuối cùng trước hạn,
-      // tránh bỏ lại một đồng hồ đang đếm dở.
-      body.content=summary(s,now(),large)+view.lines;
+      // Dừng ở kết quả cuối cùng trước hạn theo dõi.
       if(s.round.phase==='result' && s.round.nextAt+s.config.seconds*1000+4000>=p.until) {
         body.content+='\n'+(channelId===p.source?'Bấm **Làm mới**':'Dùng /casino')+' để tiếp tục theo dõi.';
         finish=true;
       }
-    } else {
-      const content=summary(s,at,large)+p.lines;
-      if(content===p.content) return;
-      body={content,allowedMentions:{parse:[]}};
     }
     if(!active(p) || (!first && p.state!==s)) return;
     if(first) {
@@ -89,9 +77,6 @@ function createPanels(now) {
       p.id=reply.id;
     } else await p.webhook.editMessage('@original',body);
     if(!s || finish) stop(p);
-    if(view) p.lines=view.lines;
-    p.drawn=s;
-    p.content=body.content;
     return reply;
   }
   function update(p) {
@@ -124,18 +109,14 @@ function createPanels(now) {
       if(p.changed) {p.changed=false;update(p);}
     }
   }
-  function sync(gid,s,defer=false) {
+  function sync(gid,s) {
     for(const p of groups.get(gid)?.values()||[]) {
       if(!p.state || s.version<=p.state.version) continue;
       p.state=s.config.enabled && s.round?.channelId===p.source?snapshot(s,p.uid):null;
-      if(defer) continue;
       if(p.busy) p.changed=true;
       else update(p);
     }
   }
-  function pulse(gid) {
-    for(const p of groups.get(gid)?.values()||[]) update(p);
-  }
-  return {show,sync,pulse};
+  return {show,sync};
 }
 module.exports={personal,createPanels};

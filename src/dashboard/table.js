@@ -84,7 +84,7 @@ function mount(app,getClient) {
         state=await store.update(gid,current=>{
           game.confirmChoice(current,ref,uid,side,amount,full,Date.now());
         });
-        service.betsChanged(gid,state);
+        service.betsChanged(gid);
       }
       res.json({...model(state,uid,Date.now()),guild:guild.name,channel:ch.name,link:board.url(gid,state.round)});
     } catch(e) {

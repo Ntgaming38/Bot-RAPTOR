@@ -4,6 +4,12 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.36 — 2026-12-15 · Dùng mốc giờ Discord khi chọn cửa Tài Xỉu
+
+- Khi sửa tin mỗi giây, bảng có thể đứng số rồi nhảy cóc nếu Discord phản hồi chậm. Bảng chung, **Ví của tôi**, **Chữ lớn** và `/casino` nay hiển thị giờ khóa cùng thời gian tương đối theo `endAt`. Bỏ nhịp sửa từng giây và màu đỏ cuối phiên. Discord quyết định cách hiển thị thời gian. **Mở bàn lớn** vẫn đếm từng giây.
+- Khi đăng bảng mới, bot chốt giờ khóa ngay trước khi gửi và lưu đúng mốc đó. Lượt đặt đến trong cùng đợt hoặc khi đang sửa tin được gộp để cập nhật tổng mới nhất. Các lượt riêng lẻ đến sau khi sửa xong vẫn cập nhật ngay.
+- Kiểm chứng bằng `npm test` và mô phỏng với discord.js. Phiên trống không sửa tin trong 59 giây chọn cửa. Khi 10 lượt đến trong lúc lần sửa đầu chưa xong, bảng chỉ cần thêm một lần sửa. Kiểm tra mô tả ảnh, chuyển bảng, khởi động lại, khóa và mở bát theo giờ đã lưu. Giữ nguyên lịch sử, thời lượng 59/4/6 giây, xúc xắc và cách trả xu.
+
 ## 1.0.35 — 2026-12-15 · Sửa đồng hồ đứng yên trên bảng Tài Xỉu Discord
 
 - Bảng chung có thể đứng ở 59 giây nếu mở trước khi phần nhạc khởi động xong hoặc kênh tạm thời biến mất khỏi bộ nhớ đệm. Đồng hồ nay chạy ngay khi Discord sẵn sàng, tự hẹn nhịp kế tiếp trước khi gửi và tính lại số giây theo giờ khóa đã lưu.

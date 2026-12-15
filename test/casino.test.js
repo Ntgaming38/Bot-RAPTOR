@@ -11,6 +11,11 @@ const {service,createService,checkChannel}=require('../src/casino/service');
 const ui=require('../src/casino/interactions');
 const routes=require('../src/dashboard/casino');
 const t0=Date.parse('2026-12-15T00:00:00+07:00'),day=game.periods(t0).day;
+function expectDeadline(content,endAt) {
+  const until=Math.ceil(endAt/1000);
+  assert.equal(content.split('\n')[1],'## ⏱️ Khóa lúc <t:'+until+':T> · <t:'+until+':R>');
+  assert.doesNotMatch(content,/Còn \d+ giây|Khi cập nhật còn|🔴/);
+}
 function json(t) {
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'raptor-xu-'));
   t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
@@ -430,10 +435,12 @@ test('wide attachment and text mode show live totals, hide other wallets and cle
   assert.match(common.content,/Tài · 1\.234 xu/);
   assert.match(common.content,/Xỉu · 2\.000 xu/);
   assert.doesNotMatch(common.content,/3\.766 xu/);
-  assert.match(common.content,/⏱️ Còn 58 giây/);
+  expectDeadline(common.content,r.endAt);
+  assert.match(common.files[0].description,/sắp tới/);
+  assert.doesNotMatch(common.files[0].description,/<t:/);
   const later=await board.payload(s,t0+57000,'1');
-  assert.match(later.content,/🔴 Còn 2 giây/);
-  assert.doesNotMatch(later.content,/<t:|Khóa lúc/);
+  expectDeadline(later.content,r.endAt);
+  assert.equal(later.content,common.content);
   assert.ok(common.files[0].attachment.equals(later.files[0].attachment));
   t.mock.method(store,'read',async()=>s);
   const button={customId:'tx:1:large',guildId:'1',channelId:'2',user:{id:'7'},message:{id:'3'},
@@ -582,12 +589,13 @@ test('Discord and web use the same 59-second deadline, including the last millis
   assert.equal(r.endAt,view.endAt);
   for(let n=0;n<59;n++) {
     const text=board.caption(s,t0+n*1000);
-    assert.ok(text.includes('Còn '+(59-n)+' giây'));
+    expectDeadline(text,r.endAt);
     assert.equal(text,board.caption(s,t0+n*1000+999));
   }
   game.choose(s,r,'7','tai',50,view.endAt-1);
   assert.throws(()=>game.choose(s,r,'8','xiu',50,view.endAt),/khóa/);
-  assert.match(board.caption(s,view.endAt),/Đã khóa/);
+  assert.match(board.caption(s,view.endAt),/🔒 0 giây · Đã khóa lựa chọn/);
+  assert.doesNotMatch(board.caption(s,view.endAt+1),/<t:|Khóa lúc/);
   assert.throws(()=>game.config({...game.defaults,seconds:58}),/Thời lượng/);
 });
 
@@ -667,157 +675,165 @@ test('upgrade an idle board, close a stale popup, keep recent results private, n
   assert.deepEqual(s.users['7'],latest);
   assert.equal(s.history.length,1);
 });
-test('one Discord edit per second from 59 to 0, without reloading storage or GIF until lock',async t=>{
-  const db=json(t)(),d=discord();
-  let now=t0;
-  const svc=createService({store:db,now:()=>now,render:async(s,at)=>({content:board.caption(s,at),files:[{name:s.round.phase}]})});
-  await svc.start(d.client);
-  t.mock.timers.enable({apis:['setTimeout']});
-  const ref=await svc.open(d.guild,d.channel,true);
-  const reads=t.mock.method(db,'update',db.update);
-  assert.match(d.sent[0].body.content,/⏱️ Còn 59 giây/);
-  for(let sec=58;sec>=0;sec--) {
-    now+=1000;t.mock.timers.tick(1000);
-    await new Promise(resolve=>process.nextTick(resolve));
-    assert.equal(d.edited.length,59-sec);
-    const {id,body}=d.edited.at(-1);
-    assert.equal(id,ref.messageId);
-    if(sec) {
-      assert.equal(reads.mock.callCount(),0);
-      assert.deepEqual(Object.keys(body).sort(),['allowedMentions','content']);
-      assert.ok(body.content.includes((sec<=5?'🔴':'⏱️')+' Còn '+sec+' giây'));
-    } else {
-      assert.match(body.content,/Đã khóa lựa chọn.*Mở bát <t:\d+:R>/s);
-      assert.equal(body.files[0].name,'rolling');
-      assert.equal(reads.mock.callCount(),1);
-    }
-  }
+test('an idle open phase lasts 59 seconds with zero Discord edits and zero polling',async t=>{
+  const {db,d,ref,step}=await panelFixture(t);
+  const writes=t.mock.method(db,'update',db.update);
+  const reads=t.mock.method(db,'read',db.read);
+  assert.equal(ref.endAt,t0+59000);
+  assert.equal(d.sent.length,1);
+  expectDeadline(d.sent[0].body.content,ref.endAt);
+  for(let n=1;n<59;n++) await step(1000);
+  await step(999);
+  assert.equal(writes.mock.callCount(),0);
+  assert.equal(reads.mock.callCount(),0);
+  assert.equal(d.edited.length,0);
+  await step(1);
+  assert.equal(writes.mock.callCount(),1);
+  assert.equal(d.edited.length,1);
+  assert.equal(d.edited[0].id,ref.messageId);
+  assert.match(d.edited[0].body.content,/Đã khóa lựa chọn.*Mở bát <t:\d+:R>/s);
+  assert.equal(d.edited[0].body.files[0].name,'rolling.gif');
+  assert.equal((await db.read('1')).round.revealAt,t0+63000);
+  await step(3999);
+  assert.equal(d.edited.length,1);
+  await step(1);
+  assert.equal(d.edited.at(-1).body.files[0].name,'raptor.webp');
+  await step(6000);
+  assert.equal(d.edited.length,3);
+  expectDeadline(d.edited.at(-1).body.content,t0+69000+59000);
+  assert.equal(d.sent.length,1);
 });
 
-test('slow initial send gives the full 59 seconds and turning off cancels the next edit',async t=>{
+test('slow render, sending and pinning share one published and persisted deadline, disabling cancels it',async t=>{
   const db=json(t)(),d=discord();
   let now=t0;
-  const svc=createService({store:db,now:()=>now,render:async(s,at)=>({content:board.caption(s,at)})});
+  const svc=createService({store:db,now:()=>now,render:async()=>{now+=325;return {};}});
   await svc.start(d.client);
   t.mock.timers.enable({apis:['setTimeout']});
   const send=d.channel.send;
-  d.channel.send=async body=>{now+=2500;return send(body);};
-  const ref=await svc.open(d.guild,d.channel,true);
-  assert.equal(ref.endAt,now+59000);
-  assert.match(d.sent[0].body.content,/Còn 59 giây/);
-  now+=999;t.mock.timers.tick(999);
-  assert.equal(d.edited.length,0);
-  now++;t.mock.timers.tick(1);
-  await new Promise(resolve=>process.nextTick(resolve));
-  assert.equal(d.edited.length,1);
-  assert.equal(d.edited[0].body.files,undefined);
-  assert.match(d.edited[0].body.content,/Còn 58 giây/);
-  await svc.configure(d.guild,{...game.defaults,channelId:'2',enabled:false});
+  d.channel.send=async body=>{
+    now+=2500;
+    const msg=await send(body);
+    msg.pin=async()=>{now+=1100;};
+    return msg;
+  };
+  const {round,config}=await svc.configure(d.guild,{...game.defaults,channelId:'2',placement:'pin'});
+  assert.equal(round.endAt,t0+325+59000);
+  expectDeadline(d.sent[0].body.content,round.endAt);
+  assert.equal((await db.read('1')).round.endAt,round.endAt);
+  await svc.configure(d.guild,{...config,enabled:false});
   now+=60000;t.mock.timers.tick(60000);
-  await new Promise(resolve=>process.nextTick(resolve));
+  await new Promise(resolve=>setImmediate(resolve));
   assert.equal((await db.read('1')).round,null);
-  assert.equal(d.edited.length,1);
+  assert.equal(d.edited.length,0);
 });
 
-test('bets in the same second are folded into one update without shifting the deadline',async t=>{
-  const db=json(t)(),d=discord();
-  let now=t0;
-  const render=async(s,at)=>({content:board.caption(s,at),files:[{name:s.round.phase}]});
-  const svc=createService({store:db,now:()=>now,render});
-  await svc.start(d.client);
-  t.mock.timers.enable({apis:['setTimeout']});
-  const ref=await svc.open(d.guild,d.channel,true);
-  async function step(ms,edits=1) {
-    const before=d.edited.length;
-    now+=ms;
-    t.mock.timers.tick(ms);
-    await new Promise(resolve=>process.nextTick(resolve));
-    assert.equal(d.edited.length,before+edits);
-    return d.edited.at(-1)?.body;
+test('simultaneous bets share a wake, update the GIF only on total changes and settle on time',async t=>{
+  const {db,d,ref,svc,step}=await panelFixture(t);
+  for(const [uid,side,amount] of [['7','tai',250],['8','tai',100],['9','xiu',500]]) {
+    await db.update('1',s=>game.choose(s,ref,uid,side,amount,Date.now()));
+    svc.betsChanged('1');
   }
-  async function bet(uid,side,amount) {
-    const s=await db.update('1',state=>game.choose(state,ref,uid,side,amount,now));
-    svc.betsChanged('1',s);
-    return s;
-  }
-  await step(125,0);
-  const first=await bet('7','tai',250);
-  await step(500,0);
-  await bet('8','tai',100);
-  await bet('9','xiu',500);
-  svc.betsChanged('1',first); // Một thông báo cũ đến trễ không được đè tổng xu mới.
-  await step(374,0);
-  const combined=await step(1);
-  assert.equal(combined.files[0].name,'open');
-  assert.match(combined.content,/Còn 58 giây/);
+  await step(0);
+  assert.equal(d.edited.length,1);
+  const combined=d.edited[0].body;
+  assert.equal(combined.files[0].name,'raptor.gif');
+  expectDeadline(combined.content,ref.endAt);
   assert.match(combined.content,/Tài · 350 xu/);
   assert.match(combined.content,/Xỉu · 500 xu/);
-  const text=await step(1000);
-  assert.match(text.content,/Còn 57 giây/);
-  assert.equal(text.files,undefined);
-  assert.match((await step(56000)).content,/Còn 1 giây/);
-  await bet('10','tai',50);
-  const rolling=await step(1000);
-  assert.equal(rolling.files[0].name,'rolling');
+  await svc.tick('1');
+  const text=d.edited.at(-1).body;
+  assert.deepEqual(Object.keys(text).sort(),['allowedMentions','content']);
+  assert.equal(text.content,combined.content);
+  await step(58999);
+  assert.equal(d.edited.length,2);
+  await db.update('1',s=>game.choose(s,ref,'10','tai',50,Date.now()));
+  svc.betsChanged('1');
+  await step(1);
+  assert.equal(d.edited.length,3);
+  const rolling=d.edited.at(-1).body;
+  assert.equal(rolling.files[0].name,'rolling.gif');
   assert.match(rolling.content,/Tài · 400 xu/);
-  assert.equal((await step(4000)).files[0].name,'result');
-  const next=await step(6000);
-  assert.equal(next.files[0].name,'open');
-  assert.match(next.content,/Phiên #2/);
-  assert.match(next.content,/Còn 59 giây/);
-  assert.match((await step(1000)).content,/Còn 58 giây/);
+  const {round}=await db.read('1');
+  assert.equal(round.revealAt,ref.endAt+4000);
+  assert.ok(rolling.content.includes('Mở bát <t:'+Math.ceil(round.revealAt/1000)+':R>'));
+  for(let left=4;left>=1;left--) {
+    assert.equal((round.revealAt-Date.now())/1000,left);
+    assert.equal(d.edited.length,3);
+    await step(1000);
+  }
+  const result=await db.read('1');
+  assert.equal(result.round.phase,'result');
+  assert.equal(result.round.nextAt,ref.endAt+10000);
+  assert.equal(result.history.length,1);
+  assert.equal(result.users[10].recent.length,1);
+  await step(5999);
+  assert.equal(d.edited.length,4);
+  await step(1);
+  assert.equal(d.edited.length,5);
+  assert.match(d.edited.at(-1).body.content,/Phiên #2/);
+  expectDeadline(d.edited.at(-1).body.content,t0+69000+59000);
 });
 
-test('delayed Discord replies skip obsolete numbers, never queue edits, and realign to lock',async t=>{
-  const db=json(t)(),d=discord();
-  let now=t0,release;
-  const svc=createService({store:db,now:()=>now,render:async()=>({})});
-  await svc.start(d.client);
-  t.mock.timers.enable({apis:['setTimeout']});
-  await svc.open(d.guild,d.channel,true);
-  const calls=[];
+test('ten bets in two seconds during a pending edit produce a single follow-up with the latest totals',async t=>{
+  const {db,d,ref,svc,step}=await panelFixture(t);
+  const edit=d.channel.messages.edit;
+  let release,active=0,peak=0;
   d.channel.messages.edit=async(id,body)=>{
-    calls.push(body.content.match(/Còn (\d+) giây/)[1]);
-    if(calls.length===1) await new Promise(resolve=>{release=resolve;});
+    peak=Math.max(peak,++active);
+    await edit(id,body);
+    if(d.edited.length===1) await new Promise(resolve=>{release=resolve;});
+    active--;
   };
-  const step=async ms=>{
-    now+=ms;t.mock.timers.tick(ms);
-    await new Promise(resolve=>process.nextTick(resolve));
-  };
-  await step(1000);
-  await step(3250);
-  assert.deepEqual(calls,['58']);
+  for(let n=0;n<10;n++) {
+    await db.update('1',s=>game.choose(s,ref,String(10+n),n%2?'tai':'xiu',100,Date.now()));
+    svc.betsChanged('1');
+    await step(0);
+    await step(200);
+  }
+  assert.equal(Date.now(),t0+2000);
+  assert.equal(d.edited.length,1);
   release();
   await step(0);
+  await step(0);
+  assert.equal(peak,1);
+  assert.equal(d.edited.length,2);
+  const last=d.edited[1].body;
+  assert.match(last.content,/Tài · 500 xu\*\* · 5 người/);
+  assert.match(last.content,/Xỉu · 500 xu\*\* · 5 người/);
+  expectDeadline(last.content,ref.endAt);
+  assert.equal((await db.read('1')).round.endAt,ref.endAt);
+  await step(56999);
+  assert.equal(d.edited.length,2);
   await step(1);
-  assert.deepEqual(calls,['58','55']);
-  await step(748);
-  assert.equal(calls.length,2);
-  await step(1);
-  assert.deepEqual(calls,['58','55','54']);
+  assert.match(d.edited.at(-1).body.content,/Đã khóa/);
 });
 
-test('restart resumes the actual second and a deleted message stops the clock without stopping the game',async t=>{
+test('restart reuses the stored endAt and stops editing deleted messages without stopping the game',async t=>{
   const db=json(t)(),d=discord();
-  await db.update('1',s=>game.next(s,'2','3',t0));
+  const {round}=await db.update('1',s=>game.next(s,'2','3',t0+321));
   let now=t0+14025;
   const svc=createService({store:db,now:()=>now,render:async()=>({})});
   t.mock.timers.enable({apis:['setTimeout']});
   await svc.start(d.client);
   const step=async ms=>{
     now+=ms;t.mock.timers.tick(ms);
-    await new Promise(resolve=>process.nextTick(resolve));
+    await new Promise(resolve=>setImmediate(resolve));
   };
   await step(0);
-  assert.match(d.edited[0].body.content,/Còn 45 giây/);
+  expectDeadline(d.edited[0].body.content,round.endAt);
   let attempts=0;
   d.channel.messages.edit=async()=>{attempts++;throw Object.assign(new Error('gone'),{code:10008});};
-  await step(975);
-  await step(1000);
-  await step(43000);
+  for(const uid of ['7','8']) {
+    await db.update('1',s=>game.choose(s,round,uid,'tai',50,now));
+    svc.betsChanged('1');
+    await step(1);
+  }
+  await step(round.endAt-now);
   assert.equal(attempts,1);
   assert.equal((await db.read('1')).round.phase,'rolling');
 });
+
 test('moving a live board preserves its attachment and catches bets made during the move',async t=>{
   const db=json(t)(),d=discord();
   const svc=createService({store:db,now:()=>t0,render:async(s,at)=>({
@@ -1058,8 +1074,8 @@ test('rolling uses the stored reveal timestamp, with no intervening Discord edit
     now+=ms;t.mock.timers.tick(ms);
     await new Promise(resolve=>process.nextTick(resolve));
   };
-  const bet=await db.update('1',s=>game.choose(s,ref,'7','tai',500,now));
-  svc.betsChanged('1',bet);
+  await db.update('1',s=>game.choose(s,ref,'7','tai',500,now));
+  svc.betsChanged('1');
   await step(59000);
   const {round}=await db.read('1');
   assert.equal(round.phase,'rolling');
@@ -1179,7 +1195,7 @@ test('dashboard preview shows the opening countdown on rolling without posting a
   for(const mode of ['personal','large']) {
     phase.value=mode;
     phase.dispatchEvent(new window.Event('input',{bubbles:true}));
-    assert.match(window.document.getElementById('tx-hint').textContent,/⏱️ Còn 59 giây.*Ví của bạn/s);
+    assert.match(window.document.getElementById('tx-hint').textContent,/⏱️ Khóa lúc .*sau 59 giây.*Ví của bạn/s);
   }
 });
 
@@ -1340,37 +1356,30 @@ test('web history keeps the selected round on updates, opens from the trail, and
   assert.equal(el('errbox').textContent,'');
 });
 
-test('public clock starts before music is ready, recovers the channel and keeps one deadline',async t=>{
+test('public table starts before music and recovers a missing channel on the next bet',async t=>{
   const d=discord(),db=json(t)();
-  let now=t0;
-  const svc=createService({store:db,now:()=>now,render:async()=>({})});
+  const svc=createService({store:db,now:()=>t0,render:async()=>({})});
   t.mock.timers.enable({apis:['setTimeout']});
   const ref=await svc.open(d.guild,d.channel,true);
-  const step=async()=>{
-    now+=1000;t.mock.timers.tick(1000);
-    await new Promise(resolve=>setImmediate(resolve));
-  };
-  await step();
-  assert.match(d.edited.at(-1).body.content,/Còn 58 giây/);
-  d.guild.channels.cache.clear();
-  await step();
-  assert.equal(d.edited.length,1);
-  d.guild.channels.cache.set('2',d.channel);
-  await step();
-  assert.match(d.edited.at(-1).body.content,/Còn 56 giây/);
+  expectDeadline(d.sent[0].body.content,ref.endAt);
   d.guild.channels.cache.clear();
   d.guild.channels.fetch=async id=>{
     assert.equal(id,'2');
     d.guild.channels.cache.set(id,d.channel);
     return d.channel;
   };
-  await step();
-  assert.match(d.edited.at(-1).body.content,/Còn 55 giây/);
+  await db.update('1',s=>game.choose(s,ref,'7','xiu',200,t0));
+  svc.betsChanged('1');
+  t.mock.timers.tick(0);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(d.edited.length,1);
+  expectDeadline(d.edited[0].body.content,ref.endAt);
+  assert.match(d.edited[0].body.content,/Xỉu · 200 xu/);
   assert.equal((await db.read('1')).round.endAt,ref.endAt);
   assert.equal(d.sent.length,1);
 });
 
-async function panelClock(t) {
+async function panelFixture(t) {
   const db=json(t)(),d=discord();
   let now=t0;
   t.mock.timers.enable({apis:['setTimeout']});
@@ -1400,8 +1409,8 @@ async function panelClock(t) {
   return {db,d,svc,ref,step,view};
 }
 
-test('private wallet from 50 seconds, large text and /casino follow the same clock through settlement',async t=>{
-  const {db,d,step,view}=await panelClock(t);
+test('wallet, large text and /casino share the original deadline with no per-second edits',async t=>{
+  const {db,d,step,view,ref}=await panelFixture(t);
   await db.update('1',s=>{game.wallet(s,'7',day).balance=800;});
   await step(9250);
   const wallet=view('7'),large=view('8','large'),slash=view('9');
@@ -1412,17 +1421,15 @@ test('private wallet from 50 seconds, large text and /casino follow the same clo
   assert.match(wallet.list[0].content,/Ví của bạn · 800 xu/);
   assert.doesNotMatch(large.list[0].content,/800 xu/);
   assert.equal(wallet.list[0].files[0].name,'raptor.gif');
+  assert.doesNotMatch(wallet.list[0].files[0].description,/<t:/);
   assert.deepEqual(large.list[0].files,[]);
   for(let n=50;n>=1;n--) {
     if(n!==50) await step(n===49?750:1000);
     for(const {list} of [wallet,large,slash]) {
-      assert.equal(list.length,51-n);
-      const body=list.at(-1);
-      assert.ok(body.content.includes('Còn '+n+' giây'));
-      assert.doesNotMatch(body.content,/Khi cập nhật|Khóa lúc/);
-      if(n<50) assert.deepEqual(Object.keys(body).sort(),['allowedMentions','content']);
+      assert.equal(list.length,1);
+      expectDeadline(list[0].content,ref.endAt);
     }
-    assert.ok(d.edited.at(-1).body.content.includes('Còn '+n+' giây'));
+    assert.equal(d.edited.length,0);
   }
   assert.equal(reads.mock.callCount(),0);
   await step(1000);
@@ -1430,49 +1437,52 @@ test('private wallet from 50 seconds, large text and /casino follow the same clo
   assert.equal(wallet.list.at(-1).files[0].name,'rolling.gif');
   assert.equal(wallet.list.at(-1).components.length,2);
   await step(3999);
-  assert.equal(wallet.list.length,51);
+  assert.equal(wallet.list.length,2);
   await step(1);
   assert.equal(wallet.list.at(-1).files[0].name,'raptor.webp');
   await step(6000);
-  assert.match(wallet.list.at(-1).content,/Phiên #2.*Còn 59 giây/s);
+  assert.match(wallet.list.at(-1).content,/Phiên #2/);
   await step(1000);
-  assert.match(large.list.at(-1).content,/Còn 58 giây/);
+  for(const {list} of [wallet,large,slash]) {
+    assert.equal(list.length,4);
+    expectDeadline(list.at(-1).content,t0+69000+59000);
+  }
   assert.ok(d.edited.every(({body})=>!/Ví của bạn|800 xu/.test(body.content)));
 });
 
-test('private refresh and modal replace the old timer and never edit a shared response',async t=>{
-  const {ref,d,step,view}=await panelClock(t);
+test('refresh and modal reuse the deadline, keep balances private and retire superseded views',async t=>{
+  const {ref,d,step,view}=await panelFixture(t);
   const {i,list,reply}=view('7');
   await ui.handle(i);
   await step(1000);
   const large=view('7','large');
   await ui.handle({...large.i,message:reply,customId:'tx:1:large:'+ref.messageId});
   await step(1000);
-  assert.equal(list.length,2);
-  assert.equal(large.list.length,2);
-  assert.match(large.list[1].content,/Còn 57 giây/);
-  const modal=view('7');
-  await ui.handle({...modal.i,message:reply,isFromMessage:()=>true,
-    customId:'tx:1:confirm:'+ref.messageId+':5000:large',
-    fields:{getTextInputValue:()=>'500',getStringSelectValues:()=>['tai']}});
-  await step(1000);
-  assert.equal(large.list.length,2);
-  assert.equal(modal.list.length,2);
-  assert.match(modal.list[1].content,/Còn 56 giây.*Ví của bạn · 4\.500 xu.*Đã chọn/s);
-  assert.doesNotMatch(d.edited.at(-1).body.content,/4\.500/);
+  assert.equal(list.length,1);
+  assert.equal(large.list.length,1);
+  expectDeadline(large.list[0].content,ref.endAt);
   const invalid=view('8');
   invalid.reply.id=ref.messageId;
   await ui.handle(invalid.i);
   const nonPrivate=view('9');
   nonPrivate.reply.flags.has=()=>false;
   await ui.handle(nonPrivate.i);
+  const modal=view('7');
+  await ui.handle({...modal.i,message:reply,isFromMessage:()=>true,
+    customId:'tx:1:confirm:'+ref.messageId+':5000:large',
+    fields:{getTextInputValue:()=>'500',getStringSelectValues:()=>['tai']}});
   await step(1000);
+  assert.equal(large.list.length,1);
+  assert.equal(modal.list.length,1);
+  expectDeadline(modal.list[0].content,ref.endAt);
+  assert.match(modal.list[0].content,/Ví của bạn · 4\.500 xu.*Đã chọn/s);
+  assert.doesNotMatch(d.edited.at(-1).body.content,/4\.500/);
   assert.equal(invalid.list.length,1);
   assert.equal(nonPrivate.list.length,1);
 });
 
-test('slow or closed private panels do not block other timers or leak stale edits',async t=>{
-  const {step,view,d}=await panelClock(t);
+test('slow or closed private panels cannot stall public totals or replay intermediate bets',async t=>{
+  const {step,view,d,ref,db,svc}=await panelFixture(t);
   const slow=view('7'),other=view('8');
   let release;
   slow.i.webhook.editMessage=async(id,body)=>{
@@ -1482,22 +1492,28 @@ test('slow or closed private panels do not block other timers or leak stale edit
   };
   await ui.handle(slow.i);
   await ui.handle(other.i);
-  await step(1000);
-  await step(1000);
-  await step(1000);
+  async function bet(uid) {
+    await db.update('1',s=>game.choose(s,ref,uid,'tai',100,Date.now()));
+    svc.betsChanged('1');
+    await step(1000);
+  }
+  await bet('10');
+  await bet('11');
+  await bet('12');
   assert.equal(slow.list.length,2);
   assert.equal(other.list.length,4);
-  assert.match(d.edited.at(-1).body.content,/Còn 56 giây/);
+  assert.match(d.edited.at(-1).body.content,/Tài · 300 xu/);
   release();await step(0);
-  await step(1000);
-  assert.match(slow.list.at(-1).content,/Còn 55 giây/);
-  await step(1000);
   assert.equal(slow.list.length,3);
-  assert.match(other.list.at(-1).content,/Còn 54 giây/);
+  assert.match(slow.list.at(-1).content,/Tài · 300 xu/);
+  await bet('13');
+  assert.equal(slow.list.length,3);
+  assert.match(other.list.at(-1).content,/Tài · 400 xu/);
+  expectDeadline(other.list.at(-1).content,ref.endAt);
 });
 
 test('private watching ends on a result, can be renewed, and stops on shutdown',async t=>{
-  const {step,view,svc,d}=await panelClock(t);
+  const {step,view,svc,d}=await panelFixture(t);
   const {i,list,reply}=view('7','large');
   await ui.handle(i);
   for(let n=1;n<=4;n++) {
@@ -1513,10 +1529,11 @@ test('private watching ends on a result, can be renewed, and stops on shutdown',
   assert.equal(list.length,total);
   await ui.handle({...i,message:reply,customId:'tx:4:large:100'});
   await step(1000);
-  assert.match(list.at(-1).content,/Phiên #5.*Còn 57 giây/s);
+  assert.match(list.at(-1).content,/Phiên #5/);
+  expectDeadline(list.at(-1).content,t0+4*69000+59000);
   await svc.configure(d.guild,{...game.defaults,channelId:'2',enabled:false});
   assert.deepEqual(list.at(-1).components,[]);
   assert.match(list.at(-1).content,/Bảng đã đóng/);
   await step(10000);
-  assert.equal(list.length,total+3);
+  assert.equal(list.length,total+2);
 });

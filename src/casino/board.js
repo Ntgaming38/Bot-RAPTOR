@@ -22,7 +22,6 @@ function tableLink(gid,cfg=config) {
     return new ButtonBuilder().setLabel('Mở bàn lớn').setStyle(5).setURL(href);
   } catch { return null; }
 }
-function secondsLeft(r,now) { return Math.max(0,Math.ceil((r.endAt-now)/1000)); }
 function status(s,now) {
   const r=s.round;
   if(r.phase==='result') {
@@ -36,17 +35,17 @@ function status(s,now) {
     return locked+'\n🎲 Mở bát <t:'+Math.ceil(r.revealAt/1000)+':R>';
   }
   if(r.phase==='open') {
-    const left=secondsLeft(r,now);
-    if(!left) return '🔒 0 giây · Đã khóa lựa chọn';
-    return (left<=5?'🔴':'⏱️')+' Còn '+left+' giây';
+    if(!Number.isFinite(r.endAt) || now>=r.endAt) return '🔒 0 giây · Đã khóa lựa chọn';
+    const until=Math.ceil(r.endAt/1000);
+    return '⏱️ Khóa lúc <t:'+until+':T> · <t:'+until+':R>';
   }
   return 'Đang mở phiên…';
 }
 
 // Dùng chữ Discord cho thông tin chính, kể cả khi thành viên ẩn ảnh.
-function summary(s,now,large=false,live=false) {
+function summary(s,now,large=false) {
   const r=s.round, totals=game.tally(r);
-  const lines=['# 🎲 Tài Xỉu · Phiên #'+r.id, (live || large || r.phase==='result' || r.phase==='open'?'## ':'### ')+status(s,now)];
+  const lines=['# 🎲 Tài Xỉu · Phiên #'+r.id, '## '+status(s,now)];
   for(const side of ['tai','xiu']) {
     const {count,total}=totals[side];
     const title=game.label[side]+' · '+game.coins(total);
@@ -64,8 +63,9 @@ async function display(s,now,balance,large=false) {
   if(!large) {
     const rolling=s.round.phase==='rolling';
     const history=s.history.slice(0,10).reverse().map(h=>game.label[h.result]).join(', ');
-    const alt=s.round.phase==='open' && now<s.round.endAt?'Đang nhận lựa chọn':
-      status(s,now).replace(/<t:\d+:R>/,'sắp tới');
+    const alt=status(s,now)
+      .replace(/⏱️ Khóa lúc <t:\d+:T> · /,'Đang nhận lựa chọn · Giờ khóa ')
+      .replace(/<t:\d+:R>/g,'sắp tới');
     body.files.push({attachment:await art.render(s,now,balance),
       name:rolling?'rolling.gif':s.round.phase==='open'?'raptor.gif':'raptor.webp',
       description:'Tài Xỉu · Phiên #'+s.round.id+(rolling||s.round.phase==='open'?' · Bát úp trên đĩa đang lắc':'')+' · '+alt+
@@ -74,7 +74,7 @@ async function display(s,now,balance,large=false) {
   return body;
 }
 function caption(s,now) {
-  const text=summary(s,now,false,true);
+  const text=summary(s,now);
   if(s.round.phase!=='open'||now>=s.round.endAt) return text;
   return text+
     '\nChọn cửa hoặc số xu, rồi xác nhận trong cửa sổ bật lên.';
@@ -95,4 +95,4 @@ async function payload(s,now=Date.now(),gid) {
 }
 function url(gid,r) { return 'https://discord.com/channels/'+gid+'/'+r.channelId+'/'+r.messageId; }
 
-module.exports={payload,caption,summary,secondsLeft,display,tableLink,button,row,url,selector};
+module.exports={payload,caption,display,tableLink,button,row,url,selector};
