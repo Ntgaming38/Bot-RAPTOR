@@ -4,6 +4,12 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.29 — 2026-12-15 · Giới hạn chuỗi Tài và Xỉu
+
+- Mỗi cửa ra tối đa 5 phiên liên tiếp. Chuỗi dài 1, 2, 3, 4, 5 phiên có xác suất lần lượt là 50%, 30%, 15%, 4%, 1%. Bộ ba giữ xác suất 6/216, hoàn xu và ngắt chuỗi.
+- Dùng lịch sử riêng của server, kể cả phiên trống. Không dùng số xu hay người đặt để tính kết quả. Giữ mặc định 59 giây chọn, 4 giây lắc, 6 giây hiện kết quả. Không thêm thông báo hay phiên phụ. Kết quả đã chốt trước khi cập nhật vẫn giữ nguyên.
+- Kiểm chứng bằng `npm test` với cả hai cửa, đủ 216 tổ hợp xúc xắc, mọi giá trị chọn trọng số, lịch sử cũ dài hơn 5, khởi động lại giữa lúc lắc, trả xu và 55 phiên trống liên tiếp.
+
 ## 1.0.28 — 2026-12-15 · 59 giây chọn Tài/Xỉu
 
 - Người chơi có thêm thời gian chọn cửa, nhập xu và xác nhận. Discord và bàn web dùng chung mốc khóa sau 59 giây. Giữ 4 giây lắc và 6 giây xem kết quả.

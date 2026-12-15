@@ -19,7 +19,7 @@ async function preview(phase,seconds) {
     game.choose(s,r,'5','tai',500,now);
     if(phase==='result') {
       const dice=[3,5,4];
-      game.advance(s,r.endAt,()=>dice.shift());
+      game.advance(s,r.endAt,()=>dice.shift(),()=>0); // Giữ kết quả Tài 12 điểm đúng với mẫu.
       game.advance(s,r.revealAt);
     }
   }

@@ -4,6 +4,9 @@ const durations = Object.freeze([15,30,45,59,60]);
 const defaults = Object.freeze({
   enabled: true, channelId: '', placement: 'sticky', seconds: 59, timingVersion: 1, base: 100, plays: 20,
 });
+// Xác suất nối dài khi đã có 1, 2, 3, 4, 5 kết quả cùng cửa, tính cả khả năng ra Bộ ba.
+// Tỷ lệ chuỗi kết thúc ở mỗi độ dài lần lượt là 50%, 30%, 15%, 4%, 1%.
+const repeatPercent = [50, 40, 25, 20, 0];
 const amounts = [50, 100, 200, 500, 1000];
 const label = { tai: 'Tài', xiu: 'Xỉu', draw: 'Bộ ba' };
 const coins = n => n.toLocaleString('vi-VN') + ' xu';
@@ -127,6 +130,22 @@ function outcome(dice) {
   if (dice.every(v => v === dice[0])) return 'draw';
   return dice.reduce((a,b) => a+b,0) >= 11 ? 'tai' : 'xiu';
 }
+function rollDice(history, die, pick) {
+  const dice = [die(), die(), die()];
+  const side = outcome(dice);
+  const last = history[0]?.result;
+  // Bộ ba ngắt chuỗi. Lần đầu và sau Bộ ba dùng nguyên ba viên xúc xắc.
+  if (side === 'draw' || (last !== 'tai' && last !== 'xiu')) return dice;
+
+  let length = 1;
+  while (length < repeatPercent.length && history[length]?.result === last) length++;
+  const percent = repeatPercent[length-1];
+  // Chỉ 35/36 lượt đi tới đây. Bù phần Bộ ba để xác suất lặp thực bằng percent/100.
+  const repeat = percent > 0 && pick(35*100) < percent*36;
+  if (repeat === (side === last)) return dice;
+  // Tổng S trở thành 21-S. Mỗi bộ Tài ghép với đúng một bộ Xỉu và ngược lại.
+  return dice.map(n => 7-n);
+}
 function tally(r) {
   const totals = { tai:{count:0,total:0}, xiu:{count:0,total:0} };
   for (const {side,amount} of Object.values(r.bets)) {
@@ -139,7 +158,7 @@ function creditScore(u, key, period, net) {
   if (u[key]?.period !== period) u[key] = { period, net:0 };
   u[key].net += net;
 }
-function advance(s, now, die = () => randomInt(1,7)) {
+function advance(s, now, die = () => randomInt(1,7), pick = randomInt) {
   const r = s.round;
   if(!r || !s.config.enabled) return false;
   // Chuyển bảng cũ đang chờ thành phiên có đồng hồ. Không tạo phiên cho thời gian bot tắt.
@@ -151,7 +170,7 @@ function advance(s, now, die = () => randomInt(1,7)) {
   }
   if (r.phase === 'open' && now >= r.endAt) {
     // Chốt đúng một kết quả trước khi gửi hoạt ảnh. Khởi động lại vẫn dùng bộ số này.
-    r.dice = [die(), die(), die()];
+    r.dice = rollDice(s.history, die, pick);
     r.phase = 'rolling';
     r.revealAt = now + 4000;
     return true;

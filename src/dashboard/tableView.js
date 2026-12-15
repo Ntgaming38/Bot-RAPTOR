@@ -50,7 +50,7 @@ function html() {
   <dialog id="report" aria-labelledby="stats-title">
     <h2 id="stats-title">Thống kê</h2>
     <div id="rates"></div><div id="matrix"></div>
-    <p>Từ cũ đến mới · T là Tài, X là Xỉu, B là bộ ba. Kết quả cũ không dự đoán phiên mới.</p>
+    <p>Từ cũ đến mới · T là Tài, X là Xỉu, B là bộ ba.</p>
     <h3>10 lượt gần nhất của bạn</h3><div id="personal-history"></div>
     <button id="dismiss">Đóng</button>
   </dialog>

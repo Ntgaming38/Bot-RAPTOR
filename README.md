@@ -2,7 +2,7 @@
 
 Bot hoàn chỉnh, chạy 24/24, lệnh slash `/`, dễ thêm chức năng mới.
 
-## RAPTOR 1.0.28 · Tài Xỉu Tokyo Neon
+## RAPTOR 1.0.29 · Tài Xỉu Tokyo Neon
 
 **Bảng trong Discord** dùng ảnh ngang và hiển thị số xu, số người cùng thời gian bằng chữ. Bấm Tài, Xỉu hoặc chọn mức xu để mở một cửa sổ. Chọn cửa và nhập số xu rồi nhấn **Gửi** để xác nhận. Thao tác thành công không tạo tin mới dưới bảng. Xem lựa chọn qua **Ví của tôi**, hoặc mở **Chữ lớn** để đọc trong bảng riêng. **Thống kê** hiển thị tỷ lệ của tối đa 50 phiên gần nhất và 10 lượt của riêng bạn kể từ khi cập nhật.
 
@@ -25,7 +25,19 @@ Trong **Dashboard → Tài Xỉu**, chọn một kênh văn bản, xem thử cá
 
 ![Bản mẫu bảng cá nhân có số dư ở cạnh dưới](docs/taixiu-vi.webp)
 
-**Cân bằng xu ảo**. Ví khởi đầu 5.000 xu. Theo mặc định, điểm danh 4 lần và làm đủ hai nhiệm vụ được 650 xu/ngày trước thưởng chuỗi. Nếu nhận cả 48 lượt, hai nhiệm vụ và thưởng chuỗi tối đa, tổng là 1.310 xu/ngày. Trong 216 bộ xúc xắc đồng xác suất, Tài và Xỉu mỗi bên có 105 bộ thắng và 6 bộ hoàn xu. Mức lãi kỳ vọng của mỗi lượt là 0. Khi tất tay, xác suất mất toàn bộ số đã đặt trong một phiên là 105/216 (khoảng 48,61%). Xếp hạng chỉ tính lãi lỗ của trò chơi. Xu không chuyển nhượng, mua bán, đổi sang credits hay tiền thật.
+**Cân bằng xu ảo**. Ví khởi đầu 5.000 xu. Theo mặc định, điểm danh 4 lần và làm đủ hai nhiệm vụ được 650 xu/ngày trước thưởng chuỗi. Nếu nhận cả 48 lượt, hai nhiệm vụ và thưởng chuỗi tối đa, tổng là 1.310 xu/ngày. Xếp hạng chỉ tính lãi lỗ của trò chơi. Xu không chuyển nhượng, mua bán, đổi sang credits hay tiền thật.
+
+**Chuỗi Tài và Xỉu** tính theo các phiên liên tiếp cùng cửa trong từng server, kể cả phiên trống. Đổi cửa hoặc ra Bộ ba sẽ ngắt chuỗi. Xác suất ra Bộ ba luôn là 6/216 (khoảng 2,78%). Phiên đầu tiên và phiên ngay sau Bộ ba có xác suất ra Tài và Xỉu bằng nhau, mỗi cửa 105/216.
+
+| Số phiên liên tiếp cùng cửa | Tỷ lệ chuỗi kết thúc ở độ dài này | Xác suất lặp thêm nếu đã đạt độ dài này |
+|---|---:|---:|
+| 1 | 50% | 50% |
+| 2 | 30% | 40% |
+| 3 | 15% | 25% |
+| 4 | 4% | 20% |
+| 5 | 1% | 0% |
+
+Bot dùng lịch sử để điều chỉnh xác suất trước khi chốt ba viên xúc xắc. Tổng điểm khớp với kết quả và từng tổ hợp trong cùng một cửa có cơ hội ngang nhau. Sau 5 phiên cùng cửa, phiên kế tiếp chỉ có thể ra cửa kia (97,22%) hoặc Bộ ba (2,78%). Người chọn cửa kia khi đó chỉ có thể thắng hoặc hoàn xu. Số người và số xu đã chọn không ảnh hưởng đến kết quả.
 
 Dữ liệu được ghi theo server vào collection `casino_tables` hoặc `data/casino/<guildId>.json` theo chế độ lưu của bot. Dùng một tiến trình nếu lưu JSON. Khi sao lưu VPS cần giữ thư mục dữ liệu này hoặc bản sao MongoDB. File xuất cài đặt Dashboard không chứa ví và lịch sử giao dịch. Không cần cài thêm thư viện.
 

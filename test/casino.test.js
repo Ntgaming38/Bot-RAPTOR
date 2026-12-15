@@ -16,7 +16,7 @@ function json(t) {
   return ()=>createStore(dir,{isMongo:()=>false});
 }
 function dice(s,...values) {
-  game.advance(s,s.round.endAt,()=>values.shift());
+  game.advance(s,s.round.endAt,()=>values.shift(),()=>0);
   game.advance(s,s.round.revealAt);
 }
 function discord() {
@@ -40,7 +40,7 @@ function discord() {
   guild.channels.cache.set(channel.id,channel);client.guilds.cache.set(guild.id,guild);
   return {client,guild,channel,sent,deleted,edited,messages};
 }
-test('216 equally likely outcomes, fair payouts, no history bias',()=>{
+test('normal rolls have 105 outcomes per side and all six triples refund both sides',()=>{
   const counts={tai:0,xiu:0,draw:0};
   for(let i=1;i<=6;i++)for(let j=1;j<=6;j++)for(let k=1;k<=6;k++) counts[game.outcome([i,j,k])]++;
   assert.deepEqual(counts,{tai:105,xiu:105,draw:6});
@@ -59,6 +59,114 @@ test('216 equally likely outcomes, fair payouts, no history bias',()=>{
   dice(s,6,5,4);
   assert.equal(s.history.length,21);
   assert.equal(s.users[7].balance,5010);
+});
+test('completed streak probabilities are exactly 50%, 30%, 15%, 4%, 1% for either side',()=>{
+  for (const side of ['tai','xiu']) {
+    let remaining=100;
+    const lengths=[];
+    for (let n=1;n<=5;n++) {
+      const s=game.initial();
+      s.history=Array.from({length:n},()=>({result:side}));
+      const r=game.next(s,'2','3',t0);
+      let repeats=0;
+      // Duyệt toàn bộ miền chọn trọng số khi ba mặt không giống nhau.
+      for(let pick=0;pick<3500;pick++) {
+        s.round={...r};
+        const raw=[1,2,3];
+        game.advance(s,r.endAt,()=>raw.shift(),max=>{assert.equal(max,3500);return pick;});
+        if(game.outcome(s.round.dice)===side) repeats++;
+      }
+      const next=remaining*repeats*210/(3500*216);
+      lengths.push(remaining-next);
+      remaining=next;
+    }
+    assert.deepEqual(lengths,[50,30,15,4,1]);
+    assert.equal(remaining,0);
+  }
+});
+test('all 216 inputs keep triples and distribute non-triples evenly on the selected side',()=>{
+  for(const side of ['tai','xiu']) {
+    const other=side==='tai'?'xiu':'tai';
+    for(const [streak,pick,expected] of [[4,0,side],[4,3499,other],[5,0,other],[7,0,other]]) {
+      const s=game.initial();
+      s.history=[...Array(streak).fill(side),other].map(result=>({result}));
+      const r=game.next(s,'2','3',t0);
+      const sets=new Map();
+      let draws=0;
+      for(let i=1;i<=6;i++) for(let j=1;j<=6;j++) for(let k=1;k<=6;k++) {
+        s.round={...r};
+        const raw=[i,j,k];
+        let calls=0;
+        game.advance(s,r.endAt,()=>raw[calls++],()=>pick);
+        assert.equal(calls,3);
+        const rolled=s.round.dice;
+        assert.ok(rolled.every(n=>Number.isInteger(n) && n>=1 && n<=6));
+        if(i===j && j===k) {
+          assert.deepEqual(rolled,raw);
+          draws++;
+        } else {
+          assert.equal(game.outcome(rolled),expected);
+          const key=rolled.join('');
+          sets.set(key,(sets.get(key)||0)+1);
+        }
+      }
+      assert.equal(draws,6);
+      assert.equal(sets.size,105);
+      for(const n of sets.values()) assert.equal(n,2);
+    }
+  }
+});
+test('a triple or an opposite result breaks the streak even when older rolls match',()=>{
+  for(const stop of ['draw','tai']) {
+    const s=game.initial();
+    s.history=['xiu','xiu','xiu','xiu',stop,...Array(5).fill('xiu')].map(result=>({result}));
+    game.next(s,'2','3',t0);
+    dice(s,3,2,5);
+    assert.equal(s.round.result,'xiu');
+    game.next(s,'2','3',s.round.nextAt);
+    dice(s,2,2,2);
+    assert.equal(s.round.result,'draw');
+    game.next(s,'2','3',s.round.nextAt);
+    dice(s,1,2,3);
+    assert.equal(s.round.result,'xiu');
+  }
+});
+test('the sixth round keeps both choices, timing and payouts across restarts without extra messages',async t=>{
+  const open=json(t);
+  const ready=await open().update('1',s=>{
+    for(let i=0;i<5;i++) {
+      game.next(s,'2','3',t0+i*69000);
+      dice(s,3,2,5);
+    }
+    game.advance(s,s.round.nextAt);
+  });
+  const r=ready.round;
+  const start=t0+5*69000;
+  assert.equal(r.id,6);
+  assert.equal(r.endAt,start+59000);
+  const fresh=game.initial();
+  fresh.seq=5;
+  game.next(fresh,'2','3',start);
+  assert.equal(board.caption(ready,start),board.caption(fresh,start));
+  const web=require('../src/dashboard/table');
+  const rolling=await open().update('1',s=>{
+    game.confirmChoice(s,r,'7','tai',5000,true,start);
+    game.choose(s,r,'8','xiu',200,start+58999);
+    const raw=[3,2,5];
+    game.advance(s,r.endAt,()=>raw.shift());
+  });
+  assert.equal(web.model(rolling,'7',r.endAt).result,null);
+  assert.deepEqual(rolling.round.dice,[4,5,2]);
+  const result=await open().update('1',s=>game.advance(s,r.endAt+4000,()=>assert.fail('re-rolled')));
+  assert.equal(result.history.length,6);
+  assert.equal(result.history[0].result,'tai');
+  assert.deepEqual(result.history[0].dice,rolling.round.dice);
+  assert.equal(result.users[7].balance,10000);
+  assert.equal(result.users[8].balance,4800);
+  assert.deepEqual(web.model(result,'7',r.endAt+4000).result,{side:'tai',dice:[4,5,2]});
+  assert.match(board.caption(result,r.endAt+4000),/4 \+ 5 \+ 2 = 11 · Tài thắng/);
+  assert.equal(game.advance(result,r.endAt+4001),false);
+  assert.equal(result.users[7].balance,10000);
 });
 test('30 minutes is a rolling cooldown across midnight and restart, also shared across clicks',async t=>{
   const open=json(t),db=open(),before=t0-60000;
@@ -475,17 +583,17 @@ test('continuous empty rounds keep one message and 50 results without changing w
     assert.equal(r.endAt,t0+(i-1)*69000+59000);
     assert.equal(game.advance(s,r.endAt-1),false);
     const dice=[1,2,3];
-    assert.equal(game.advance(s,r.endAt,()=>dice.shift()),true);
+    assert.equal(game.advance(s,r.endAt,()=>dice.shift(),()=>0),true);
     assert.equal(game.advance(s,r.endAt+3999),false);
     assert.equal(game.advance(s,r.endAt+4000),true);
-    assert.equal(s.round.result,'xiu');
+    assert.equal(s.round.result,Math.floor((i-1)/5)%2===0?'xiu':'tai');
     assert.equal(game.advance(s,r.endAt+9999),false);
     assert.equal(game.advance(s,r.endAt+10000),true);
   }
   assert.equal(s.history.length,50);
   assert.equal(s.history[0].id,55);
   assert.deepEqual(s.users,before);
-  assert.deepEqual(game.statistics(s.history)[1],{side:'xiu',count:50,percent:100});
+  assert.deepEqual(game.statistics(s.history)[1],{side:'xiu',count:25,percent:50});
 });
 test('upgrade an idle board, close a stale popup, keep recent results private, no double payout',()=>{
   const s=game.initial();

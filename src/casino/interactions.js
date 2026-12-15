@@ -171,7 +171,6 @@ async function play(i) {
     const recent=(s.users[uid]?.recent||[]).map(h=>
       '#'+h.id+' · '+game.label[h.side]+' '+coins(h.amount)+' · '+h.dice.join(' + ')+' → **'+signed(h.net)+'**');
     return {content:['## Thống kê · '+s.history.length+' phiên gần nhất',...rates,
-      'Các phiên độc lập. Lịch sử không dự đoán kết quả tiếp theo.',
       '## Lịch sử của bạn',...(recent.length?recent:['Chưa có lượt chơi.'])].join('\n')};
   }
   if(action==='rank'||action==='rules') return info(s,action);
