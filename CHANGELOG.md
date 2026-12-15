@@ -4,6 +4,12 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.39 — 2026-12-16 · Giữ nhịp khi bảng chung phải chờ gửi
+
+- Bảng chung có thể đứng ở 23 rồi nhảy xuống 21, trong khi bảng riêng vẫn hiện 22. Bản 1.0.38 bỏ cả nhịp và báo nhầm lỗi 429 ngay cả khi discord.js chỉ yêu cầu chờ ngắn trước khi gửi.
+- Với đồng hồ Discord, bot để thư viện chờ nếu sau khi chờ vẫn còn ít nhất nửa giây để đọc số đó. Bot kiểm tra lại ngay trước khi gửi để loại số đã cũ. Khi Discord thực sự trả HTTP 429, bot bỏ nhịp và tôn trọng thời gian chờ. Nhật ký bảng chung tách số lượt chờ ngắn thành công và số phản hồi HTTP 429.
+- Kiểm tra bằng `node --check`, `npm test` và mô phỏng hai bảng với discord.js. Thử chờ ngắn riêng ở kênh chung, chờ dài, số hết hạn trong lúc chờ và HTTP 429. Giữ nguyên luật, giờ khóa, ảnh, ví và đồng hồ web.
+
 ## 1.0.38 — 2026-12-15 · Tách nhịp hiển thị khỏi phản hồi bảng chung
 
 - Bản 1.0.37 chờ Discord sửa xong bảng chung mới hẹn giây tiếp theo, khiến cả ví và bảng chữ lớn đứng khi phản hồi chậm. Nay một đồng hồ theo giờ khóa đánh thức từng bảng riêng. Mỗi tin chỉ có một yêu cầu đang gửi. Nếu phản hồi bảng chung trễ sang giây kế tiếp và còn ít nhất nửa giây, bot gửi ngay số hiện tại.

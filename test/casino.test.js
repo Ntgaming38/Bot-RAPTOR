@@ -867,31 +867,107 @@ test('429 drops a single tick, never logs request data and never retries a stale
   assert.equal(render.mock.callCount(),1);
 });
 
+test('a timer firing one millisecond early never repeats the opening second',async t=>{
+  const {ref,d,step}=await panelFixture(t);
+  t.mock.timers.tick(1);
+  await step(999);
+  assert.equal(d.edited.length,0);
+  await step(1);
+  assert.equal(d.edited.length,1);
+  expectText(d.edited[0].body,ref.endAt,58);
+});
+
+test('a short local REST wait on the main board keeps 23, 22, 21 in sync with the private board',async t=>{
+  const {REST,RESTEvents}=require('discord.js');
+  const {restOptions,editText}=require('../src/casino/countdown');
+  const warn=t.mock.method(console,'warn',()=>{});
+  let at=t0;
+  t.mock.method(Date,'now',()=>at);
+  const main={},personal={},seen=[[],[]];
+  const rest=new REST(restOptions(async(url,options)=>{
+    const view=url.includes('/channels/')?0:1;
+    const text=JSON.parse(options.body).content;
+    seen[view].push(Number(text.match(/Còn (\d+) giây/)[1]));
+    const limited=view===0 && seen[view].length===1;
+    return new Response('{}',{headers:{'content-type':'application/json',
+      'x-ratelimit-remaining':limited?'0':'1','x-ratelimit-reset-after':limited?'1.03':'0',
+      'x-ratelimit-limit':'5'}});
+  }));
+  // Kênh cho phép gửi trở lại ngay sau ranh giới giây.
+  rest.on(RESTEvents.RateLimited,info=>setImmediate(()=>{at+=info.retryAfter;}));
+  const s=game.initial();
+  game.next(s,'2','3',t0-36000);
+  for(let n=0;n<3;n++) {
+    at=t0+n*1000;
+    const until=at+1000;
+    const content=board.caption(s,at);
+    const edit=(slot,path)=>editText(slot,Date.now,
+      ()=>rest.patch(path,{auth:false,body:{content}}),until);
+    await Promise.all([
+      edit(main,'/channels/123456789012345678/messages/987654321012345678'),
+      edit(personal,'/webhooks/123456789012345678/sample/messages/@original'),
+    ]);
+  }
+  assert.deepEqual(seen,[[23,22,21],[23,22,21]]);
+  assert.equal(main.waited,1);
+  assert.equal(main.http429,undefined);
+  assert.equal(warn.mock.callCount(),0);
+});
+
+test('a long preflight wait or an expired number never sends old text or logs HTTP 429',async t=>{
+  const {REST}=require('discord.js');
+  const {restOptions,editText}=require('../src/casino/countdown');
+  const warn=t.mock.method(console,'warn',()=>{});
+  let at=t0,requests=0;
+  t.mock.method(Date,'now',()=>at);
+  const rest=new REST(restOptions(async()=>{
+    requests++;
+    return new Response('{}',{headers:{'x-ratelimit-remaining':'0','x-ratelimit-reset-after':'1.6'}});
+  }));
+  const slot={};
+  const send=()=>rest.patch('/channels/123456789012345678/messages/987654321012345678',
+    {auth:false,body:{content:'test'}});
+  assert.equal(await editText(slot,Date.now,send,at+1000),true);
+  at+=1000;
+  assert.equal(await editText(slot,Date.now,send,at+1000),false);
+  at+=1000;
+  assert.equal(await editText(slot,Date.now,()=>{at+=1000;return send();},at+1000),false);
+  assert.equal(requests,1);
+  assert.equal(warn.mock.callCount(),0);
+  assert.equal(slot.retryAt,undefined);
+  assert.equal(await editText(slot,Date.now,send,at+1000),true);
+  assert.equal(requests,2);
+});
+
 test('discord.js REST rejects a real 429 response only in countdown requests',async t=>{
   const {REST}=require('discord.js');
-  const {rejectOnRateLimit,editText}=require('../src/casino/countdown');
+  const {restOptions,editText}=require('../src/casino/countdown');
   const warn=t.mock.method(console,'warn',()=>{});
   let requests=0;
-  const rest=new REST({rejectOnRateLimit,makeRequest:async()=>{
+  const options=restOptions(async()=>{
     requests++;
     if(requests>1) return new Response('{}');
     return new Response(JSON.stringify({retry_after:0.05}),{status:429,headers:{
       'content-type':'application/json','retry-after':'0.05','x-ratelimit-remaining':'0',
       'x-ratelimit-reset-after':'0.05','x-ratelimit-limit':'1',
     }});
-  }});
+  });
+  const rest=new REST(options);
   const patch=()=>rest.patch('/channels/123456789012345678/messages/987654321012345678',
     {auth:false,body:{content:'test'}});
   const clock={};
-  const ongoing=editText(clock,()=>t0,patch);
-  assert.equal(rejectOnRateLimit(),false);
+  const ongoing=editText(clock,()=>t0,patch,t0+1000);
+  assert.equal(options.rejectOnRateLimit(),false);
   await ongoing;
   assert.equal(requests,1);
   assert.equal(warn.mock.callCount(),1);
   assert.ok(clock.retryAt>t0);
-  await editText(clock,()=>t0,patch);
+  assert.equal(clock.http429,1);
+  await editText(clock,()=>t0,patch,t0+1000);
   assert.equal(requests,1);
-  assert.equal(rejectOnRateLimit(),false);
+  assert.equal(options.rejectOnRateLimit(),false);
+  await patch();
+  assert.equal(requests,2);
 });
 
 test('a late Discord reply skips missed boundaries and never queues or overlaps edits',async t=>{

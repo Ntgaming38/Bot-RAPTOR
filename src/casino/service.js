@@ -86,9 +86,10 @@ function createService({store=defaultStore,now=Date.now,render=board.payload}={}
       return old;
     }
     clearTimeout(old?.timer);
-    if(old && old.samples && (old.busy || old.errors || old.limited || old.missing || !old.reported)) {
+    if(old && old.samples && (old.busy || old.errors || old.waited || old.limited || old.missing || !old.reported)) {
       console.info('[casino-clock] Phiên #'+old.state.round.id+' · nhịp '+old.samples+
         ' · Discord xác nhận '+old.sent+' · bận '+old.busy+' · giới hạn '+old.limited+
+        ' · chờ ngắn '+(old.waited||0)+' · HTTP 429 '+(old.http429||0)+
         ' · lỗi '+old.errors+' · thiếu kênh '+old.missing+' · chậm nhất '+old.maxMs+'ms');
     }
     clocks.delete(gid);
@@ -100,16 +101,18 @@ function createService({store=defaultStore,now=Date.now,render=board.payload}={}
     nextSecond(gid,clock);
     return clock;
   }
-  function nextSecond(gid,clock) {
+  function nextSecond(gid,clock,at=now()) {
     if(!clock || clocks.get(gid)!==clock) return;
     clearTimeout(clock.timer);
-    const at=now(),r=clock.state.round,left=board.secondsLeft(r,at);
+    const r=clock.state.round,left=board.secondsLeft(r,at);
     if(left<=1) return; // plan() chịu trách nhiệm khóa, kể cả khi Discord đang bận.
     const delay=r.endAt-at-(left-1)*1000;
     clock.timer=setTimeout(()=>{
-      if(clocks.get(gid)!==clock || now()>=r.endAt) return;
+      const firedAt=now();
+      if(clocks.get(gid)!==clock || firedAt>=r.endAt) return;
       // Nhịp hiển thị độc lập với thời gian Discord xử lý từng tin nhắn.
-      nextSecond(gid,clock);
+      nextSecond(gid,clock,firedAt);
+      if(firedAt<at+delay) return; // Hẹn chạy hơi sớm, số giây chưa đổi.
       panels.pulse(gid);
       clock.samples++;
       if(editing.has(gid)) {
@@ -184,7 +187,8 @@ function createService({store=defaultStore,now=Date.now,render=board.payload}={}
       const send=()=>channel.messages.edit(r.messageId,payload);
       if(textOnly) {
         const start=now();
-        if(await editText(clock,now,send)) {clock.sent++;job.success=true;}
+        const until=r.endAt-(clock.last-1)*1000;
+        if(await editText(clock,now,send,until)) {clock.sent++;job.success=true;}
         else clock.limited++;
         clock.maxMs=Math.max(clock.maxMs,now()-start);
       }

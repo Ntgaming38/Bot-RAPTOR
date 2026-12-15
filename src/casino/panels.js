@@ -102,7 +102,8 @@ function createPanels(now) {
     p.last=left;
     if(!p.lines) p.lines=details(s,uid,gid,channelId,at,large).lines;
     const content=summary(s,at,large)+p.lines;
-    await editText(p,now,()=>p.webhook.editMessage('@original',{content,allowedMentions:{parse:[]}}));
+    const until=s.round.endAt-(left-1)*1000;
+    await editText(p,now,()=>p.webhook.editMessage('@original',{content,allowedMentions:{parse:[]}}),until);
   }
   function update(p,onlyText=false) {
     if(p.busy || !active(p)) return;
