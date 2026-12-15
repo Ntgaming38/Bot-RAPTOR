@@ -91,21 +91,21 @@ test('full wallet and custom stakes, late clicks, restart during roll, exact one
   assert.equal(bets.filter(b=>b.status==='fulfilled').length,1);
   const s=await db.update('1',s=>game.choose(s,ref,'8','xiu',3219,t0+123));
   assert.equal(s.users[7].balance,0);
-  assert.equal(s.round.endAt,t0+30000);
+  assert.equal(s.round.endAt,t0+59000);
   for(const n of [0,-1,1.25,5001,Infinity,NaN]) assert.throws(()=>game.choose(s,ref,'9','tai',n,t0));
   assert.throws(()=>game.choose(s,ref,'9','tai',1,s.round.endAt),/khóa/);
   const roll=[5,4,3];
   await db.update('1',s=>game.advance(s,s.round.endAt,()=>roll.shift()));
   const restart=open();
   assert.deepEqual((await restart.read('1')).round.dice,[5,4,3]);
-  const result=await restart.update('1',s=>game.advance(s,t0+34001));
+  const result=await restart.update('1',s=>game.advance(s,t0+63001));
   assert.equal(result.users[7].balance,10000);
   assert.equal(result.users[8].balance,1781);
-  assert.equal(game.advance(result,t0+39999),false);
+  assert.equal(game.advance(result,t0+68999),false);
   assert.deepEqual(game.ranking(result,'week',game.periods(t0).week),[{id:'7',net:5000},{id:'8',net:-3219}]);
   assert.deepEqual(game.ranking(result,'month','2027-01'),[]);
   game.next(result,'2','3');
-  assert.throws(()=>game.choose(result,ref,'7','tai',1,t0+40000),/chuyển/);
+  assert.throws(()=>game.choose(result,ref,'7','tai',1,t0+69000),/chuyển/);
 });
 test('Mongo compare-and-swap retries concurrent writes without crediting twice',async()=>{
   let doc;
@@ -230,7 +230,7 @@ test('recover giveaway from disk even if publication or settlement is retried',a
   assert.equal(d.edited.length,1);
 });
 test('previews are rendered from samples, and dashboard writes require same origin and explicit action',async()=>{
-  for(const phase of ['open','result','waiting']) assert.equal((await routes.preview(phase,30)).toString('ascii',8,12),'WEBP');
+  for(const phase of ['open','result','waiting']) assert.equal((await routes.preview(phase,59)).toString('ascii',8,12),'WEBP');
   assert.equal(fs.readFileSync(board.gif).toString('ascii',0,3),'GIF');
   const res={status:n=>({json:()=>n})},req=site=>({is:()=>true,get:k=>k==='Sec-Fetch-Site'?site:'casino'});
   assert.equal(routes.protect(req('same-origin'),res,()=>true),true);
@@ -260,6 +260,11 @@ test('dashboard reads only settings and budget, checks membership and admin perm
   assert.equal(response.status,200);
   const data=await response.json();
   assert.equal(data.admin,false);
+  assert.equal(data.config.seconds,59);
+  const preview=await fetch(url+'/preview?phase=open&seconds=59');
+  assert.equal(preview.status,200);
+  assert.equal(preview.headers.get('content-type'),'image/webp');
+  assert.equal((await fetch(url+'/preview?phase=open&seconds=58')).status,400);
   assert.doesNotMatch(JSON.stringify(data),/balance|dice|bets|users|3200/);
   const opts={method:'POST',headers:{'Content-Type':'application/json','X-Raptor-Action':'casino'},body:'{}'};
   assert.equal((await fetch(url+'/prize',opts)).status,400);
@@ -341,8 +346,8 @@ test('Discord clock follows the second boundary and a slow edit cannot delay set
   t.mock.timers.tick(1);
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(calls.mock.callCount(),0); // Không đọc lại DB mỗi giây
-  now=t0+30000;
-  t.mock.timers.tick(29000);
+  now=t0+59000;
+  t.mock.timers.tick(58000);
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal((await db.read('1')).round.phase,'rolling');
   now+=4000;
@@ -355,7 +360,7 @@ test('Discord clock follows the second boundary and a slow edit cannot delay set
   unblock();await first;
   t.mock.timers.tick(1);
   await new Promise(resolve=>setImmediate(resolve));
-  assert.deepEqual(times,[t0,t0+34000]);
+  assert.deepEqual(times,[t0,t0+63000]);
 });
 test('large web table shares the Discord round, rechecks channel access and streams only notifications',async t=>{
   const table=require('../src/dashboard/table'),policy=require('../src/utils/commandPolicy');
@@ -409,6 +414,55 @@ test('large web table shares the Discord round, rechecks channel access and stre
   assert.doesNotMatch(JSON.stringify(rolling),/dice|users|bets/);
 });
 
+test('Discord and web use the same 59-second deadline, including the last millisecond',()=>{
+  const s=game.initial(), r=game.next(s,'2','3',t0);
+  const view=require('../src/dashboard/table').model(s,'7',t0);
+  assert.equal(view.seconds,59);
+  assert.equal(view.endAt,t0+59000);
+  assert.equal(r.endAt,view.endAt);
+  for(let n=0;n<59;n++) {
+    assert.ok(board.caption(s,t0+n*1000).includes('00:'+String(59-n).padStart(2,'0')));
+  }
+  game.choose(s,r,'7','tai',50,view.endAt-1);
+  assert.throws(()=>game.choose(s,r,'8','xiu',50,view.endAt),/khóa/);
+  assert.match(board.caption(s,view.endAt),/Đã khóa/);
+  assert.throws(()=>game.config({...game.defaults,seconds:58}),/Thời lượng/);
+});
+
+test('legacy 30-second tables change on the next round only, preserving bets and later settings',async t=>{
+  const open=json(t), db=open();
+  const original=await db.update('1',s=>{
+    s.config.seconds=30;
+    const r=game.next(s,'2','3',t0);
+    game.choose(s,r,'7','tai',50,t0+1000);
+    delete s.config.timingVersion; // Bản ghi trước 1.0.28
+  });
+  const restart=open();
+  assert.equal(original.round.endAt,t0+30000);
+  const playing=await restart.update('1',s=>game.advance(s,t0+29000));
+  assert.deepEqual(playing.round,original.round);
+  const next=await restart.update('1',s=>{
+    dice(s,6,5,4);
+    game.advance(s,t0+40000);
+  });
+  assert.equal(next.users[7].balance,5050);
+  assert.equal(next.round.endAt,t0+40000+59000);
+  assert.equal((await open().read('1')).config.seconds,59);
+  const manual=await restart.update('1',s=>{
+    s.config=game.config({...s.config,seconds:30});
+    dice(s,1,2,3);
+  });
+  const start=manual.round.nextAt;
+  const saved=await open().update('1',s=>game.advance(s,start));
+  assert.equal(saved.round.endAt,start+30000);
+  for(const seconds of [15,45,60]) {
+    const s=game.initial();
+    delete s.config.timingVersion;
+    s.config.seconds=seconds;
+    assert.equal(game.next(s,'2','3',t0).endAt,t0+seconds*1000);
+  }
+});
+
 test('continuous empty rounds keep one message and 50 results without changing wallets or plays',()=>{
   const s=game.initial();
   game.claim(s,'7',t0);
@@ -418,7 +472,7 @@ test('continuous empty rounds keep one message and 50 results without changing w
     const r=s.round;
     assert.equal(r.id,i);
     assert.equal(r.messageId,'3');
-    assert.equal(r.endAt,t0+(i-1)*40000+30000);
+    assert.equal(r.endAt,t0+(i-1)*69000+59000);
     assert.equal(game.advance(s,r.endAt-1),false);
     const dice=[1,2,3];
     assert.equal(game.advance(s,r.endAt,()=>dice.shift()),true);
@@ -438,13 +492,13 @@ test('upgrade an idle board, close a stale popup, keep recent results private, n
   s.seq=3;s.round={id:3,channelId:'2',messageId:'3',phase:'waiting',bets:{},endAt:0};
   game.advance(s,t0);
   const old=s.round;
-  assert.equal(old.endAt,t0+30000);
-  game.choose(s,old,'7','tai',50,t0+29000);
-  assert.equal(old.endAt,t0+30000);
+  assert.equal(old.endAt,t0+59000);
+  game.choose(s,old,'7','tai',50,t0+58000);
+  assert.equal(old.endAt,t0+59000);
   dice(s,6,5,4);
   const latest=structuredClone(s.users['7']);
   assert.equal(latest.recent[0].net,50);
-  assert.equal(require('../src/dashboard/table').model(s,'8',t0+35000).recent.length,0);
+  assert.equal(require('../src/dashboard/table').model(s,'8',t0+64000).recent.length,0);
   game.advance(s,t0+100000);
   assert.equal(s.round.id,4);
   assert.throws(()=>game.choose(s,old,'7','tai',50,t0+100000),/chuyển/);
@@ -459,7 +513,7 @@ test('idle clock updates every second without resending images or re-reading sto
   t.mock.timers.enable({apis:['setTimeout']});
   await svc.open(d.guild,d.channel,true);
   const reads=t.mock.method(db,'update',db.update);
-  for(const value of ['00:29','00:28','00:27']) {
+  for(const value of ['00:58','00:57','00:56']) {
     now+=1000;t.mock.timers.tick(1000);
     await new Promise(resolve=>setImmediate(resolve));
     const edit=d.edited.at(-1);

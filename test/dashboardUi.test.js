@@ -343,6 +343,8 @@ test('Command editor blocks an empty save on failed loading and retains filtered
 test('Tài Xỉu shows the private wallet, previews giveaway totals and waits for confirmation',async t=>{
   const {doc,$,click,input,writes,check}=await dashboard(t);
   await click('t-casino');
+  assert.equal($('tx-seconds').value,'59');
+  assert.match($('tx-image').src,/seconds=59/);
   await input('tx-phase','personal');
   assert.match($('tx-image').src,/phase=personal/);
   assert.match($('tx-hint').textContent,/5\.000 xu/);
@@ -366,6 +368,7 @@ test('Tài Xỉu shows the private wallet, previews giveaway totals and waits fo
   await click('tx-award');
   assert.deepEqual(writes.map(w=>w.key),['casino','casino/prize']);
   assert.equal(writes[0].body.channelId,'99');
+  assert.equal(writes[0].body.seconds,59);
   assert.equal(writes[1].body.count,3);
   assert.equal(writes[1].body.amount,500);
   check();

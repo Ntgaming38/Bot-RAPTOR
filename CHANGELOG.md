@@ -4,6 +4,12 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.28 — 2026-12-15 · 59 giây chọn Tài/Xỉu
+
+- Người chơi có thêm thời gian chọn cửa, nhập xu và xác nhận. Discord và bàn web dùng chung mốc khóa sau 59 giây. Giữ 4 giây lắc và 6 giây xem kết quả.
+- Bàn cũ dùng 30 giây tự đổi từ phiên kế tiếp. Giữ nguyên hạn phiên đang chơi và các mức 15, 45, 60 giây. Dashboard cho phép xem trước và lưu mức 59 giây hoặc chọn lại 30 giây.
+- Kiểm chứng bằng `npm test` với đồng hồ từng giây, xác nhận sát giờ khóa, chuyển phiên tự động, khởi động lại và lưu cài đặt trên Dashboard.
+
 ## 1.0.27 — 2026-12-15 · Bàn Tài Xỉu lớn, chạy liên tục
 
 - **Hiển thị.** Ảnh gần vuông bị thu nhỏ, từng bước đặt xu sinh thêm tin riêng làm trôi bảng. Đổi sang ảnh ngang 2:1 và chữ Discord. Thêm Chữ lớn, dùng một cửa sổ để chọn và xác nhận. Không gửi thêm tin khi đặt thành công từ bảng chung.

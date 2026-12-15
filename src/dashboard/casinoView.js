@@ -1,3 +1,5 @@
+const {durations}=require('../casino/game');
+
 const html=`<section id="p-casino" class="card" style="display:none">
 <h2>Tài Xỉu · Tokyo Neon</h2>
 <p class="mut" id="tx-status" role="status"></p>
@@ -6,7 +8,7 @@ const html=`<section id="p-casino" class="card" style="display:none">
 <div><label for="tx-channelId">Kênh chơi chung</label><select id="tx-channelId"></select></div>
 <div><label for="tx-placement">Vị trí bảng</label><select id="tx-placement">
 <option value="sticky">Bám cuối kênh</option><option value="pin">Ghim tin nhắn</option><option value="normal">Giữ nguyên vị trí</option></select></div>
-<div><label for="tx-seconds">Thời gian chọn</label><select id="tx-seconds">${[15,30,45,60].map(n=>'<option value="'+n+'">'+n+' giây</option>').join('')}</select></div>
+<div><label for="tx-seconds">Thời gian chọn</label><select id="tx-seconds">${durations.map(n=>'<option value="'+n+'">'+n+' giây</option>').join('')}</select></div>
 <div><label for="tx-plays">Lượt mỗi ngày · 1–20</label><input id="tx-plays" type="number" min="1" max="20" value="20"></div>
 <div><label for="tx-base">Điểm danh · 30 phút/lần</label><select id="tx-base"><option value="50">50 xu</option><option value="100">100 xu</option><option value="150">150 xu</option></select></div>
 <div><label for="tx-enabled">Trạng thái</label><select id="tx-enabled"><option value="true">Bật trò chơi</option><option value="false">Tắt và gỡ bảng</option></select></div>

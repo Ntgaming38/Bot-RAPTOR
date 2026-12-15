@@ -1,7 +1,8 @@
 const { randomInt } = require('node:crypto');
 
+const durations = Object.freeze([15,30,45,59,60]);
 const defaults = Object.freeze({
-  enabled: true, channelId: '', placement: 'sticky', seconds: 30, base: 100, plays: 20,
+  enabled: true, channelId: '', placement: 'sticky', seconds: 59, timingVersion: 1, base: 100, plays: 20,
 });
 const amounts = [50, 100, 200, 500, 1000];
 const label = { tai: 'Tài', xiu: 'Xỉu', draw: 'Bộ ba' };
@@ -15,10 +16,10 @@ function config(input) {
   check(typeof enabled === 'boolean' && typeof channelId === 'string' && /^(\d{1,20})?$/.test(channelId),
     'Chọn một kênh văn bản hợp lệ.');
   check(['normal','pin','sticky'].includes(placement), 'Chọn cách hiển thị bảng.');
-  check([15,30,45,60].includes(seconds), 'Thời lượng không hợp lệ.');
+  check(durations.includes(seconds), 'Thời lượng không hợp lệ.');
   check([50,100,150].includes(base), 'Mức điểm danh không hợp lệ.');
   check(Number.isInteger(plays) && plays >= 1 && plays <= 20, 'Chọn từ 1 đến 20 lượt mỗi ngày.');
-  return { enabled, channelId, placement, seconds, base, plays };
+  return { enabled, channelId, placement, seconds, timingVersion:defaults.timingVersion, base, plays };
 }
 
 // Cùng mốc ngày Việt Nam với /quests. Tuần bắt đầu thứ Hai.
@@ -72,6 +73,12 @@ function collect(s,uid,day,quests) {
   return total;
 }
 function openRound(s,now) {
+  // Chỉ đổi mốc 30 giây của bản cũ khi mở phiên, giữ hạn phiên đang chơi.
+  // Cấu hình lưu từ Dashboard mới đã có timingVersion, kể cả khi chọn lại 30 giây.
+  if (s.config.timingVersion == null) {
+    if (s.config.seconds === 30) s.config.seconds = defaults.seconds;
+    s.config.timingVersion = defaults.timingVersion;
+  }
   const r=s.round;
   r.phase='open';
   r.endAt=now+s.config.seconds*1000;
@@ -178,5 +185,5 @@ function ranking(s, key, period) {
   return Object.entries(s.users).filter(([,u]) => u[key]?.period === period)
     .map(([id,u]) => ({ id, net:u[key].net })).sort((a,b) => b.net-a.net).slice(0,5);
 }
-module.exports = { defaults, amounts, label, coins, initial, GameError, check, config, periods, wallet,
+module.exports = { defaults, durations, amounts, label, coins, initial, GameError, check, config, periods, wallet,
   confirmChoice, cooldown, checkInValue, claim, collect, rewards, next, verify, canChoose, choose, outcome, tally, advance, statistics, ranking };

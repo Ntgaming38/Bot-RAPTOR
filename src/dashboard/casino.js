@@ -64,7 +64,7 @@ function mount(app,guard,getClient) {
   app.get(path+'/preview',guard,route(async(req,res)=>{
     const {phase,seconds}=req.query;
     if(phase==='rolling') return res.sendFile(board.gif);
-    check(['waiting','open','result','personal'].includes(phase) && [15,30,45,60].includes(Number(seconds)),'Mẫu không hợp lệ.');
+    check(['waiting','open','result','personal'].includes(phase) && game.durations.includes(Number(seconds)),'Mẫu không hợp lệ.');
     res.type('webp').send(await preview(phase,Number(seconds)));
   }));
   app.post(path,guard,protect,route(async(req,res,guild)=>{
