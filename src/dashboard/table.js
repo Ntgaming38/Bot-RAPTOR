@@ -4,6 +4,7 @@ const {store}=require('../casino/store');
 const {service}=require('../casino/service');
 const game=require('../casino/game');
 const board=require('../casino/board');
+const results=require('../casino/results');
 const policy=require('../utils/commandPolicy');
 const {protect}=require('./casino');
 const {check,GameError}=game;
@@ -11,14 +12,17 @@ const bowl=require('../casino/bowl');
 
 function model(s,uid,now) {
   const r=s.round, u=game.wallet(s,uid,game.periods(now).day);
+  const h=results.latest(u);
   // Không trả nguyên bản ghi. Trước khi hiện kết quả, xúc xắc đã được lưu ở máy chủ.
   return {
     now,ref:{id:r.id,channelId:r.channelId,messageId:r.messageId},phase:r.phase,
     seconds:s.config.seconds,endAt:r.endAt,nextAt:r.nextAt,totals:game.tally(r),
     result:r.phase==='result'?{side:r.result,dice:r.dice}:null,
     history:s.history.slice().reverse().map(({id,result,dice})=>({id,result,dice})),
-    statistics:game.statistics(s.history),recent:u.recent||[],
-    balance:u.balance,left:Math.max(0,s.config.plays-u.plays),last:u.last,
+    statistics:game.statistics(s.history),
+    recent:(u.recent||[]).map(entry=>({...entry,title:results.title(entry)})),
+    balance:u.balance,left:Math.max(0,s.config.plays-u.plays),
+    last:h && {id:h.id,net:h.net,balanceAfter:h.balanceAfter,title:results.title(h),detail:h.amount?results.detail(h):''},
     choice:r.bets[uid]?{side:r.bets[uid].side,amount:r.bets[uid].amount}:null,
   };
 }

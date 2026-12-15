@@ -88,17 +88,26 @@ function mount() {
     }
     $('next').hidden=state?.phase!=='result';
     document.querySelector('.controls').hidden=state?.phase==='result';
+    delete $('notice').dataset.outcome;
     if(!connected) return;
     let hint='Chọn số xu rồi bấm Tài hoặc Xỉu để xác nhận.';
-    if(state.phase==='result') hint=state.last?.id===state.ref.id?'Kết quả của bạn · '+signed(state.last.net):'Phiên đã kết thúc.';
+    if(state.phase==='result') {
+      const {last,choice}=state;
+      hint='Phiên đã kết thúc.';
+      if(last?.id===state.ref.id) {
+        const stake=choice?' · Đặt '+label[choice.side]+' '+fmt(choice.amount):'';
+        const balance=last.balanceAfter!=null?'Số dư sau phiên '+fmt(last.balanceAfter):'Số dư '+fmt(state.balance);
+        hint=[last.title+stake,last.detail,balance].filter(Boolean).join('\n');
+        $('notice').dataset.outcome=last.net>0?'win':last.net<0?'loss':'draw';
+      }
+    }
     else if(state.phase==='rolling'||!remaining()) hint='Đã khóa lựa chọn. Đang chờ kết quả…';
-    else if(state.choice) hint='Đã chọn '+label[state.choice.side]+' · '+fmt(state.choice.amount);
+    else if(state.choice) hint='Đã đặt '+label[state.choice.side]+' '+fmt(state.choice.amount)+' · Còn '+fmt(state.balance);
     else if(!state.left) hint='Bạn đã dùng hết lượt hôm nay.';
     else if(!state.balance) hint='Ví đã hết xu. Dùng /diemdanh trong Discord.';
     else if(!valid()) hint='Nhập số nguyên từ 1 đến '+fmt(state.balance)+'.';
     $('notice').textContent=hint;
   }
-  function signed(n){return (n>0?'+':'')+fmt(n);}
   function clock() {
     if(!state) return;
     if(state.phase==='result') {
@@ -129,8 +138,13 @@ function mount() {
     requestAnimationFrame(animate);
   }
   function render(d,offset) {
+    // Neo một lần theo giờ máy chủ. Nhận thêm lượt cược hoặc phản hồi chậm không đặt lại đồng hồ.
+    if(!connected || !state || state.ref.id!==d.ref.id || state.phase!==d.phase ||
+        state.endAt!==d.endAt || state.nextAt!==d.nextAt) {
+      deadline=performance.now()+(d.nextAt||d.endAt)-d.now-offset;
+      previousSecond=undefined;
+    }
     state=d;connected=true;
-    deadline=performance.now()+(d.nextAt||d.endAt)-d.now-offset;
     const current=d.phase+'-'+d.ref.id;
     if(visiblePhase!==current) {
       visiblePhase=current;
@@ -171,13 +185,12 @@ function mount() {
         d.choice?.side===side?'Đã chọn':d.phase==='rolling'?'Đã khóa':'Chọn '+label[side];
     }
     $('phase').textContent=d.result?(d.result.side==='draw'?'Bộ ba · Hoàn xu':label[d.result.side]+' thắng'):
-      d.phase==='open'?'Thời gian còn lại':d.phase==='rolling'?'Đang lắc xúc xắc':'Đang mở phiên…';
+      d.phase==='open'?(remaining()>0?'Thời gian còn lại':'Đã khóa lựa chọn'):d.phase==='rolling'?'Đang lắc xúc xắc':'Đang mở phiên…';
     if(d.phase==='rolling'||d.result) {
       $('progress').style.transform='scaleX(0)';
       $('clock').classList.remove('urgent');
       $('clock').textContent=d.result?d.result.dice.reduce((a,b)=>a+b,0)+' điểm':'•••';
     }
-    previousSecond=undefined;
     const key=JSON.stringify(d.history);
     if(historyKey!==key) {
       historyKey=key;
@@ -188,7 +201,7 @@ function mount() {
         return chip;
       }));
     }
-    $('last').textContent=d.last?'Gần nhất · '+signed(d.last.net):'Chưa tham gia';
+    $('last').textContent=d.last?'#'+d.last.id+' · '+d.last.title:'Chưa tham gia';
     if($('report').open) stats();
     controls();clock();
   }
@@ -209,7 +222,8 @@ function mount() {
     const list=$('personal-history');
     list.replaceChildren(...state.recent.map(h=>{
       const el=document.createElement('div');
-      el.textContent='#'+h.id+' · '+label[h.side]+' '+fmt(h.amount)+' · '+h.dice.join(' + ')+' → '+signed(h.net);
+      el.textContent='#'+h.id+' · '+label[h.side]+' '+fmt(h.amount)+' · '+h.dice.join(' + ')+' → '+h.title+
+        (h.balanceAfter!=null?' · Số dư sau phiên '+fmt(h.balanceAfter):'');
       return el;
     }));
     if(!state.recent.length) list.textContent='Chưa có lượt chơi.';

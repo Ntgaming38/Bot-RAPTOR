@@ -22,6 +22,7 @@ function tableLink(gid,cfg=config) {
     return new ButtonBuilder().setLabel('Mở bàn lớn').setStyle(5).setURL(href);
   } catch { return null; }
 }
+function deadline(r) { return Math.ceil(r.endAt/1000); }
 function status(s,now) {
   const r=s.round;
   if(r.phase==='result') {
@@ -30,14 +31,18 @@ function status(s,now) {
       (r.nextAt?'\nPhiên tiếp theo <t:'+Math.ceil(r.nextAt/1000)+':R>':'');
   }
   if(r.phase==='rolling') return 'Đã khóa lựa chọn · Đang lắc xúc xắc…';
-  if(r.phase==='open') return now>=r.endAt?'Đã khóa lựa chọn':'Khóa lựa chọn <t:'+Math.ceil(r.endAt/1000)+':R>';
+  if(r.phase==='open') {
+    if(now>=r.endAt) return 'Đã khóa lựa chọn';
+    const until=deadline(r);
+    return '⏱️ Khóa lúc <t:'+until+':T> · <t:'+until+':R>';
+  }
   return 'Đang mở phiên…';
 }
 
 // Dùng chữ Discord cho thông tin chính, kể cả khi thành viên ẩn ảnh.
 function summary(s,now,large=false) {
   const r=s.round, totals=game.tally(r);
-  const lines=['# 🎲 Tài Xỉu · Phiên #'+r.id, (large || r.phase==='result'?'## ':'### ')+status(s,now)];
+  const lines=['# 🎲 Tài Xỉu · Phiên #'+r.id, (large || r.phase==='result' || r.phase==='open'?'## ':'### ')+status(s,now)];
   for(const side of ['tai','xiu']) {
     const {count,total}=totals[side];
     const title=game.label[side]+' · '+game.coins(total);
@@ -55,18 +60,18 @@ async function display(s,now,balance,large=false) {
   if(!large) {
     const rolling=s.round.phase==='rolling';
     const history=s.history.slice(0,10).reverse().map(h=>game.label[h.result]).join(', ');
+    const alt=s.round.phase==='open' && now<s.round.endAt?'Đang nhận lựa chọn':
+      status(s,now).replace(/<t:\d+:R>/,'sắp tới');
     body.files.push({attachment:await art.render(s,now,balance),
       name:rolling?'rolling.gif':s.round.phase==='open'?'raptor.gif':'raptor.webp',
-      description:'Tài Xỉu · Phiên #'+s.round.id+(rolling||s.round.phase==='open'?' · Bát úp trên đĩa đang lắc':'')+' · '+status(s,now).replace(/<t:\d+:R>/,'sắp tới')+
+      description:'Tài Xỉu · Phiên #'+s.round.id+(rolling||s.round.phase==='open'?' · Bát úp trên đĩa đang lắc':'')+' · '+alt+
         (history?'. Từ cũ đến mới · '+history:'')});
   }
   return body;
 }
 function caption(s,now) {
   if(s.round.phase!=='open'||now>=s.round.endAt) return summary(s,now);
-  const n=Math.ceil((s.round.endAt-now)/1000);
-  const time=String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
-  return summary(s,now).replace('### Khóa lựa chọn','## ⏱️ '+time+' · Khóa lựa chọn')+
+  return summary(s,now)+
     '\nChọn cửa hoặc số xu, rồi xác nhận trong cửa sổ bật lên.';
 }
 async function payload(s,now=Date.now(),gid) {
@@ -85,4 +90,4 @@ async function payload(s,now=Date.now(),gid) {
 }
 function url(gid,r) { return 'https://discord.com/channels/'+gid+'/'+r.channelId+'/'+r.messageId; }
 
-module.exports={payload,caption,display,tableLink,button,row,url,selector};
+module.exports={payload,caption,deadline,display,tableLink,button,row,url,selector};

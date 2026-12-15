@@ -185,7 +185,7 @@ function advance(s, now, die = () => randomInt(1,7), pick = randomInt) {
     u.balance += amount + net;
     u.last = { id:r.id, net };
     const recent=u.recent??=[];
-    recent.unshift({id:r.id,side,amount,net,dice:r.dice});
+    recent.unshift({id:r.id,side,amount,net,dice:r.dice,balanceAfter:u.balance});
     if(recent.length>10) recent.pop();
     for (const key of ['week','month']) creditScore(u,key,r.periods[key],net);
   }

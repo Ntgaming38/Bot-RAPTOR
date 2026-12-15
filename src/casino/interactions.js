@@ -3,6 +3,7 @@ const { MessageFlags, PermissionFlagsBits:P, ModalBuilder, TextInputBuilder, Tex
 const {store}=require('./store');
 const {service}=require('./service');
 const game=require('./game');
+const results=require('./results');
 const {check,coins}=game;
 const {row,button,url,selector,display,tableLink}=require('./board');
 const prizes=require('./prizes');
@@ -13,12 +14,13 @@ function walletView(s,uid,list,now,notice='') {
   const day=game.periods(now).day;
   const u=game.wallet(s,uid,day), b=s.config.base, r=s.round;
   const wait=(u.lastClaim??-game.cooldown)+game.cooldown;
+  const last=results.latest(u);
   const stake=r?.phase!=='result' && r?.bets[uid];
   const lines=[
     notice,
     '**Số dư · '+coins(u.balance)+'**　•　'+Math.max(0,s.config.plays-u.plays)+' lượt còn lại',
     stake?'Phiên #'+r.id+' · '+game.label[stake.side]+' · đã giữ '+coins(stake.amount):'',
-    u.last?'Kết quả #'+u.last.id+' · '+signed(u.last.net):'',
+    last?'Kết quả '+results.summary(last):'',
     u.gift?'Quà gần nhất · +'+coins(u.gift.amount)+' từ <@'+u.gift.host+'> · '+u.gift.reason:'',
     '\n**Điểm danh mỗi 30 phút** · '+(wait>now?'<t:'+Math.ceil(wait/1000)+':R>':'Sẵn sàng'),
     u.claims+' lần hôm nay · Chuỗi '+(u.streak||0)+' ngày',
@@ -70,13 +72,14 @@ async function personal(s,uid,gid,channelId,now,large=false) {
   const prefix='tx:'+r.id+':', suffix=':'+r.messageId;
   const body=await display(s,now,u.balance,large);
   const playing=r.phase==='open' && now<r.endAt;
+  const last=results.latest(u);
   const stake=r.phase!=='result' && r.bets[uid];
   const left=Math.max(0,s.config.plays-u.plays);
   const personalLines=[
     (large?'# ':'## ')+'🪙 Ví của bạn · '+coins(u.balance),
     left+' lượt còn lại · [Bảng chung]('+url(gid,r)+')',
     stake?'Đã chọn **'+game.label[stake.side]+'** · '+coins(stake.amount):'',
-    u.last?'Kết quả #'+u.last.id+' · '+signed(u.last.net):'',
+    last?'Kết quả '+results.summary(last):'',
     channelId!==r.channelId?'Mở bảng chung để chơi trong kênh <#'+r.channelId+'>.':'',
   ];
   body.content+='\n'+personalLines.filter(Boolean).join('\n');
@@ -113,7 +116,7 @@ async function showChoice(i,id,action,original,side) {
     .setCustomId(['tx',id,'confirm',r.messageId,u.balance,view].join(':'))
     .addTextDisplayComponents(new TextDisplayBuilder().setContent('**Ví của bạn · '+coins(u.balance)+'**\n'+
       (value==='all'?'⚠️ Tất tay. Nếu thua, số dư sẽ về 0.':'Chọn toàn bộ số dư là tất tay.')+
-      '\nBấm Gửi để xác nhận một lần. Xem lại trong **Ví của tôi**.'))
+      '\nBấm Gửi để xác nhận. Bot sẽ báo kết quả riêng khi mở bát.'))
     .addLabelComponents(new LabelBuilder().setLabel('Cửa đã chọn').setStringSelectMenuComponent(select),
       new LabelBuilder().setLabel('Số xu').setDescription('Nhập số nguyên, không kèm dấu phân cách.').setTextInputComponent(input));
   return i.showModal(modal);
@@ -129,6 +132,7 @@ async function submitChoice(i,id,original,balance,view) {
   const s=await store.update(i.guildId,state=>{
     game.confirmChoice(state,ref,i.user.id,side,amount,amount===Number(balance),Date.now());
   });
+  service.watchResult(i,ref.id);
   service.wake(i.guildId);
   // Chỉ sửa phản hồi riêng của người chơi. Bảng công khai do service làm mới.
   if(view!=='public' && i.message?.flags?.has(MessageFlags.Ephemeral)) {
@@ -169,7 +173,7 @@ async function play(i) {
     const rates=game.statistics(s.history).map(({side,count,percent})=>
       '**'+game.label[side]+'** · '+count+' lần ('+percent+'%)');
     const recent=(s.users[uid]?.recent||[]).map(h=>
-      '#'+h.id+' · '+game.label[h.side]+' '+coins(h.amount)+' · '+h.dice.join(' + ')+' → **'+signed(h.net)+'**');
+      results.summary(h)+'\n'+game.label[h.side]+' '+coins(h.amount)+' · 🎲 '+h.dice.join(' + '));
     return {content:['## Thống kê · '+s.history.length+' phiên gần nhất',...rates,
       '## Lịch sử của bạn',...(recent.length?recent:['Chưa có lượt chơi.'])].join('\n')};
   }

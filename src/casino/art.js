@@ -60,7 +60,7 @@ function sideCard(c,side,t,won) {
   text(c,'XU',center,313,42,color);
   text(c,t.count+' người',center,390,53,'#faf7ff','center',false,314);
 }
-function middle(c,r,seconds,now,showTimer) {
+function middle(c,r) {
   if(r.phase==='result') {
     box(c,391,18,418,438,24,'#10091eea');
     const draw=r.result==='draw';
@@ -78,18 +78,8 @@ function middle(c,r,seconds,now,showTimer) {
     text(c,'ĐANG LẮC',600,407,80,gold,'center',true,389);
     return;
   }
-  if(!showTimer) {
-    // Bảng chung dùng đồng hồ chữ để không phải thay tệp ảnh mỗi giây.
-    text(c,'ĐANG MỞ',600,407,80,cyan,'center',true,389);
-    return;
-  }
-  const left=r.phase==='open'?Math.max(0,Math.ceil((r.endAt-now)/1000)):seconds;
-  const time=String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0');
-  text(c,time,600,392,83,left<=5?gold:'white','center',false,390);
-  const bar=c.createLinearGradient(418,0,782,0);
-  bar.addColorStop(0,cyan);bar.addColorStop(1,pink);
-  box(c,418,446,364,14,7,'#403453');
-  if(left)box(c,418,446,364*Math.min(1,left/seconds),14,7,bar);
+  // Cả bảng chung và ví riêng dùng mốc khóa trong tin Discord, tránh in số giây đứng yên lên GIF.
+  text(c,'ĐANG MỞ',600,407,80,cyan,'center',true,389);
 }
 function footer(c,s,balance) {
   box(c,0,483,W,117,0,'#09081a');
@@ -117,8 +107,7 @@ async function render(s,now=Date.now(),balance) {
   const canvas=createCanvas(W,H), c=canvas.getContext('2d');
   backdrop(c,art);
   for(const side of ['tai','xiu']) sideCard(c,side,totals[side],s.round.result===side);
-  const showTimer=balance!=null && (totals.tai.count>0 || totals.xiu.count>0);
-  middle(c,s.round,s.config.seconds,now,showTimer);
+  middle(c,s.round);
   footer(c,s,balance);
   if(s.round.phase==='open' || s.round.phase==='rolling') return bowl.board(canvas,s.round.phase);
   return canvas.encode('webp',90);

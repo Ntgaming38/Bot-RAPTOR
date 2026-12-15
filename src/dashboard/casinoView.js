@@ -19,7 +19,7 @@ const html=`<section id="p-casino" class="card" style="display:none">
 <div id="tx-keys"></div></div>
 <div><h3>Xem trước trong Discord</h3>
 <label for="tx-phase">Trạng thái mẫu</label><select id="tx-phase"><option value="waiting">Chưa có người chọn</option><option value="open">Đang chọn</option><option value="rolling">Lắc xúc xắc</option><option value="result">Kết quả</option><option value="personal">Bảng cá nhân</option><option value="large">Chữ lớn</option></select>
-<p class="mut">Bảng mẫu. Các phiên tự chạy liên tục, kể cả khi chưa có người chọn. Sau 4 giây lắc và 6 giây hiện kết quả, bot mở phiên tiếp theo.</p>
+<p class="mut">Bảng mẫu. Discord hiển thị giờ khóa theo múi giờ của người xem. Mở bàn lớn trên web để xem đếm ngược từng giây. Các phiên tự chạy kể cả khi chưa có người chọn. Sau 4 giây lắc và 6 giây hiện kết quả, bot mở phiên tiếp theo.</p>
 <p><b>Ví ban đầu · 5.000 xu</b></p><p id="tx-income" class="mut"></p>
 <p class="mut">/casino mở bảng cá nhân. /coin nhận thưởng từ 20 tin nhắn và 15 phút voice có bật XP thoại. Xu chỉ dùng trong server.</p>
 <button id="tx-save">Lưu và đăng bảng</button>

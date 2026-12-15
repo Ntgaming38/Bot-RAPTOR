@@ -4,6 +4,13 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.32 — 2026-12-15 · Đồng hồ 59 giây và kết quả cá nhân Tài Xỉu
+
+- Trước đây bot sửa tin từng giây song song với đồng hồ Discord, khiến thời gian bị lệch khi cập nhật chậm. Bảng chung và ví riêng nay dùng cùng mốc khóa của phiên. Discord tự hiển thị giờ khóa và thời gian tương đối. Nếu lần gửi đầu bị chậm, bot đồng bộ lại mốc khóa sau khi đăng.
+- Bàn web đếm theo thời gian trôi trên thiết bị. Cập nhật số xu hoặc phản hồi chậm trong cùng phiên không đặt lại đồng hồ. Khi trở lại tab hoặc kết nối lại, bàn đồng bộ với máy chủ. Giữ 59 giây chọn, 4 giây lắc và 6 giây xem kết quả mặc định.
+- Khi mở bát, người đặt qua Discord nhận tin riêng trong 30 giây. Bàn web cũng hiện trúng, trượt hoặc hoàn xu, số xu thay đổi và số dư sau phiên. Tách tiền gốc khỏi lãi, giữ nguyên cách trả xu và tỷ lệ. Lưu số dư cùng lượt chơi trong lịch sử riêng để xem lại sau khi ví thay đổi. Không lưu mã tương tác Discord.
+- Kiểm chứng bằng `npm test` và chạy trọn một phiên trên trình duyệt với phản hồi chậm. Thử khóa đúng hạn, đặt thêm từ người khác, tin riêng cho nhiều người, thua tất tay, hoàn xu, chuyển bảng và đọc lại ví sau khi khởi động lại.
+
 ## 1.0.31 — 2026-12-15 · Bát đĩa động dưới tiêu đề Tài Xỉu
 
 - Thay ba viên xúc xắc trang trí bằng bát sứ úp trên đĩa. Bát lắc nhẹ khi nhận cược và lắc nhanh trong 4 giây sau khi khóa. Chỉ hiện mặt xúc xắc khi công bố kết quả. Giữ nguyên tỷ lệ, xu và thời gian mỗi phiên.
