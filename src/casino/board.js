@@ -23,7 +23,7 @@ function tableLink(gid,cfg=config) {
   } catch { return null; }
 }
 function secondsLeft(r,now) { return Math.max(0,Math.ceil((r.endAt-now)/1000)); }
-function status(s,now,live) {
+function status(s,now) {
   const r=s.round;
   if(r.phase==='result') {
     const total=r.dice.reduce((a,b)=>a+b,0);
@@ -38,9 +38,7 @@ function status(s,now,live) {
   if(r.phase==='open') {
     const left=secondsLeft(r,now);
     if(!left) return '🔒 0 giây · Đã khóa lựa chọn';
-    if(live) return (left<=5?'🔴':'⏱️')+' Còn '+left+' giây';
-    // Ví và Chữ lớn là tin riêng được cập nhật khi bấm Làm mới.
-    return 'Khi cập nhật còn '+left+' giây · Khóa lúc <t:'+Math.ceil(r.endAt/1000)+':T>';
+    return (left<=5?'🔴':'⏱️')+' Còn '+left+' giây';
   }
   return 'Đang mở phiên…';
 }
@@ -48,7 +46,7 @@ function status(s,now,live) {
 // Dùng chữ Discord cho thông tin chính, kể cả khi thành viên ẩn ảnh.
 function summary(s,now,large=false,live=false) {
   const r=s.round, totals=game.tally(r);
-  const lines=['# 🎲 Tài Xỉu · Phiên #'+r.id, (live || large || r.phase==='result' || r.phase==='open'?'## ':'### ')+status(s,now,live)];
+  const lines=['# 🎲 Tài Xỉu · Phiên #'+r.id, (live || large || r.phase==='result' || r.phase==='open'?'## ':'### ')+status(s,now)];
   for(const side of ['tai','xiu']) {
     const {count,total}=totals[side];
     const title=game.label[side]+' · '+game.coins(total);
@@ -97,4 +95,4 @@ async function payload(s,now=Date.now(),gid) {
 }
 function url(gid,r) { return 'https://discord.com/channels/'+gid+'/'+r.channelId+'/'+r.messageId; }
 
-module.exports={payload,caption,secondsLeft,display,tableLink,button,row,url,selector};
+module.exports={payload,caption,summary,secondsLeft,display,tableLink,button,row,url,selector};

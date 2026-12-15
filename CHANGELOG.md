@@ -4,6 +4,13 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.35 — 2026-12-15 · Sửa đồng hồ đứng yên trên bảng Tài Xỉu Discord
+
+- Bảng chung có thể đứng ở 59 giây nếu mở trước khi phần nhạc khởi động xong hoặc kênh tạm thời biến mất khỏi bộ nhớ đệm. Đồng hồ nay chạy ngay khi Discord sẵn sàng, tự hẹn nhịp kế tiếp trước khi gửi và tính lại số giây theo giờ khóa đã lưu.
+- Bảng riêng mở bằng `/casino`, **Ví của tôi** và **Chữ lớn** tự đếm từng giây thay cho dòng “Khi cập nhật còn…”. Mỗi người theo dõi một bảng riêng mới nhất trong tối đa 5 phút. Bấm **Làm mới** để tiếp tục. Nhịp đếm chỉ sửa chữ, giữ ảnh và nút. Bản xem trước Dashboard dùng cùng cách ghi số giây.
+- Giữ nguyên thời gian 59/4/6 giây, cách chốt kết quả và trả xu. Khi Discord chậm, bỏ qua số cũ. Mỗi tin chỉ có một yêu cầu cập nhật đang gửi.
+- Kiểm chứng bằng `npm test` và mô phỏng trọn phiên với discord.js, gồm mất kênh tạm thời, đổi bảng, đặt xu, đóng tin riêng, chuyển phiên và kiểm tra số dư không lọt ra bảng chung.
+
 ## 1.0.34 — 2026-12-15 · Lịch sử chi tiết từng phiên Tài Xỉu
 
 - Thêm nút **Lịch sử** trên bảng chung, bảng cá nhân Discord, bàn web và bản xem trước Dashboard. Trên Discord, chọn phiên theo mã trong tin riêng, tối đa 10 phiên mỗi trang. Trên web, bấm trực tiếp vào ô kết quả hoặc chọn trong danh sách. Khi phiên mới kết thúc, mã phiên đang xem vẫn giữ nguyên. Nếu phiên đã hết hạn, giao diện báo rõ.

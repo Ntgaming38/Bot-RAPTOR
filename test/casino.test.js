@@ -1175,6 +1175,12 @@ test('dashboard preview shows the opening countdown on rolling without posting a
   phase.value='rolling';
   phase.dispatchEvent(new window.Event('input',{bubbles:true}));
   assert.match(window.document.getElementById('tx-hint').textContent,/Mở bát sau 4 giây/);
+  window.document.getElementById('tx-seconds').value='59';
+  for(const mode of ['personal','large']) {
+    phase.value=mode;
+    phase.dispatchEvent(new window.Event('input',{bubbles:true}));
+    assert.match(window.document.getElementById('tx-hint').textContent,/⏱️ Còn 59 giây.*Ví của bạn/s);
+  }
 });
 
 test('history is settled once, survives restart and shows only the viewer’s own stake and balance',async t=>{
@@ -1332,4 +1338,185 @@ test('web history keeps the selected round on updates, opens from the trail, and
   assert.equal(el('round-list').value,'51');
   assert.equal(el('round-list').options.length,50);
   assert.equal(el('errbox').textContent,'');
+});
+
+test('public clock starts before music is ready, recovers the channel and keeps one deadline',async t=>{
+  const d=discord(),db=json(t)();
+  let now=t0;
+  const svc=createService({store:db,now:()=>now,render:async()=>({})});
+  t.mock.timers.enable({apis:['setTimeout']});
+  const ref=await svc.open(d.guild,d.channel,true);
+  const step=async()=>{
+    now+=1000;t.mock.timers.tick(1000);
+    await new Promise(resolve=>setImmediate(resolve));
+  };
+  await step();
+  assert.match(d.edited.at(-1).body.content,/Còn 58 giây/);
+  d.guild.channels.cache.clear();
+  await step();
+  assert.equal(d.edited.length,1);
+  d.guild.channels.cache.set('2',d.channel);
+  await step();
+  assert.match(d.edited.at(-1).body.content,/Còn 56 giây/);
+  d.guild.channels.cache.clear();
+  d.guild.channels.fetch=async id=>{
+    assert.equal(id,'2');
+    d.guild.channels.cache.set(id,d.channel);
+    return d.channel;
+  };
+  await step();
+  assert.match(d.edited.at(-1).body.content,/Còn 55 giây/);
+  assert.equal((await db.read('1')).round.endAt,ref.endAt);
+  assert.equal(d.sent.length,1);
+});
+
+async function panelClock(t) {
+  const db=json(t)(),d=discord();
+  let now=t0;
+  t.mock.timers.enable({apis:['setTimeout']});
+  t.mock.method(Date,'now',()=>now);
+  t.mock.method(require('../src/casino/art'),'render',async()=>Buffer.from('test'));
+  const svc=createService({store:db,now:()=>now});
+  await svc.start(d.client);
+  const ref=await svc.open(d.guild,d.channel,true);
+  for(const key of ['read','update']) t.mock.method(store,key,db[key]);
+  for(const key of ['open','showPanel','betsChanged']) t.mock.method(service,key,svc[key]);
+  t.mock.method(service,'watchResult',()=>{});
+  function view(uid,action='personal') {
+    const list=[];
+    const reply={id:'private'+uid,flags:{has:f=>f===MessageFlags.Ephemeral}};
+    const i={guildId:'1',guild:d.guild,channelId:'2',channel:d.channel,user:{id:uid},
+      memberPermissions:{has:()=>true},customId:'tx:1:'+action,message:{id:ref.messageId},
+      async deferReply(body){assert.equal(body.flags,MessageFlags.Ephemeral);},
+      async deferUpdate(){this.deferred=true;},
+      async editReply(body){list.push(body);return reply;},
+      webhook:{async editMessage(id,body){assert.equal(id,'@original');list.push(body);}}};
+    return {i,list,reply};
+  }
+  const step=async ms=>{
+    now+=ms;t.mock.timers.tick(ms);
+    await new Promise(resolve=>setImmediate(resolve));
+  };
+  return {db,d,svc,ref,step,view};
+}
+
+test('private wallet from 50 seconds, large text and /casino follow the same clock through settlement',async t=>{
+  const {db,d,step,view}=await panelClock(t);
+  await db.update('1',s=>{game.wallet(s,'7',day).balance=800;});
+  await step(9250);
+  const wallet=view('7'),large=view('8','large'),slash=view('9');
+  await ui.handle(wallet.i);
+  await ui.handle(large.i);
+  await ui.handle(slash.i,'casino');
+  const reads=t.mock.method(db,'update',db.update);
+  assert.match(wallet.list[0].content,/Ví của bạn · 800 xu/);
+  assert.doesNotMatch(large.list[0].content,/800 xu/);
+  assert.equal(wallet.list[0].files[0].name,'raptor.gif');
+  assert.deepEqual(large.list[0].files,[]);
+  for(let n=50;n>=1;n--) {
+    if(n!==50) await step(n===49?750:1000);
+    for(const {list} of [wallet,large,slash]) {
+      assert.equal(list.length,51-n);
+      const body=list.at(-1);
+      assert.ok(body.content.includes('Còn '+n+' giây'));
+      assert.doesNotMatch(body.content,/Khi cập nhật|Khóa lúc/);
+      if(n<50) assert.deepEqual(Object.keys(body).sort(),['allowedMentions','content']);
+    }
+    assert.ok(d.edited.at(-1).body.content.includes('Còn '+n+' giây'));
+  }
+  assert.equal(reads.mock.callCount(),0);
+  await step(1000);
+  assert.match(wallet.list.at(-1).content,/Đã khóa lựa chọn/);
+  assert.equal(wallet.list.at(-1).files[0].name,'rolling.gif');
+  assert.equal(wallet.list.at(-1).components.length,2);
+  await step(3999);
+  assert.equal(wallet.list.length,51);
+  await step(1);
+  assert.equal(wallet.list.at(-1).files[0].name,'raptor.webp');
+  await step(6000);
+  assert.match(wallet.list.at(-1).content,/Phiên #2.*Còn 59 giây/s);
+  await step(1000);
+  assert.match(large.list.at(-1).content,/Còn 58 giây/);
+  assert.ok(d.edited.every(({body})=>!/Ví của bạn|800 xu/.test(body.content)));
+});
+
+test('private refresh and modal replace the old timer and never edit a shared response',async t=>{
+  const {ref,d,step,view}=await panelClock(t);
+  const {i,list,reply}=view('7');
+  await ui.handle(i);
+  await step(1000);
+  const large=view('7','large');
+  await ui.handle({...large.i,message:reply,customId:'tx:1:large:'+ref.messageId});
+  await step(1000);
+  assert.equal(list.length,2);
+  assert.equal(large.list.length,2);
+  assert.match(large.list[1].content,/Còn 57 giây/);
+  const modal=view('7');
+  await ui.handle({...modal.i,message:reply,isFromMessage:()=>true,
+    customId:'tx:1:confirm:'+ref.messageId+':5000:large',
+    fields:{getTextInputValue:()=>'500',getStringSelectValues:()=>['tai']}});
+  await step(1000);
+  assert.equal(large.list.length,2);
+  assert.equal(modal.list.length,2);
+  assert.match(modal.list[1].content,/Còn 56 giây.*Ví của bạn · 4\.500 xu.*Đã chọn/s);
+  assert.doesNotMatch(d.edited.at(-1).body.content,/4\.500/);
+  const invalid=view('8');
+  invalid.reply.id=ref.messageId;
+  await ui.handle(invalid.i);
+  const nonPrivate=view('9');
+  nonPrivate.reply.flags.has=()=>false;
+  await ui.handle(nonPrivate.i);
+  await step(1000);
+  assert.equal(invalid.list.length,1);
+  assert.equal(nonPrivate.list.length,1);
+});
+
+test('slow or closed private panels do not block other timers or leak stale edits',async t=>{
+  const {step,view,d}=await panelClock(t);
+  const slow=view('7'),other=view('8');
+  let release;
+  slow.i.webhook.editMessage=async(id,body)=>{
+    slow.list.push(body);
+    if(slow.list.length===2) await new Promise(resolve=>{release=resolve;});
+    else throw Object.assign(new Error('closed'),{code:10008});
+  };
+  await ui.handle(slow.i);
+  await ui.handle(other.i);
+  await step(1000);
+  await step(1000);
+  await step(1000);
+  assert.equal(slow.list.length,2);
+  assert.equal(other.list.length,4);
+  assert.match(d.edited.at(-1).body.content,/Còn 56 giây/);
+  release();await step(0);
+  await step(1000);
+  assert.match(slow.list.at(-1).content,/Còn 55 giây/);
+  await step(1000);
+  assert.equal(slow.list.length,3);
+  assert.match(other.list.at(-1).content,/Còn 54 giây/);
+});
+
+test('private watching ends on a result, can be renewed, and stops on shutdown',async t=>{
+  const {step,view,svc,d}=await panelClock(t);
+  const {i,list,reply}=view('7','large');
+  await ui.handle(i);
+  for(let n=1;n<=4;n++) {
+    await step(59000);
+    await step(4000);
+    assert.match(list.at(-1).content,new RegExp('Phiên #'+n));
+    if(n<4) assert.doesNotMatch(list.at(-1).content,/Bấm \*\*Làm mới/);
+    await step(6000);
+  }
+  assert.match(list.at(-1).content,/Bấm \*\*Làm mới/);
+  const total=list.length;
+  await step(1000);
+  assert.equal(list.length,total);
+  await ui.handle({...i,message:reply,customId:'tx:4:large:100'});
+  await step(1000);
+  assert.match(list.at(-1).content,/Phiên #5.*Còn 57 giây/s);
+  await svc.configure(d.guild,{...game.defaults,channelId:'2',enabled:false});
+  assert.deepEqual(list.at(-1).components,[]);
+  assert.match(list.at(-1).content,/Bảng đã đóng/);
+  await step(10000);
+  assert.equal(list.length,total+3);
 });

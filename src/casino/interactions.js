@@ -6,7 +6,8 @@ const game=require('./game');
 const results=require('./results');
 const {view:historyView}=require('./history');
 const {check,coins}=game;
-const {row,button,url,selector,display,tableLink}=require('./board');
+const {row,button}=require('./board');
+const {personal}=require('./panels');
 const prizes=require('./prizes');
 const quests=require('../utils/quests');
 const signed=n=>(n>0?'+':'')+coins(n);
@@ -67,35 +68,6 @@ function info(s,action) {
     'Xỉu 4–10 điểm · Tài 11–17 điểm. Ba viên giống nhau hoàn xu cho cả hai bên. Thắng nhận lại gốc và lãi bằng số xu đã chọn, thua mất số đó.\n'+
     'Mỗi ngày tối đa '+s.config.plays+' lượt. Có thể chọn từ 1 xu đến toàn bộ số dư. Xu ảo riêng từng server, không chuyển nhượng hay quy đổi. Dùng /diemdanh mỗi 30 phút.\n\n**Lịch sử gần nhất**\n'+(history||'Chưa có kết quả.')};
 }
-// Các nút xác nhận riêng gắn với đúng phiên, tin nhắn gốc và số xu đã hiển thị.
-async function personal(s,uid,gid,channelId,now,large=false) {
-  const r=s.round, u=game.wallet(s,uid,game.periods(now).day);
-  const prefix='tx:'+r.id+':', suffix=':'+r.messageId;
-  const body=await display(s,now,u.balance,large);
-  const playing=r.phase==='open' && now<r.endAt;
-  const last=results.latest(u);
-  const stake=r.phase!=='result' && r.bets[uid];
-  const left=Math.max(0,s.config.plays-u.plays);
-  const personalLines=[
-    (large?'# ':'## ')+'🪙 Ví của bạn · '+coins(u.balance),
-    left+' lượt còn lại · [Bảng chung]('+url(gid,r)+')',
-    stake?'Đã chọn **'+game.label[stake.side]+'** · '+coins(stake.amount):'',
-    last?'Kết quả '+results.summary(last):'',
-    channelId!==r.channelId?'Mở bảng chung để chơi trong kênh <#'+r.channelId+'>.':'',
-  ];
-  body.content+='\n'+personalLines.filter(Boolean).join('\n');
-  if(channelId===r.channelId) {
-    if(playing && !stake && left) body.components.push(selector(prefix,r.messageId));
-    const views=[
-      button(prefix+(large?'personal':'large')+suffix,large?'Xem ảnh':'Chữ lớn'),
-      button(prefix+(large?'large':'personal')+suffix,'Làm mới'),
-      button(prefix+'history'+suffix,'Lịch sử'),
-    ];
-    body.components.push(row(...views));
-  } else body.components.push(row(button(prefix+'history'+suffix,'Lịch sử')));
-  body.components.push(row(...[tableLink(gid),button('coin:view','Ví & nhiệm vụ'),button('coin:daily','Điểm danh',3)].filter(Boolean)));
-  return body;
-}
 // Đặt xu ngay trong một modal. Không tạo chuỗi tin riêng dưới bảng trên điện thoại.
 async function showChoice(i,id,action,original,side) {
   const s=await store.read(i.guildId), now=Date.now();
@@ -138,8 +110,7 @@ async function submitChoice(i,id,original,balance,view) {
   service.betsChanged(i.guildId,s);
   // Chỉ sửa phản hồi riêng của người chơi. Bảng công khai do service làm mới.
   if(view!=='public' && i.message?.flags?.has(MessageFlags.Ephemeral)) {
-    const data=await personal(s,i.user.id,i.guildId,i.channelId,Date.now(),view==='large');
-    await i.editReply({...data,attachments:[]});
+    await service.showPanel(i,s,view==='large',true);
   }
 }
 async function choice(i,parts) {
@@ -181,7 +152,7 @@ async function play(i) {
     return historyView(s,uid,selected);
   }
   if((action==='personal'||action==='large') && s.config.enabled && s.round?.channelId===i.channelId) {
-    return personal(s,uid,gid,i.channelId,Date.now(),action==='large');
+    return {panel:s,large:action==='large'};
   }
   game.verify(s,ref);
   if(action==='stats') {
@@ -203,7 +174,7 @@ async function run(i,name) {
     check(i.guild.channels.cache.get(r.channelId)?.permissionsFor(i.member)?.has(P.ViewChannel),'Bạn không có quyền xem kênh chơi.');
     const s=await store.read(i.guildId);
     game.verify(s,r);
-    return personal(s,i.user.id,i.guildId,i.channelId,Date.now());
+    return {panel:s};
   }
   if(name) return wallet(i,name);
   if(i.customId==='coin:view') return wallet(i,'coin');
@@ -227,6 +198,7 @@ async function handle(i,name) {
     if(!(e instanceof game.GameError)) console.warn('[casino]',e.message);
     response={content:e instanceof game.GameError?e.message:'Không thể xử lý. Vui lòng kiểm tra /coin hoặc /casino.'};
   }
+  if(response.panel) return service.showPanel(i,response.panel,response.large,refresh);
   if(refresh && browsing) return i.editReply({embeds:[],components:[],...response,allowedMentions:{parse:[]}});
   if(refresh && !response.files) return i.followUp({...response,flags:MessageFlags.Ephemeral});
   return i.editReply({...response,...(refresh?{attachments:[]}:{}),allowedMentions:{parse:[]}});
