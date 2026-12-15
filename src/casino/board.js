@@ -91,7 +91,7 @@ async function payload(s,now=Date.now(),gid) {
     actions.push(button(prefix+'tai','Tài',1),button(prefix+'xiu','Xỉu',4));
   }
   const link=tableLink(gid);
-  body.components.push(row(...actions,button(prefix+'personal','Ví của tôi')),
+  body.components.push(row(...actions,button(prefix+'personal','Ví của tôi'),button(prefix+'history','Lịch sử')),
     row(...[link,button(prefix+'large','Chữ lớn'),button(prefix+'stats','Thống kê'),button(prefix+'rank','Top'),button(prefix+'rules','Luật')].filter(Boolean)));
   return body;
 }

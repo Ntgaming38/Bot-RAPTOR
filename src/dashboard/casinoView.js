@@ -57,8 +57,8 @@ function mount($,G,api,toast) {
       priv?'Ví của bạn · 5.000 xu\n'+num('plays')+' lượt còn lại · Chỉ bạn nhìn thấy':
         (waiting||phase==='open'?'Chọn cửa hoặc số xu, rồi xác nhận trong cửa sổ bật lên.':'')].filter(Boolean).join('\n');
     const links=el('domain').hidden?['Mở bàn lớn ↗']:[];
-    const rows=priv?[[large?'Xem ảnh':'Chữ lớn','Làm mới'],[...links,'Ví & nhiệm vụ','Điểm danh']]:
-      [[...(result||rolling?[]:['Tài','Xỉu']),'Ví của tôi'],[...links,'Chữ lớn','Thống kê','Top','Luật']];
+    const rows=priv?[[large?'Xem ảnh':'Chữ lớn','Làm mới','Lịch sử'],[...links,'Ví & nhiệm vụ','Điểm danh']]:
+      [[...(result||rolling?[]:['Tài','Xỉu']),'Ví của tôi','Lịch sử'],[...links,'Chữ lớn','Thống kê','Top','Luật']];
     if(!result&&!rolling) rows.unshift(['Chọn số xu hoặc Tất tay ▾']);
     el('keys').replaceChildren(...rows.map(keys=>{
       const line=document.createElement('div');

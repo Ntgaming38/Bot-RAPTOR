@@ -4,6 +4,7 @@ const {store}=require('./store');
 const {service}=require('./service');
 const game=require('./game');
 const results=require('./results');
+const {view:historyView}=require('./history');
 const {check,coins}=game;
 const {row,button,url,selector,display,tableLink}=require('./board');
 const prizes=require('./prizes');
@@ -88,9 +89,10 @@ async function personal(s,uid,gid,channelId,now,large=false) {
     const views=[
       button(prefix+(large?'personal':'large')+suffix,large?'Xem ảnh':'Chữ lớn'),
       button(prefix+(large?'large':'personal')+suffix,'Làm mới'),
+      button(prefix+'history'+suffix,'Lịch sử'),
     ];
     body.components.push(row(...views));
-  }
+  } else body.components.push(row(button(prefix+'history'+suffix,'Lịch sử')));
   body.components.push(row(...[tableLink(gid),button('coin:view','Ví & nhiệm vụ'),button('coin:daily','Điểm danh',3)].filter(Boolean)));
   return body;
 }
@@ -161,10 +163,23 @@ async function choice(i,parts) {
 }
 async function play(i) {
   const gid=i.guildId,uid=i.user.id;
-  const [,id,action,original]=i.customId.split(':');
+  const [,id,action,original,target]=i.customId.split(':');
   const ref={id:Number(id),channelId:i.channelId,messageId:original||i.message.id};
   if(action==='next') return {content:'Bảng sẽ tự mở phiên tiếp theo.'};
   const s=await store.read(gid);
+  if(action==='history') {
+    // Có thể đã sang phiên khác hoặc bảng đã trôi trong lúc người chơi xem tin riêng.
+    const privateView=i.message?.flags?.has(MessageFlags.Ephemeral);
+    const channel=s.round && i.guild?.channels?.cache.get(s.round.channelId);
+    const canRead=s.round?.channelId===i.channelId ||
+      (privateView && channel?.permissionsFor(i.member)?.has([P.ViewChannel,P.ReadMessageHistory]));
+    check(s.config.enabled && s.round && canRead &&
+      (privateView || (!target && !original && i.message.id===s.round.messageId)),
+      'Bảng đã chuyển hoặc đã đóng. Dùng /casino để mở lại.');
+    const selected=target==='pick'?i.values?.[0]:target;
+    check(!target || selected==='latest' || /^\d+$/.test(selected),'Hãy chọn một phiên trong lịch sử.');
+    return historyView(s,uid,selected);
+  }
   if((action==='personal'||action==='large') && s.config.enabled && s.round?.channelId===i.channelId) {
     return personal(s,uid,gid,i.channelId,Date.now(),action==='large');
   }
@@ -172,7 +187,7 @@ async function play(i) {
   if(action==='stats') {
     const rates=game.statistics(s.history).map(({side,count,percent})=>
       '**'+game.label[side]+'** · '+count+' lần ('+percent+'%)');
-    const recent=(s.users[uid]?.recent||[]).map(h=>
+    const recent=(s.users[uid]?.recent||[]).slice(0,10).map(h=>
       results.summary(h)+'\n'+game.label[h.side]+' '+coins(h.amount)+' · 🎲 '+h.dice.join(' + '));
     return {content:['## Thống kê · '+s.history.length+' phiên gần nhất',...rates,
       '## Lịch sử của bạn',...(recent.length?recent:['Chưa có lượt chơi.'])].join('\n')};
@@ -202,7 +217,8 @@ async function run(i,name) {
 async function handle(i,name) {
   const parts=!name && i.customId.split(':');
   if(parts && parts[0]==='tx' && ['tai','xiu','amount','confirm'].includes(parts[2])) return choice(i,parts);
-  const refresh=!name && /^tx:\d+:(personal|large):/.test(i.customId) && i.message?.flags?.has(MessageFlags.Ephemeral);
+  const browsing=parts && parts[0]==='tx' && parts[2]==='history' && !!parts[4];
+  const refresh=!name && (browsing || /^tx:\d+:(personal|large):/.test(i.customId)) && i.message?.flags?.has(MessageFlags.Ephemeral);
   if(refresh) await i.deferUpdate();
   else await i.deferReply({flags:MessageFlags.Ephemeral});
   let response;
@@ -211,6 +227,7 @@ async function handle(i,name) {
     if(!(e instanceof game.GameError)) console.warn('[casino]',e.message);
     response={content:e instanceof game.GameError?e.message:'Không thể xử lý. Vui lòng kiểm tra /coin hoặc /casino.'};
   }
+  if(refresh && browsing) return i.editReply({embeds:[],components:[],...response,allowedMentions:{parse:[]}});
   if(refresh && !response.files) return i.followUp({...response,flags:MessageFlags.Ephemeral});
   return i.editReply({...response,...(refresh?{attachments:[]}:{}),allowedMentions:{parse:[]}});
 }

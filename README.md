@@ -2,7 +2,7 @@
 
 Bot hoàn chỉnh, chạy 24/24, lệnh slash `/`, dễ thêm chức năng mới.
 
-## RAPTOR 1.0.33 · Tài Xỉu Tokyo Neon
+## RAPTOR 1.0.34 · Tài Xỉu Tokyo Neon
 
 Bát sứ úp trên đĩa lắc nhẹ khi nhận cược, tăng tốc trong 4 giây khóa lựa chọn rồi chuyển sang 3 viên xúc xắc thật của phiên. Discord, bàn web và bản xem trước trên Dashboard dùng chung hoạt ảnh. Nếu Discord đang tắt tự phát GIF, bạn có thể chỉ thấy khung đầu.
 
@@ -12,7 +12,13 @@ Bát sứ úp trên đĩa lắc nhẹ khi nhận cược, tăng tốc trong 4 gi
 
 Bấm **Tài**, **Xỉu** hoặc chọn mức xu rồi nhấn **Gửi** để xác nhận trước khi hết giờ. Mở **Ví của tôi** để xem lựa chọn hoặc **Chữ lớn** để đọc trong bảng riêng. Hai bảng riêng ghi số giây tại lần cập nhật gần nhất. Bấm **Làm mới** để đọc lại.
 
-**Kết quả cá nhân** hiện sau khi mở bát. Nếu bạn đặt trên Discord, bot gửi phản hồi chỉ bạn thấy và tự gỡ sau 30 giây. Nếu đặt trên web, kết quả hiện ngay dưới bàn. Ví dụ, đặt 500 xu và trúng thì lãi 500 xu, nhận tổng 1.000 xu gồm cả gốc. Nếu trượt, 500 xu đã trừ khi xác nhận là toàn bộ số xu mất. Bộ ba hoàn lại 500 xu. Mỗi kết quả ghi số dư sau phiên. Nếu bot khởi động lại giữa phiên hoặc tin riêng bị lỗi, xem lại trong **Ví của tôi** hoặc **Thống kê**. Bảng thống kê giữ 50 kết quả chung và 10 lượt riêng gần nhất.
+**Kết quả cá nhân** hiện sau khi mở bát. Nếu bạn đặt trên Discord, bot gửi phản hồi chỉ bạn thấy và tự gỡ sau 30 giây. Nếu đặt trên web, kết quả hiện ngay dưới bàn. Ví dụ, đặt 500 xu và trúng thì lãi 500 xu, nhận tổng 1.000 xu gồm cả gốc. Nếu trượt, 500 xu đã trừ khi xác nhận là toàn bộ số xu mất. Bộ ba hoàn lại 500 xu. Mỗi kết quả ghi số dư sau phiên. Nếu bot khởi động lại giữa phiên hoặc tin riêng bị lỗi, xem lại trong **Ví của tôi** hoặc **Thống kê**. Mục **Thống kê** tóm tắt 50 kết quả chung và 10 lượt riêng gần nhất.
+
+**Lịch sử** nằm cạnh **Ví của tôi** trên bảng chung và có trong bảng cá nhân. Bot mở tin chỉ bạn thấy. Chọn một trong 50 phiên đã kết thúc, mỗi trang có tối đa 10 phiên. Bạn xem được ba mặt xúc xắc, tổng điểm, kết quả, giờ mở bát, số người và tổng xu từng cửa. Chỉ bạn thấy lựa chọn, lãi/lỗ hoặc khoản hoàn và số dư sau phiên của mình. Phiên cũ hiển thị các thông tin đã lưu.
+
+Trên bàn web, bấm **Lịch sử** hoặc chọn trực tiếp một trong 10 ô kết quả. Dùng **Cũ hơn**, **Mới hơn** và **Mới nhất** để chuyển phiên. Khi có kết quả mới, bàn giữ nguyên phiên bạn đang xem nếu phiên đó vẫn còn trong lịch sử.
+
+[Ảnh mẫu lịch sử phiên trên điện thoại](docs/taixiu-lich-su.png)
 
 **Bàn lớn** mở trong trình duyệt. Đặt `KEEP_ALIVE=true` và `DASHBOARD_URL=https://bot.example.com` trong cấu hình VPS, thay bằng tên miền HTTPS thật của bot. Cấu hình `CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `SESSION_SECRET` và đăng ký chính xác địa chỉ `https://bot.example.com/dashboard/callback` trong mục OAuth2 của Discord. Khi có `RENDER_EXTERNAL_URL`, bot có thể dùng địa chỉ đó nếu thiếu `DASHBOARD_URL`. Khởi động lại bot. Nút **Mở bàn lớn** xuất hiện trên bảng chung và bảng cá nhân khi đủ cấu hình. Nếu chưa bật web, các nút trong Discord vẫn hoạt động.
 

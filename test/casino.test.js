@@ -264,7 +264,7 @@ test('Discord board keeps balances private, supports all in and custom modal',as
   const common=await board.payload(s);
   assert.doesNotMatch(common.content,/15.861/);
   assert.deepEqual(common.components.slice(1).map(row=>row.toJSON().components.map(b=>b.label)),
-    [['Tài','Xỉu','Ví của tôi'],['Chữ lớn','Thống kê','Top','Luật']]);
+    [['Tài','Xỉu','Ví của tôi','Lịch sử'],['Chữ lớn','Thống kê','Top','Luật']]);
   const options=common.components[0].toJSON().components[0].options;
   assert.deepEqual(options.slice(-2).map(o=>o.value),['custom','all']);
   const personal=await ui.personal(s,'7','1','2',t0);
@@ -1175,4 +1175,161 @@ test('dashboard preview shows the opening countdown on rolling without posting a
   phase.value='rolling';
   phase.dispatchEvent(new window.Event('input',{bubbles:true}));
   assert.match(window.document.getElementById('tx-hint').textContent,/Mở bát sau 4 giây/);
+});
+
+test('history is settled once, survives restart and shows only the viewer’s own stake and balance',async t=>{
+  const open=json(t), db=open(), table=require('../src/dashboard/table');
+  const s=await db.update('1',state=>{
+    const r=game.next(state,'2','3',t0);
+    game.choose(state,r,'7','tai',500,t0);
+    game.choose(state,r,'8','xiu',100,t0);
+    const faces=[5,4,3];
+    game.advance(state,r.endAt,()=>faces.shift());
+  });
+  assert.deepEqual(s.history,[]);
+  assert.deepEqual(table.model(s,'7',s.round.endAt).history,[]);
+  await db.update('1',state=>game.advance(state,state.round.revealAt));
+  await db.update('1',state=>game.advance(state,state.round.revealAt));
+  const saved=await open().read('1');
+  assert.deepEqual(saved.history,[{id:1,dice:[5,4,3],result:'tai',settledAt:t0+63000,
+    totals:{tai:{total:500,count:1},xiu:{total:100,count:1}}}]);
+  const own=table.model(saved,'7',t0+64000),other=table.model(saved,'8',t0+64000);
+  assert.deepEqual(own.history,other.history);
+  assert.equal(own.recent[0].balanceAfter,5500);
+  assert.equal(other.recent[0].balanceAfter,4900);
+  assert.doesNotMatch(JSON.stringify(own),/4900|bets|users/);
+  assert.equal(table.model(saved,'9',t0+64000).recent.length,0);
+  const {view}=require('../src/casino/history');
+  const win=view(saved,'7').embeds[0];
+  assert.match(win.title,/Phiên #1 · Tài thắng/);
+  assert.match(win.description,/5 \+ 4 \+ 3 = 12 điểm/);
+  assert.match(win.description,/<t:\d+:T>/);
+  assert.match(win.fields[0].value,/1 người · 500 xu/);
+  assert.match(win.fields.at(-1).name,/Trúng \+500 xu/);
+  assert.match(win.fields.at(-1).value,/5\.500 xu/);
+  assert.match(view(saved,'8').embeds[0].fields.at(-1).name,/Trượt -100 xu/);
+  assert.match(view(saved,'9').embeds[0].fields.at(-1).value,/không tham gia/);
+});
+
+test('Discord history is ephemeral, paginates by ID across new rounds, and never edits the shared message',async t=>{
+  const s=game.initial();
+  for(let i=0;i<50;i++) {
+    const at=t0+Math.floor(i/20)*86400000+i*69000;
+    const r=game.next(s,'2','3',at);
+    game.choose(s,r,'7','tai',50,at);
+    dice(s,3,3,3);
+  }
+  const current=game.next(s,'2','3',t0+3*86400000);
+  t.mock.method(store,'read',async()=>s);
+  const writes=t.mock.method(store,'update',()=>{throw Error('history must be read-only');});
+  const request={guildId:'1',channelId:'2',user:{id:'7'},message:{id:'3'},
+    async deferReply(opts){assert.equal(opts.flags,MessageFlags.Ephemeral);},
+    async editReply(body){return body;}};
+  const first=await ui.handle({...request,customId:'tx:'+current.id+':history'});
+  assert.match(first.embeds[0].title,/Phiên #50 · Bộ ba/);
+  assert.match(first.embeds[0].fields.at(-1).name,/Hoàn 50 xu/);
+  const menu=first.components[0].toJSON().components[0];
+  assert.equal(menu.options.length,10);
+  assert.equal(menu.options[0].value,'50');
+  assert.equal(menu.options[9].value,'41');
+  const buttons=first.components[1].toJSON().components;
+  assert.ok(buttons[1].disabled);
+  let updates=0;
+  const navigate=(customId,values)=>ui.handle({...request,customId,values,
+    message:{id:'private',flags:{has:f=>f===MessageFlags.Ephemeral}},
+    async deferReply(){throw Error('unexpected extra message');},async deferUpdate(){updates++;}});
+  const older=await navigate(buttons[0].custom_id);
+  assert.match(older.embeds[0].title,/Phiên #40 /);
+  assert.match(older.embeds[0].footer.text,/Trang 2\/5/);
+  const newer=await navigate(older.components[1].toJSON().components[1].custom_id);
+  assert.match(newer.embeds[0].title,/Phiên #50 /);
+  game.choose(s,current,'7','tai',50,t0+3*86400000);
+  dice(s,1,1,1);
+  assert.equal(s.history.length,50);
+  assert.equal(s.users[7].recent.length,50);
+  const detail=await navigate(menu.custom_id,['41']);
+  assert.match(detail.embeds[0].title,/Phiên #41 /);
+  assert.match(detail.embeds[0].fields.at(-1).name,/Hoàn 50 xu/);
+  const expired=await navigate(menu.custom_id,['1']);
+  assert.match(expired.content,/không còn/);
+  assert.deepEqual(expired.embeds,[]);
+  assert.match((await navigate(buttons[2].custom_id)).embeds[0].title,/Phiên #51 /);
+  assert.equal(updates,5);
+  const wrongChannel=await ui.handle({...request,channelId:'4',customId:'tx:51:history'});
+  assert.match(wrongChannel.content,/Bảng đã chuyển/);
+  const d=discord();
+  const privatePanel={...request,guild:d.guild,channelId:'4',customId:'tx:51:history:3',
+    message:{id:'private',flags:{has:f=>f===MessageFlags.Ephemeral}}};
+  assert.match((await ui.handle(privatePanel)).embeds[0].title,/Phiên #51 /);
+  d.channel.permissionsFor=()=>({has:()=>false});
+  assert.match((await ui.handle(privatePanel)).content,/Bảng đã chuyển/);
+  const stats=await ui.handle({...request,customId:'tx:51:stats'});
+  assert.equal(stats.content.match(/Hoàn 50 xu/g).length,10);
+  assert.equal(writes.mock.callCount(),0);
+});
+
+test('history handles empty and legacy rounds without inventing totals, timestamps or balances',async()=>{
+  const {view}=require('../src/casino/history'),s=game.initial();
+  const r=game.next(s,'2','3',t0);
+  assert.match(view(s,'7').content,/Chưa có phiên/);
+  const panel=await ui.personal(s,'7','1','2',t0,true);
+  assert.ok(panel.components.some(row=>row.toJSON().components.some(c=>c.label==='Lịch sử')));
+  dice(s,2,3,4);
+  const boardResult=await board.payload(s,r.revealAt,'1');
+  assert.ok(boardResult.components[0].toJSON().components.some(c=>c.label==='Lịch sử'));
+  assert.match(view(s,'7').embeds[0].fields[0].value,/0 người · 0 xu/);
+  delete s.history[0].settledAt;
+  delete s.history[0].totals;
+  const legacy=view(s,'7').embeds[0];
+  assert.match(legacy.description,/2 \+ 3 \+ 4 = 9 điểm/);
+  assert.match(legacy.description,/chưa lưu/);
+  assert.doesNotMatch(JSON.stringify(legacy),/<t:|0 người|Số dư sau phiên|undefined|NaN/);
+});
+
+test('web history keeps the selected round on updates, opens from the trail, and handles eviction',async t=>{
+  const {JSDOM}=require('jsdom'),table=require('../src/dashboard/table');
+  const s=game.initial();
+  function complete(i) {
+    const when=t0+i*69000;
+    const r=game.next(s,'2','3',when);
+    if(!i) game.choose(s,r,'7','tai',500,when);
+    dice(s,3,4,5);
+  }
+  const {window}=new JSDOM(require('../src/dashboard/tableView').html(),{
+    url:'https://bot.example.org/taixiu/1',runScripts:'dangerously',pretendToBeVisual:true,
+    beforeParse(w) {
+      w.requestAnimationFrame=()=>{};
+      w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
+      w.HTMLDialogElement.prototype.close=function(){this.open=false;};
+      w.fetch=async()=>({ok:true,json:async()=>table.model(s,'7',s.round.revealAt)});
+      complete(0);
+    },
+  });
+  t.after(()=>window.close());
+  const el=id=>window.document.getElementById(id);
+  const refresh=async()=>{
+    window.dispatchEvent(new window.Event('online'));
+    await new Promise(resolve=>setImmediate(resolve));
+  };
+  await new Promise(resolve=>setImmediate(resolve));
+  el('history').click();
+  assert.equal(el('round-list').value,'1');
+  assert.equal(el('ledger-faces').querySelectorAll('.dot').length,12);
+  assert.match(el('mine-balance').textContent,/5\.500 xu/);
+  complete(1);await refresh();
+  assert.equal(el('round-list').value,'1');
+  el('newer').click();
+  assert.equal(el('round-list').value,'2');
+  assert.match(el('mine-choice').textContent,/không tham gia/);
+  el('ledger-close').click();
+  el('trail').querySelector('button').click();
+  assert.equal(el('round-list').value,'1');
+  for(let i=2;i<=50;i++) complete(i);
+  await refresh();
+  assert.ok(el('ledger-detail').hidden);
+  assert.match(el('ledger-empty').textContent,/không còn/);
+  el('newest').click();
+  assert.equal(el('round-list').value,'51');
+  assert.equal(el('round-list').options.length,50);
+  assert.equal(el('errbox').textContent,'');
 });

@@ -18,7 +18,9 @@ function model(s,uid,now) {
     now,ref:{id:r.id,channelId:r.channelId,messageId:r.messageId},phase:r.phase,
     seconds:s.config.seconds,endAt:r.endAt,revealAt:r.revealAt,nextAt:r.nextAt,totals:game.tally(r),
     result:r.phase==='result'?{side:r.result,dice:r.dice}:null,
-    history:s.history.slice().reverse().map(({id,result,dice})=>({id,result,dice})),
+    history:s.history.slice().reverse().map(({id,result,dice,settledAt,totals})=>({
+      id,result,dice,settledAt,totals:totals && {tai:totals.tai,xiu:totals.xiu},
+    })),
     statistics:game.statistics(s.history),
     recent:(u.recent||[]).map(entry=>({...entry,title:results.title(entry)})),
     balance:u.balance,left:Math.max(0,s.config.plays-u.plays),

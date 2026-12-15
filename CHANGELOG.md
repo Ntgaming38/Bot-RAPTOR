@@ -4,6 +4,12 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.34 — 2026-12-15 · Lịch sử chi tiết từng phiên Tài Xỉu
+
+- Thêm nút **Lịch sử** trên bảng chung, bảng cá nhân Discord, bàn web và bản xem trước Dashboard. Trên Discord, chọn phiên theo mã trong tin riêng, tối đa 10 phiên mỗi trang. Trên web, bấm trực tiếp vào ô kết quả hoặc chọn trong danh sách. Khi phiên mới kết thúc, mã phiên đang xem vẫn giữ nguyên. Nếu phiên đã hết hạn, giao diện báo rõ.
+- Giữ 50 phiên đã kết thúc. Khi mở bát, lưu thêm thời điểm, số người và tổng xu từng cửa. Mỗi người có thể xem cửa đã chọn, số xu, kết quả và số dư của chính mình. Tăng giới hạn lưu riêng từ 10 lên 50 lượt. Mục Thống kê vẫn tóm tắt 10 lượt gần nhất. Dữ liệu cũ thiếu thông tin được ghi rõ.
+- Kiểm chứng bằng `npm test` và thử trên trình duyệt từ 320 đến 1.400 px. Kiểm tra quyền riêng tư, chuyển trang, khởi động lại, phiên trống, phiên cũ, lượt hoàn xu, phiên đang lắc và trường hợp có kết quả mới lúc đang xem.
+
 ## 1.0.33 — 2026-12-15 · Đếm ngược khi chọn cửa và mở bát Tài Xỉu
 
 - Bảng chung từng chỉ hiện giờ khóa trên một số thiết bị. Trong 59 giây chọn cửa, bot hiển thị số giây còn lại, đánh dấu đỏ 5 giây cuối và bỏ qua số cũ khi Discord phản hồi chậm. Chỉ sửa chữ khi số giây thay đổi. Các lượt đặt trong cùng nhịp được gộp vào lần cập nhật tổng xu kế tiếp.

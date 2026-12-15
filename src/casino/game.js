@@ -1,5 +1,6 @@
 const { randomInt } = require('node:crypto');
 
+const historyLimit = 50;
 const durations = Object.freeze([15,30,45,59,60]);
 const defaults = Object.freeze({
   enabled: true, channelId: '', placement: 'sticky', seconds: 59, timingVersion: 1, base: 100, plays: 20,
@@ -186,11 +187,12 @@ function advance(s, now, die = () => randomInt(1,7), pick = randomInt) {
     u.last = { id:r.id, net };
     const recent=u.recent??=[];
     recent.unshift({id:r.id,side,amount,net,dice:r.dice,balanceAfter:u.balance});
-    if(recent.length>10) recent.pop();
+    if(recent.length>historyLimit) recent.length=historyLimit;
     for (const key of ['week','month']) creditScore(u,key,r.periods[key],net);
   }
-  s.history.unshift({ id:r.id, result:r.result, dice:r.dice });
-  s.history.length = Math.min(s.history.length,50);
+  // Chỉ lưu tổng mỗi cửa trong lịch sử chung. Dữ liệu ví nằm trong lịch sử riêng.
+  s.history.unshift({ id:r.id, result:r.result, dice:r.dice, settledAt:now, totals:tally(r) });
+  s.history.length = Math.min(s.history.length,historyLimit);
   return true;
 }
 function statistics(history) {

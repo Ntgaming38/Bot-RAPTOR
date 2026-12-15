@@ -25,7 +25,7 @@ function html() {
       ${side('tai','Tài','11 – 17')}
       <div class="middle">
         <div id="art" aria-label="Tài Xỉu · Bát úp trên đĩa đang lắc" role="img"></div>
-        <div id="faces" hidden></div>
+        <div id="faces" class="dice" hidden></div>
         <div id="clock">--:--</div>
         <div id="phase">Đang tải phiên</div>
         <div class="bar"><div id="progress"></div></div>
@@ -40,12 +40,35 @@ function html() {
     </section>
     <div id="notice" role="status">Chọn số xu và bấm Tài hoặc Xỉu.</div>
     <div id="next" hidden></div>
-    <section class="history"><button id="stats" class="ghost">Thống kê ↗</button><div id="trail"></div><span id="last"></span></section>
+    <section class="history"><div class="history-links"><button id="history" disabled>Lịch sử</button><button id="stats" class="ghost">Thống kê ↗</button></div><div id="trail"></div><span id="last"></span></section>
     <footer>Xu ảo trong server · Không quy đổi</footer>
   </main>
   <dialog id="confirm" aria-labelledby="question">
     <h2 id="question"></h2><p id="detail"></p>
     <div class="row"><button class="ghost" id="cancel" autofocus>Hủy</button><button id="accept">Xác nhận</button></div>
+  </dialog>
+  <dialog id="ledger" aria-labelledby="ledger-title">
+    <div class="ledger-header"><h2 id="ledger-title">Lịch sử phiên</h2><button class="ghost" id="ledger-close" aria-label="Đóng lịch sử">×</button></div>
+    <select id="round-list" aria-label="Chọn phiên đã kết thúc"></select>
+    <div id="ledger-empty" role="status"></div>
+    <div id="ledger-detail">
+      <div id="ledger-roll" aria-live="polite">
+        <div class="dice" id="ledger-faces"></div>
+        <strong id="ledger-outcome"></strong>
+        <span id="ledger-score"></span>
+        <span id="ledger-time"></span>
+      </div>
+      <div id="ledger-totals">
+        <div class="tai">Tài<b id="ledger-tai"></b><span id="ledger-tai-count"></span></div>
+        <div class="xiu">Xỉu<b id="ledger-xiu"></b><span id="ledger-xiu-count"></span></div>
+      </div>
+      <div id="ledger-mine"><b id="mine-title"></b><span id="mine-choice"></span><span id="mine-balance"></span></div>
+    </div>
+    <div class="ledger-nav">
+      <button class="ghost" id="older">‹ Cũ hơn</button>
+      <button id="newest">Mới nhất</button>
+      <button class="ghost" id="newer">Mới hơn ›</button>
+    </div>
   </dialog>
   <dialog id="report" aria-labelledby="stats-title">
     <h2 id="stats-title">Thống kê</h2>
@@ -59,7 +82,7 @@ function html() {
     <p>Chọn số xu, chọn cửa và xác nhận. Phiên chạy liên tục kể cả khi không có ai chọn. Sau 4 giây lắc và 6 giây hiện kết quả, phiên mới tự mở. Mỗi người chọn một lần trong phiên.</p>
     <p>Xỉu từ 4 đến 10 điểm. Tài từ 11 đến 17 điểm. Ba viên cùng mặt thì cả hai bên được hoàn xu.</p>
     <p>Thắng nhận lại số đã đặt và lãi bằng số đó. Nếu thua khi tất tay, số dư sẽ về 0. Dùng /diemdanh mỗi 30 phút trong Discord để nhận xu.</p>
-    <p>Lịch sử từ cũ đến mới. T là Tài, X là Xỉu và B là bộ ba.</p>
+    <p>Bấm Lịch sử hoặc chọn một ô kết quả để xem chi tiết. Các ô xếp từ cũ đến mới. T là Tài, X là Xỉu và B là bộ ba.</p>
     <button id="close">Đã hiểu</button>
   </dialog>`;
   return shell('Tài Xỉu',body,'<script>('+mount.toString()+')()</script>',css('table'),'table-page');
@@ -152,6 +175,19 @@ function mount() {
     if(!document.hidden) clock();
     requestAnimationFrame(animate);
   }
+  function drawDice(node,dice) {
+    node.replaceChildren(...dice.map(n=>{
+      const face=document.createElement('span');
+      const pips=[[],[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]];
+      for(let j=0;j<9;j++) {
+        const dot=document.createElement('i');
+        if(pips[n].includes(j)) dot.className='dot';
+        face.append(dot);
+      }
+      face.setAttribute('aria-label',String(n));
+      return face;
+    }));
+  }
   function render(d,offset) {
     // Neo một lần theo giờ máy chủ. Nhận thêm lượt cược hoặc phản hồi chậm không đặt lại đồng hồ.
     const until=target(d);
@@ -167,19 +203,7 @@ function mount() {
       $('art').hidden=d.phase==='result';
       $('art').classList.toggle('rolling',d.phase==='rolling');
       $('faces').hidden=!d.result;
-      if(d.result) {
-        $('faces').replaceChildren(...d.result.dice.map(n=>{
-          const face=document.createElement('span');
-          const pips=[[],[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]];
-          for(let j=0;j<9;j++) {
-            const dot=document.createElement('i');
-            if(pips[n].includes(j)) dot.className='dot';
-            face.append(dot);
-          }
-          face.setAttribute('aria-label',String(n));
-          return face;
-        }));
-      }
+      if(d.result) drawDice($('faces'),d.result.dice);
     }
     if(pending && (!available() || d.balance!==pending.balance || d.ref.id!==pending.ref.id || d.ref.messageId!==pending.ref.messageId)) {
       $('confirm').close();
@@ -210,10 +234,17 @@ function mount() {
     const key=JSON.stringify(d.history);
     if(historyKey!==key) {
       historyKey=key;
+      $('history').disabled=false;
+      if($('ledger').open) showRound(selectedRound);
       $('trail').replaceChildren(...Array.from({length:10},(_,k)=>{
-        const h=d.history[k+d.history.length-10],chip=document.createElement('span');
+        const h=d.history[k+d.history.length-10],chip=document.createElement(h?'button':'span');
         chip.textContent=h?label[h.result][0]:'·';
-        if(h){chip.className=h.result;chip.title='#'+h.id+' · '+label[h.result];}
+        if(h) {
+          chip.className=h.result;
+          chip.title='Phiên #'+h.id+' · '+label[h.result];
+          chip.setAttribute('aria-label',chip.title);
+          chip.onclick=()=>openHistory(h.id);
+        }
         return chip;
       }));
     }
@@ -221,6 +252,62 @@ function mount() {
     if($('report').open) stats();
     controls();clock();
   }
+  let selectedRound;
+  function showRound(id) {
+    // Phiên vừa kết thúc có thể đẩy một phiên cũ ra khỏi 50 mục. Giữ lựa chọn theo ID.
+    const list=state.history;
+    selectedRound=id??list.at(-1)?.id;
+    const i=list.findIndex(h=>h.id===selectedRound), h=list[i];
+    const select=$('round-list');
+    select.replaceChildren(...list.slice().reverse().map(entry=>{
+      const points=entry.dice?.length===3?' · '+entry.dice.reduce((a,b)=>a+b,0)+' điểm':'';
+      return new Option('Phiên #'+entry.id+' · '+label[entry.result]+points,String(entry.id));
+    }));
+    select.hidden=!list.length;
+    select.value=String(selectedRound);
+    $('ledger-detail').hidden=!h;
+    $('ledger-empty').hidden=!!h;
+    $('older').disabled=i<=0;
+    $('newer').disabled=i<0 || i===list.length-1;
+    $('newest').disabled=!list.length || i===list.length-1;
+    if(!h) {
+      if(list.length) select.prepend(new Option('Chọn phiên khác','',true,true));
+      $('ledger-empty').textContent=list.length?'Phiên này không còn trong lịch sử. Hãy chọn phiên khác.':'Chưa có phiên nào kết thúc.';
+      return;
+    }
+    $('ledger-roll').className=h.result;
+    $('ledger-time').textContent=h.settledAt?'Mở bát lúc '+new Date(h.settledAt).toLocaleString('vi-VN'):'';
+    $('ledger-outcome').textContent=h.result==='draw'?'Bộ ba · Hoàn xu':label[h.result]+' thắng';
+    drawDice($('ledger-faces'),h.dice||[]);
+    $('ledger-score').textContent=h.dice?.length===3?h.dice.join(' + ')+' = '+h.dice.reduce((a,b)=>a+b,0)+' điểm':'Chưa lưu điểm';
+    for(const side of ['tai','xiu']) {
+      const t=h.totals?.[side];
+      $('ledger-'+side).textContent=t?fmt(t.total):'—';
+      $('ledger-'+side+'-count').textContent=t?t.count+' người':'Chưa lưu';
+    }
+    const mine=state.recent.find(entry=>entry.id===h.id);
+    $('ledger-mine').dataset.outcome=mine?(mine.net>0?'win':mine.net<0?'loss':'draw'):'';
+    $('mine-title').textContent=mine?mine.title:'Lượt của bạn';
+    $('mine-choice').textContent=mine?'Đặt '+label[mine.side]+' · '+fmt(mine.amount):
+      h.totals?'Bạn không tham gia phiên này.':'Không có dữ liệu cá nhân cho phiên cũ này.';
+    $('mine-balance').textContent=mine?.balanceAfter!=null?'Số dư sau phiên '+fmt(mine.balanceAfter):'';
+  }
+  function openHistory(id) {
+    if(!state) return;
+    showRound(id);
+    $('ledger').showModal();
+  }
+  function stepRound(delta) {
+    const list=state.history;
+    const entry=list[list.findIndex(h=>h.id===selectedRound)+delta];
+    if(entry) showRound(entry.id);
+  }
+  $('history').onclick=()=>openHistory();
+  $('round-list').onchange=()=>showRound(Number($('round-list').value));
+  $('older').onclick=()=>stepRound(-1);
+  $('newer').onclick=()=>stepRound(1);
+  $('newest').onclick=()=>showRound();
+  $('ledger-close').onclick=()=>$('ledger').close();
   function stats() {
     $('stats-title').textContent='Thống kê · '+state.history.length+' phiên gần nhất';
     $('rates').replaceChildren(...state.statistics.map(r=>{
@@ -236,7 +323,7 @@ function mount() {
       return chip;
     }));
     const list=$('personal-history');
-    list.replaceChildren(...state.recent.map(h=>{
+    list.replaceChildren(...state.recent.slice(0,10).map(h=>{
       const el=document.createElement('div');
       el.textContent='#'+h.id+' · '+label[h.side]+' '+fmt(h.amount)+' · '+h.dice.join(' + ')+' → '+h.title+
         (h.balanceAfter!=null?' · Số dư sau phiên '+fmt(h.balanceAfter):'');
