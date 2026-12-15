@@ -118,7 +118,7 @@
  .rail .glabel{height:1px;color:transparent;overflow:hidden;background:var(--line);margin:12px}
 }
 @media(min-width:901px) and (min-height:840px) and (max-height:1030px){
- .side .nav{min-height:0;height:calc((100dvh - 232px)/20);margin:0;padding:5px 11px}
+ .side .nav{min-height:0;height:calc((100dvh - 232px)/21);margin:0;padding:5px 11px}
  .side nav{padding-block:8px}
  .glabel{margin:9px 11px 3px}
  .account{padding-block:11px}
@@ -203,3 +203,20 @@
  .metric{padding:10px;gap:9px}
  .jump .search svg{display:none}
 }
+
+#tx-settings{min-width:0;padding:0;margin:0;border:0}
+#casino-preview{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:center;gap:24px;border-top:1px solid var(--line);padding:22px 0}
+.tx-demo{background:#1d1b2b;border-radius:14px;padding:14px;color:#fff;font-size:14px;max-width:456px;box-sizing:border-box;margin:auto}
+.tx-demo img{display:block;width:100%;border-radius:9px}
+#tx-hint{margin:0 0 12px}
+#tx-keys{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+#tx-keys span{background:#39374a;border-radius:6px;padding:6px 11px;font-weight:600}
+#tx-keys .tx-select{flex:1 0 90%;background:#14131e}
+#tx-keys .tx-blue{background:#535bee}
+#tx-keys .tx-red{background:#ad3561}
+#tx-jump{margin:12px 0}
+#tx-jump:not([hidden]){display:block}
+#tx-admin{border-top:1px solid var(--line);padding-top:14px}
+#tx-award-preview{margin:14px 0;padding:15px;border-left:4px solid #ac6cff;border-radius:6px;background:#9966f814}
+#p-casino{overflow-wrap:anywhere}
+@media(max-width:1100px){#casino-preview{grid-template-columns:1fr;gap:14px}}

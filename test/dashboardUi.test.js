@@ -13,6 +13,7 @@ async function dashboard(t,options={}) {
   const data = {
     meta:{guild,viewer:'Minh',channels:[{type:0,id:channelId,name:'welcome'}],
       roles:[{id:'22',name:'DJ'},{id:'23',name:'VIP'}],categories:[],voice:[]},
+    casino:{config:require('../src/casino/game').defaults,channels:[{id:'99',name:'gaming'}],admin:true,remaining:10000},
     settings:{musicTheme:'tokyo',ticketLook:{footer:'Hỗ trợ 24/7'},musicLook:{logo}},
     logs:{types:[['join','Vào server']],toggles:{}},
     welcome:{channelId,cardEnabled:true},goodbye:{channelId,look:{banner}},
@@ -64,12 +65,12 @@ async function dashboard(t,options={}) {
   return {doc,$,click,input,writes,check,data};
 }
 
-test('Dashboard renders 19 categories and 18 previews without sending messages',async t=>{
+test('Dashboard renders 20 categories, 18 message previews and a game preview without sending messages',async t=>{
   const {doc,$,click,writes,check}=await dashboard(t);
   const ids=[...doc.querySelectorAll('[id]')].map(el=>el.id);
   assert.deepEqual(ids.filter((id,i)=>ids.indexOf(id)!==i),[]);
   const links=doc.querySelectorAll('.side .nav[id]');
-  assert.equal(links.length,19);
+  assert.equal(links.length,20);
   for(const link of links){
     await click(link.id);
     for(const sub of doc.querySelectorAll('.switch-row button'))sub.click();
@@ -78,6 +79,7 @@ test('Dashboard renders 19 categories and 18 previews without sending messages',
     check();
   }
   assert.equal(doc.querySelectorAll('.sample').length,18);
+  assert.match($('tx-image').src,/casino\/preview/);
   for(const sample of doc.querySelectorAll('.sample')){
     assert.ok(sample.querySelector('.message').textContent,sample.id);
     assert.ok(sample.querySelector('.sample-head span').textContent,sample.id);
@@ -335,5 +337,29 @@ test('Command editor blocks an empty save on failed loading and retains filtered
   await click('t-cmd');
   await click('cmd-save');
   assert.deepEqual(writes,[{key:'commands',body:{disabled:['play','welcome']}}]);
+  check();
+});
+
+test('Tài Xỉu shows the private wallet, previews giveaway totals and waits for confirmation',async t=>{
+  const {doc,$,click,input,writes,check}=await dashboard(t);
+  await click('t-casino');
+  await input('tx-phase','personal');
+  assert.match($('tx-image').src,/phase=personal/);
+  assert.match($('tx-hint').textContent,/5\.000 xu/);
+  await input('tx-channelId','99');
+  await input('tx-kind','draw');
+  await input('tx-destination','99');
+  await input('tx-count','3');
+  assert.match($('tx-award-preview').textContent,/1\.500 xu/);
+  await click('tx-save');
+  await click('tx-award');
+  assert.deepEqual(writes,[]);
+  doc.defaultView.confirm=()=>true;
+  await click('tx-save');
+  await click('tx-award');
+  assert.deepEqual(writes.map(w=>w.key),['casino','casino/prize']);
+  assert.equal(writes[0].body.channelId,'99');
+  assert.equal(writes[1].body.count,3);
+  assert.equal(writes[1].body.amount,500);
   check();
 });

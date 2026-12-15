@@ -40,7 +40,7 @@ function landing(invite,count) {
       ${scenes.map(([id,name],i)=>`<button type="button" data-bg="${id}" aria-pressed="${i===0}"><img alt="" src="/dashboard/music-art/${id}"><span>${name}</span></button>`).join('')}
     </div>
     <section class="band explore" id="features">
-      <div class="sect-title"><h2>Tính năng nổi bật</h2><span>${count?count+' lệnh Discord　·　':''}18 bản xem trước</span></div>
+      <div class="sect-title"><h2>Tính năng nổi bật</h2><span>${count?count+' lệnh Discord　·　':''}19 bản xem trước</span></div>
       <div class="features">
         ${features.map(([id,title,desc,...cmd])=>`<article><h3>${icon(id)}${title}</h3><p>${desc}</p><div>${cmd.map(c=>`<code>${c}</code>`).join('')}</div></article>`).join('')}
       </div>

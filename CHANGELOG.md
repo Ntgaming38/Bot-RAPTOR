@@ -4,6 +4,14 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.26 — 2026-12-15 · Tài Xỉu Tokyo Neon và ví xu ảo
+
+- **Bảng chơi.** Mỗi server có một bảng chung với ba chế độ hiển thị. Mở `/casino` hoặc **Ví của tôi** để xem riêng số dư, số lượt và kết quả. Chọn số xu bất kỳ hoặc **Tất tay** rồi xác nhận. Không đặt trần tiền cược ngoài số xu đang có. Mỗi người chỉ chọn một lần trong phiên.
+- **Cân bằng.** Ví ban đầu có 5.000 xu. Mỗi 30 phút được dùng `/diemdanh` một lần. Thưởng giảm theo số lượt trong ngày. `/coin` có thêm thưởng chat, voice và thông tin chuỗi ngày. Xếp hạng tuần, tháng chỉ dựa trên kết quả chơi.
+- **Quản trị.** Dashboard có xem trước, ghim, bám cuối kênh, quản lý giải và quà. Chỉ người có quyền Quản trị viên mới dùng `/tangcoin` hoặc `/giveaway coin`. Bot tự trả thưởng và chặn quay lại giải xu. Tách biệt với credits.
+- **Khôi phục.** Lưu số dư, phiên, hạn điểm danh, ngân sách và giải vào MongoDB hoặc JSON. Lưu bộ xúc xắc trước khi phát hoạt ảnh để có thể quyết toán sau khi khởi động lại.
+- **Kiểm chứng.** Chạy `npm test`. Thử đủ 216 kết quả, bấm đồng thời, chọn hết ví, nhận thưởng qua nửa đêm, đổi vị trí bảng, khởi động lại giữa phiên và khi đang trả giải.
+
 ## 1.0.25 — 2026-12-15 · Đổi EQ khi đang phát nhạc
 
 - **Lỗi.** Khi đổi EQ, discord-player 7.2 mở lại nguồn để phát tiếp tại vị trí cũ. Nếu lần mở thứ hai thất bại, trình phát có thể bỏ bài hoặc kết thúc hàng chờ dù thao tác đổi hiệu ứng trả về thành công.

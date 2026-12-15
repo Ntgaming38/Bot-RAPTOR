@@ -10,6 +10,20 @@ module.exports = {
     const run = fn => client.player?.context
       ? client.player.context.provide({ guild: interaction.guild }, fn)
       : fn();
+    if (/^(tx|coin):/.test(id)) {
+      try {
+        const name=id==='coin:daily'?'diemdanh':id==='coin:join'?'giveaway':id.startsWith('coin:')?'coin':'casino';
+        // Người tham gia không cần quyền tổ chức giveaway.
+        if(name==='giveaway') {
+          const { readPolicy, reason }=require('../utils/commandPolicy');
+          const st=await readPolicy(interaction.guildId);
+          const why=st && reason(st,client.commands.get('giveaway'));
+          if(!st || why) return interaction.reply({content:why||'Chưa đọc được cấu hình server.',flags:MessageFlags.Ephemeral});
+        } else if(!(await allowed(interaction,client,name))) return;
+        await require('../casino/interactions').handle(interaction);
+      } catch(e) { console.warn('[casino button]',e.message); }
+      return;
+    }
     if (/^(rps|rpb|rpi):/.test(id)) {
       try { await require('../utils/roleBoards').handleChoice(interaction); }
       catch (err) {

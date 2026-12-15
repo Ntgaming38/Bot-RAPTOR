@@ -3,4 +3,5 @@ node_modules/
 *.log
 .DS_Store
 data/*.json
+data/casino/
 data/transcripts/

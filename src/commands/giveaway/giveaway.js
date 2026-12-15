@@ -1,5 +1,9 @@
 const { SlashCommandBuilder, PermissionFlagsBits, ChannelType } = require('discord.js');
 const { successEmbed, errorEmbed } = require('../../utils/embeds');
+const prizes = require('../../casino/prizes');
+const { store } = require('../../casino/store');
+const { service } = require('../../casino/service');
+const { check, coins } = require('../../casino/game');
 const gw = require('../../utils/giveaways');
 
 module.exports = {
@@ -12,6 +16,11 @@ module.exports = {
       .addStringOption(o => o.setName('duration').setDescription('VD: 10m, 1h, 1d (trống = mặc định server)'))
       .addIntegerOption(o => o.setName('winners').setDescription('Số người thắng (trống = mặc định)').setMinValue(1).setMaxValue(20))
       .addChannelOption(o => o.setName('channel').setDescription('Kênh đăng (trống = kênh mặc định/kênh hiện tại)').addChannelTypes(ChannelType.GuildText)))
+    .addSubcommand(s => s.setName('coin').setDescription('Quản trị viên mở giveaway xu tự trả thưởng')
+      .addIntegerOption(o => o.setName('so_xu').setDescription('Số xu mỗi người thắng nhận được').setMinValue(1).setMaxValue(prizes.maxPrize).setRequired(true))
+      .addStringOption(o => o.setName('duration').setDescription('Thời gian, mặc định 10m'))
+      .addIntegerOption(o => o.setName('winners').setDescription('Số người trúng, mặc định 1').setMinValue(1).setMaxValue(20))
+      .addChannelOption(o => o.setName('channel').setDescription('Kênh nhận giveaway').addChannelTypes(ChannelType.GuildText)))
     .addSubcommand(s => s.setName('end').setDescription('Kết thúc giveaway sớm')
       .addStringOption(o => o.setName('message_id').setDescription('ID tin nhắn giveaway').setRequired(true)))
     .addSubcommand(s => s.setName('reroll').setDescription('Roll lại người thắng')
@@ -19,6 +28,17 @@ module.exports = {
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
   async execute(interaction, client) {
     const sub = interaction.options.getSubcommand();
+    if (sub === 'coin') return prizes.asAdmin(interaction,async()=>{
+      const { options, guildId }=interaction;
+      const channel=options.getChannel('channel')||interaction.channel;
+      const duration=gw.parseDuration(options.getString('duration')||'10m');
+      check(channel.guildId===guildId && channel.permissionsFor(interaction.member)?.has([PermissionFlagsBits.ViewChannel,PermissionFlagsBits.SendMessages]),'Chọn kênh bạn được phép gửi tin.');
+      check(duration,'Thời lượng không hợp lệ. Ví dụ 10m, 1h, 1d.');
+      const count=options.getInteger('winners')||1, amount=options.getInteger('so_xu',true);
+      const msg=await service.startDraw(channel,{host:interaction.user.id,count,amount,endsAt:Date.now()+duration});
+      require('../../utils/activity').record(guildId,'giveaway',interaction.user.id+' tạo '+count+' giải × '+coins(amount)+' · '+msg.id).catch(()=>{});
+      return '🎁 [Đã đăng giveaway]('+msg.url+') · '+count+' giải × '+coins(amount)+'.';
+    });
     if (sub === 'start') {
       const prize = interaction.options.getString('prize', true);
       const st = await require('../../utils/guildSettings').getGuildSettings(interaction.guildId).catch(() => null);
@@ -42,8 +62,15 @@ module.exports = {
     }
     if (sub === 'end' || sub === 'reroll') {
       const mid = interaction.options.getString('message_id', true);
+      const draw=prizes.find(await store.read(interaction.guildId),mid);
+      if(draw) return prizes.asAdmin(interaction,async()=>{
+        check(sub!=='reroll','Không quay lại giveaway xu để tránh trả thưởng trùng.');
+        check(!draw.winners,'Giveaway này đã trả thưởng.');
+        const result=await service.resolveDraw(interaction.guildId,mid,true);
+        return 'Đã kết thúc giveaway xu. Số người trúng giải · '+result.winners.length+'.';
+      });
       const found = await gw.findByMessageId(mid);
-      if (!found) return interaction.reply({ embeds: [errorEmbed('Không tìm thấy giveaway với message ID này.')], ephemeral: true });
+      if (!found || found.guildId!==interaction.guildId) return interaction.reply({ embeds: [errorEmbed('Không tìm thấy giveaway với message ID này.')], ephemeral: true });
       await interaction.deferReply();
       const { winners } = await gw.end(client, found.id, { reroll: sub === 'reroll' });
       return interaction.followUp({ embeds: [successEmbed(`${sub === 'reroll' ? 'Đã roll lại' : 'Đã kết thúc'}! Thắng: ${winners.length ? winners.map(w => `<@${w}>`).join(', ') : 'không ai'}`)] });

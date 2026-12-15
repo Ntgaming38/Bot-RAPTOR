@@ -7,6 +7,8 @@ module.exports = {
   async execute(message) {
     if (message.author.bot || !message.guild) return;
 
+    require('../casino/service').service.onChat(message);
+
     // Chạm activity cho auto-close ticket
     try {
       require('../utils/ticketsPro').touchTicketActivity(message.channelId);

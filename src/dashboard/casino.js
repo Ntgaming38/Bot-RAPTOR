@@ -1,0 +1,102 @@
+const {PermissionFlagsBits:P,ChannelType}=require('discord.js');
+const {store}=require('../casino/store');
+const game=require('../casino/game');
+const prizes=require('../casino/prizes');
+const {service}=require('../casino/service');
+const board=require('../casino/board');
+const art=require('../casino/art');
+const {check,coins}=game;
+
+async function preview(phase,seconds) {
+  const s=game.initial(),now=Date.now();
+  s.config.seconds=seconds;
+  s.seq=41;
+  s.history=['tai','xiu','xiu','draw','tai','xiu'].map(result=>({result}));
+  const r=game.next(s,'1','2');
+  if(phase!=='waiting') {
+    game.choose(s,r,'3','tai',200,now);
+    game.choose(s,r,'4','xiu',1000,now);
+    game.choose(s,r,'5','tai',500,now);
+    if(phase==='result') {
+      const dice=[3,5,4];
+      game.advance(s,r.endAt,()=>dice.shift());
+      game.advance(s,r.revealAt);
+    }
+  }
+  return art.render(s,now,phase==='personal'?5000:undefined);
+}
+function protect(req,res,next) {
+  if(!req.is('application/json') || req.get('X-Raptor-Action')!=='casino' ||
+    (req.get('Sec-Fetch-Site') && req.get('Sec-Fetch-Site')!=='same-origin')) {
+    return res.status(403).json({error:'Yêu cầu không hợp lệ.'});
+  }
+  return next();
+}
+function mount(app,guard,getClient) {
+  const path='/dashboard/api/guilds/:gid/casino';
+  const route=fn=>async(req,res)=>{
+    try {
+      const guild=getClient()?.guilds.cache.get(req.params.gid);
+      check(guild,'Bot chưa sẵn sàng.');
+      res.set('Cache-Control','private, no-store');
+      await fn(req,res,guild);
+    } catch(e) {
+      if(e instanceof game.GameError) return res.status(400).json({error:e.message});
+      console.warn('[dashboard casino]',e.message);
+      res.status(503).json({error:'Không thể hoàn thành. Kiểm tra quyền bot và kết nối.'});
+    }
+  };
+  async function manager(req,guild) {
+    const m=await guild.members.fetch({user:req.session.user.id,force:true});
+    check(m.permissions.has(P.ManageGuild),'Bạn không có quyền quản lý server.');
+    return m;
+  }
+  app.get(path,guard,route(async(req,res,guild)=>{
+    const member=await manager(req,guild),s=await store.read(guild.id);
+    const channels=[...guild.channels.cache.values()].filter(c=>c.type===ChannelType.GuildText &&
+      c.permissionsFor(member)?.has([P.ViewChannel,P.SendMessages])).map(({id,name})=>({id,name}));
+    const b=prizes.budget(s,game.periods(Date.now()).day);
+    const admin=member.permissions.has(P.Administrator);
+    res.json({config:s.config,channels,admin,remaining:prizes.dailyBudget-b.spent,
+      link:s.round && channels.some(c=>c.id===s.round.channelId)?board.url(guild.id,s.round):null,
+      activity:admin?b.transactions.slice(-6).reverse():[]});
+  }));
+  app.get(path+'/preview',guard,route(async(req,res)=>{
+    const {phase,seconds}=req.query;
+    if(phase==='rolling') return res.sendFile(board.gif);
+    check(['waiting','open','result','personal'].includes(phase) && [15,30,45,60].includes(Number(seconds)),'Mẫu không hợp lệ.');
+    res.type('webp').send(await preview(phase,Number(seconds)));
+  }));
+  app.post(path,guard,protect,route(async(req,res,guild)=>{
+    const member=await manager(req,guild);
+    const cfg=game.config(req.body);
+    if(cfg.enabled) check(guild.channels.cache.get(cfg.channelId)?.permissionsFor(member)?.has([P.ViewChannel,P.SendMessages]),
+      'Chọn kênh bạn có thể gửi tin.');
+    const s=await service.configure(guild,cfg);
+    res.json({link:s.round?board.url(guild.id,s.round):null});
+  }));
+  app.post(path+'/prize',guard,protect,route(async(req,res,guild)=>{
+    const member=await manager(req,guild),host=member.id;
+    check(member.permissions.has(P.Administrator),'Chỉ quản trị viên được phát xu.');
+    const {type,amount,recipient,count,duration,channelId,requestId}=req.body;
+    check(Number.isInteger(amount) && amount>0 && amount<=prizes.maxPrize,'Số xu từ 1 đến 2.000.');
+    let note;
+    if(type==='gift') {
+      check(typeof recipient==='string' && /^\d{1,20}$/.test(recipient),'Nhập ID Discord của người nhận.');
+      const target=await guild.members.fetch(recipient).catch(()=>null);
+      check(target && !target.user.bot,'Không tìm thấy thành viên trong server.');
+      check(typeof requestId==='string' && /^[a-z0-9-]{8,60}$/.test(requestId),'Mã yêu cầu không hợp lệ.');
+      await store.update(guild.id,s=>prizes.grant(s,{id:host+'-'+requestId,host,recipient,amount,reason:'Quà của quản trị viên'},Date.now()));
+      note=host+' tặng '+coins(amount)+' cho '+recipient;
+    } else {
+      check(type==='draw' && [5,10,30,60].includes(duration),'Kiểm tra thời lượng giveaway.');
+      const ch=guild.channels.cache.get(channelId);
+      check(ch?.permissionsFor(member)?.has([P.ViewChannel,P.SendMessages]),'Chọn kênh bạn có thể gửi tin.');
+      const msg=await service.startDraw(ch,{host,count,amount,endsAt:Date.now()+duration*60000});
+      note=host+' mở '+count+' giải × '+coins(amount)+' · '+msg.id;
+    }
+    require('../utils/activity').record(guild.id,'giveaway',note).catch(()=>{});
+    res.json({ok:true});
+  }));
+}
+module.exports={mount,preview,protect};

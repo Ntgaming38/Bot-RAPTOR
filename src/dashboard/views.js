@@ -219,7 +219,7 @@ ${require('./musicView').html}
 <div id="p-v" class="card" style="display:none"><h2>Giveaway mặc định</h2>
 <div><label>Kênh đăng giveaway mặc định</label><select id="v-channel"></select></div>
 <div class="grid"><div><label>Số người thắng mặc định</label><input id="v-winners" type="number" min="1" max="20" value="1"></div><div><label>Thời gian mặc định (VD: 10m, 1h, 1d)</label><input id="v-duration" value="10m"></div></div>
-<button id="v-save">Lưu</button><p class="mut">Lệnh <b>/giveaway start</b> chỉ cần ghi giải thưởng, còn lại lấy mặc định ở đây.</p></div>
+<button id="v-save">Lưu</button><p class="mut">Lệnh <b>/giveaway start</b> dùng mặc định ở đây. Để phát xu tự động, xem mục <b>Tài Xỉu</b> hoặc dùng <b>/giveaway coin</b>.</p></div>
 ${overview.html}
 <div id="p-mod" class="card" style="display:none"><h2>Thao tác kiểm duyệt</h2>
 <div class="grid"><div><label>Hành động</label><select id="md-act"><option value="warn">⚠️ Warn</option><option value="timeout">⏳ Timeout</option><option value="kick">👢 Kick</option><option value="ban">🔨 Ban</option><option value="unban">♻️ Unban (dùng ID)</option></select></div><div><label>User ID</label><input id="md-user" placeholder="123..."></div></div>
@@ -270,6 +270,7 @@ ${overview.html}
 <div class="grid"><div><label>Mẫu tên phòng ({user} = tên người tạo)</label><input id="tv-name" placeholder="🎧 Phòng của {user}"></div><div><label>Giới hạn người mặc định (0 = không giới hạn)</label><input id="tv-limit" type="number" min="0" max="99" value="0"></div></div>
 <div style="max-width:280px"><label>Số phòng tối đa mỗi người tạo cùng lúc</label><input id="tv-max" type="number" min="1" max="10" value="1"></div>
 <button id="tv-save" type="button">Lưu cấu hình voice tạm</button></div>
+${require('./casinoView').html}
 <div id="p-shop" class="card" style="display:none"><h2>Cửa hàng role</h2>
 <p class="mut">Thành viên xem hàng bằng <b>/shop list</b> và mua bằng <b>/shop buy</b>. Credits kiếm được qua <b>/credits daily</b>, rep và hoạt động trong server.</p>
 <div id="shop-items"></div>
@@ -335,18 +336,19 @@ document.getElementById('t-r').onclick=e=>{t('t-r',['p-r'])};
 document.getElementById('t-u').onclick=e=>{t('t-u',['p-u']);musicTab.load()};
 document.getElementById('t-s').onclick=e=>{t('t-s',['p-s','p-a'])};
 document.getElementById('t-cmd').onclick=e=>{t('t-cmd',['p-cmd']);loadCmds()};
+document.getElementById('t-casino').onclick=()=>{t('t-casino',['p-casino']);casinoUI.load()};
 document.getElementById('t-shop').onclick=e=>{t('t-shop',['p-shop']);loadShop()};
 document.getElementById('t-ai').onclick=e=>{t('t-ai',['p-ai'])};
 document.getElementById('t-nick').onclick=e=>{t('t-nick',['p-nick']);loadNick()};
 document.getElementById('t-embed').onclick=e=>{t('t-embed',['p-embed']);loadEmbedPanel()};
 document.getElementById('t-set').onclick=e=>{t('t-set',['p-set']);loadMiscSettings()};
 t('t-ov',['p-ov']);
-function t(tab,pages){if(!Array.isArray(pages))pages=[pages];document.querySelectorAll('.nav').forEach(x=>x.classList.remove('on'));document.getElementById(tab).classList.add('on');['p-ov','p-mod','p-am','p-w','p-l','p-x','p-m','p-t','p-a','p-s','p-r','p-g','p-o','p-u','p-v','p-cmd','p-set','p-shop','p-embed','p-voice','p-ai','p-nick'].forEach(p=>document.getElementById(p).style.display='none');pages.forEach(p=>document.getElementById(p).style.display='block');document.dispatchEvent(new Event('raptor-nav'))}
+function t(tab,pages){if(!Array.isArray(pages))pages=[pages];document.querySelectorAll('.nav').forEach(x=>x.classList.remove('on'));document.getElementById(tab).classList.add('on');['p-ov','p-mod','p-am','p-w','p-l','p-x','p-m','p-t','p-a','p-s','p-r','p-g','p-o','p-u','p-v','p-cmd','p-set','p-casino','p-shop','p-embed','p-voice','p-ai','p-nick'].forEach(p=>document.getElementById(p).style.display='none');pages.forEach(p=>document.getElementById(p).style.display='block');document.dispatchEvent(new Event('raptor-nav'))}
 function opt(sel,list,cur,allowEmpty){const s=$(sel);s.innerHTML=(allowEmpty&&!list.some(o=>o.id==='')?'<option value="">— không dùng —</option>':'')+list.map(o=>'<option value="'+o.id+'"'+(o.lock?' disabled':'')+'>'+o.name.replace(/</g,'&lt;')+(o.lock?' 🔒':'')+'</option>').join('');if(cur)s.value=cur;mkSearch(s)}
 let META=null;
 async function api(m,url,body){
   if(m==='PUT'||(m==='POST'&&url.includes('/embed/')))body=studio.withStyle(url,body);
-  const r=await fetch(url,{method:m,headers:{'Content-Type':'application/json',...(url.includes('/music/')?{'X-Raptor-Action':'music'}:{})},body:body?JSON.stringify(body):undefined});const t=await r.text();let d;try{d=JSON.parse(t)}catch{d=null}if(d===null)throw new Error('Phiên đăng nhập đã hết hạn — hãy tải lại trang và đăng nhập lại');if(!r.ok)throw new Error(d.error||('Lỗi '+r.status));if(m==='GET')studio.restore(url,d);
+  const r=await fetch(url,{method:m,headers:{'Content-Type':'application/json',...(url.includes('/music/')?{'X-Raptor-Action':'music'}:url.includes('/casino')?{'X-Raptor-Action':'casino'}:{})},body:body?JSON.stringify(body):undefined});const t=await r.text();let d;try{d=JSON.parse(t)}catch{d=null}if(d===null)throw new Error('Phiên đăng nhập đã hết hạn — hãy tải lại trang và đăng nhập lại');if(!r.ok)throw new Error(d.error||('Lỗi '+r.status));if(m==='GET')studio.restore(url,d);
   if(m==='PUT' && url.endsWith('/music/settings'))studio.markMusicSaved(body.musicLook);
   if(m==='PUT' && url==='/dashboard/api/guilds/'+G+'/settings')overviewUI.sync(body);
   return d;
@@ -597,6 +599,7 @@ $('set-save').onclick=async()=>{try{await api('PUT','/dashboard/api/guilds/'+G+'
 ${require('./roleEditor').script}
 ${require('./musicView').script}
 ${require('./studio').script}
+${require('./casinoView').script}
 ${navigation.script}
 overviewUI.load();
 </script>`,navigation.styles);

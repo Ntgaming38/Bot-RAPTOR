@@ -21,6 +21,7 @@ function mountStudio($,templates,describe,ordinal,validImage,appearance,previews
     x:['Cấp độ','Đặt cách tính XP, mốc thưởng và kênh công bố bảng xếp hạng.'],
     v:['Giveaway','Đặt giá trị mặc định cho lần tổ chức tiếp theo bằng /giveaway start.'],
     voice:['Phòng thoại tạm','Thành viên vào kênh tạo phòng sẽ nhận một phòng riêng với bảng điều khiển.'],
+    casino:['Tài Xỉu','Thiết lập bảng chơi chung, mức thưởng điểm danh và quà tặng trong server.'],
     shop:['Cửa hàng','Quản lý mặt hàng, số credits và trọng số phần quà.'],
     ai:['Trò chuyện AI','Chọn nhà cung cấp, kênh trò chuyện và cách RAPTOR trả lời.'],
     nick:['Tên hiển thị','Thay đổi biệt danh của RAPTOR riêng trong server này.'],
@@ -30,7 +31,7 @@ function mountStudio($,templates,describe,ordinal,validImage,appearance,previews
     cmd:['Quản lý lệnh','Tắt lệnh để chặn sử dụng trong server. Discord vẫn có thể hiển thị tên lệnh.'],
     set:['Cài đặt','Tùy chỉnh server, chọn kênh nổi bật, quản lý bản sao lưu và nguồn video.'],
   };
-  const synonyms={w:'welcome wellcome lời chào',g:'goodbye good bye tạm biệt',r:'role phân quyền',
+  const synonyms={casino:'casino xu coin điểm danh diemdanh tangcoin giveaway',w:'welcome wellcome lời chào',g:'goodbye good bye tạm biệt',r:'role phân quyền',
     am:'anti raid antiraid bộ lọc kiểm duyệt tự động',s:'thông báo trạng thái',x:'xp level xếp hạng',set:'video tiktok sao lưu lọc link starboard',
     embed:'tin nhắn ảnh logo',u:'music âm nhạc',o:'log',t:'hỗ trợ ticket'};
   for(const [id,[name]] of Object.entries(guides)) {

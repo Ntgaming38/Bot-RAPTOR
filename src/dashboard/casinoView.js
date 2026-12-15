@@ -1,0 +1,127 @@
+const html=`<section id="p-casino" class="card" style="display:none">
+<h2>Tài Xỉu · Tokyo Neon</h2>
+<p class="mut" id="tx-status" role="status"></p>
+<fieldset id="tx-settings" disabled>
+<div class="grid">
+<div><label for="tx-channelId">Kênh chơi chung</label><select id="tx-channelId"></select></div>
+<div><label for="tx-placement">Vị trí bảng</label><select id="tx-placement">
+<option value="sticky">Bám cuối kênh</option><option value="pin">Ghim tin nhắn</option><option value="normal">Giữ nguyên vị trí</option></select></div>
+<div><label for="tx-seconds">Thời gian chọn</label><select id="tx-seconds">${[15,30,45,60].map(n=>'<option value="'+n+'">'+n+' giây</option>').join('')}</select></div>
+<div><label for="tx-plays">Lượt mỗi ngày · 1–20</label><input id="tx-plays" type="number" min="1" max="20" value="20"></div>
+<div><label for="tx-base">Điểm danh · 30 phút/lần</label><select id="tx-base"><option value="50">50 xu</option><option value="100">100 xu</option><option value="150">150 xu</option></select></div>
+<div><label for="tx-enabled">Trạng thái</label><select id="tx-enabled"><option value="true">Bật trò chơi</option><option value="false">Tắt và gỡ bảng</option></select></div>
+</div>
+<p id="tx-note" class="mut"></p>
+<div id="casino-preview">
+<div class="tx-demo"><p id="tx-hint"></p><img id="tx-image" alt="Bản mẫu bảng Tài Xỉu trên Discord">
+<div id="tx-keys"></div></div>
+<div><h3>Xem trước trong Discord</h3>
+<label for="tx-phase">Trạng thái mẫu</label><select id="tx-phase"><option value="waiting">Chờ chơi</option><option value="open">Đang chọn</option><option value="rolling">Lắc xúc xắc</option><option value="result">Kết quả</option><option value="personal">Bảng cá nhân</option></select>
+<p class="mut">Dữ liệu minh họa. Chọn từ 1 xu đến toàn bộ số dư. Tất tay luôn cần xác nhận.</p>
+<p><b>Ví ban đầu · 5.000 xu</b></p><p id="tx-income" class="mut"></p>
+<p class="mut">/casino mở bảng cá nhân. /coin nhận thưởng từ 20 tin nhắn và 15 phút voice có bật XP thoại. Xu chỉ dùng trong server.</p>
+<button id="tx-save">Lưu và đăng bảng</button>
+<a id="tx-jump" target="_blank" rel="noopener" hidden>Mở bảng hiện tại ↗</a></div></div>
+</fieldset>
+<div id="tx-admin" hidden><h3>Quà tặng và giveaway</h3>
+<p id="tx-budget"></p><p class="mut">Chỉ Quản trị viên được phát xu. Ngân sách chung 10.000 xu mỗi ngày, tối đa 2.000 xu mỗi giải. Quà không cộng vào bảng xếp hạng.</p>
+<div class="grid"><div><label for="tx-kind">Cách phát</label><select id="tx-kind"><option value="gift">Tặng trực tiếp</option><option value="draw">Giveaway ngẫu nhiên</option></select></div>
+<div><label for="tx-amount">Xu mỗi người</label><input id="tx-amount" type="number" min="1" max="2000" value="500"></div>
+<div id="tx-to"><label for="tx-recipient">ID Discord của thành viên</label><input id="tx-recipient" inputmode="numeric" placeholder="Dán ID người nhận"></div>
+<div hidden id="tx-draw-channel"><label for="tx-destination">Kênh giveaway</label><select id="tx-destination"></select></div>
+<div hidden id="tx-draw-count"><label for="tx-count">Số người trúng</label><input id="tx-count" type="number" min="1" max="20" value="1"></div>
+<div hidden id="tx-draw-duration"><label for="tx-duration">Thời lượng</label><select id="tx-duration"><option value="5">5 phút</option><option value="10" selected>10 phút</option><option value="30">30 phút</option><option value="60">1 giờ</option></select></div></div>
+<div id="tx-award-preview"></div><button id="tx-award">Tặng xu</button>
+<details><summary>Giao dịch hôm nay · 6 lần gần nhất</summary><div id="tx-log"></div></details></div>
+<p class="mut">Trong Discord, dùng /tangcoin hoặc /giveaway coin. Xu ảo không mua bán và không quy đổi.</p>
+</section>`;
+function mount($,G,api,toast) {
+  const base='/dashboard/api/guilds/'+G+'/casino';
+  const el=k=>$('tx-'+k),val=k=>el(k).value,num=k=>Number(val(k));
+  const fmt=n=>n.toLocaleString('vi-VN')+' xu';
+  function preview() {
+    const mode=val('phase'),priv=mode==='personal',phase=mode;
+    const url=base+'/preview?phase='+phase+'&seconds='+num('seconds');
+    if(el('image').getAttribute('src')!==url) el('image').src=url;
+    el('hint').textContent=priv?'🪙 5.000 xu · Chỉ bạn nhìn thấy':phase==='rolling'?'Đã khóa lựa chọn':phase==='result'?'3 + 5 + 4 = 12 · Tài thắng':'Chọn số xu rồi xác nhận Tài hoặc Xỉu';
+    const keys=priv?['Chọn số xu ▾','Ví & nhiệm vụ','Điểm danh','Làm mới']:
+      [...(phase==='result'?['Phiên mới']:phase==='rolling'?[]:['Tài','Xỉu']),'Ví của tôi','Top','Luật'];
+    if(!priv && ['open','waiting'].includes(phase)) keys.unshift('Chọn số xu hoặc Tất tay ▾');
+    el('keys').replaceChildren(...keys.map(k=>{const span=document.createElement('span');span.textContent=k;
+      if(k.endsWith('▾')) span.className='tx-select';
+      if(k==='Tài'||k==='Phiên mới') span.className='tx-blue';
+      if(k==='Xỉu') span.className='tx-red';
+      return span;}));
+    el('note').textContent={sticky:'Khi có tin chat mới, bot chuyển bảng xuống cuối kênh tối đa một lần mỗi 30 giây và dọn bảng cũ.',pin:'Bot cần quyền Ghim tin nhắn. Thành viên mở danh sách tin ghim để tìm bảng.',normal:'Bảng giữ nguyên tại tin đã đăng. Dùng /casino để tìm lại.'}[val('placement')];
+    const b=num('base');
+    el('income').textContent='Lượt 1–4 nhận '+b+' xu, lượt 5–8 nhận '+b/2+' xu, các lượt sau nhận '+b/10+' xu. Tối đa '+fmt(10*b+310)+'/ngày nếu đủ 48 lượt, chuỗi 7 ngày và hai nhiệm vụ.';
+    el('save').textContent=val('enabled')==='true'?'Lưu và đăng bảng':'Tắt và gỡ bảng';
+  }
+  function giftPreview() {
+    const draw=val('kind')==='draw';
+    for(const key of ['channel','count','duration']) el('draw-'+key).hidden=!draw;
+    el('to').hidden=draw;
+    el('award').textContent=draw?'Đăng giveaway':'Tặng xu';
+    el('award-preview').textContent=draw?
+      '🎁 Giveaway xu · '+num('count')+' giải × '+fmt(num('amount'))+' · '+num('duration')+' phút tại '+(el('destination').selectedOptions[0]?.textContent||'')+' · Tổng '+fmt(num('count')*num('amount')):
+      '🎁 Tặng '+fmt(num('amount'))+' cho '+(val('recipient')||'thành viên được chọn');
+  }
+  function budget(d) {
+    el('admin').hidden=!d.admin;
+    el('budget').textContent='Ngân sách còn lại · '+fmt(d.remaining??0);
+    el('log').replaceChildren(...(d.activity||[]).map(t=>{
+      const p=document.createElement('p');
+      p.textContent=new Date(t.at).toLocaleTimeString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})+' · '+t.host+' → '+(t.recipient||'Giveaway '+t.id)+' · '+fmt(t.count*t.amount);
+      return p;
+    }));
+  }
+  function link(href) {
+    el('jump').hidden=!href;
+    if(href) el('jump').href=href;
+  }
+  let loaded=false;
+  async function load() {
+    if(loaded) {
+      try { const d=await api('GET',base);budget(d);link(d.link); }
+      catch(e) {toast(e.message);}
+      return;
+    }
+    el('status').textContent='Đang tải cài đặt…';
+    try {
+      const d=await api('GET',base);
+      if(!d.config) throw new Error('Chưa tải được cài đặt.');
+      for(const key of ['channelId','destination']) el(key).replaceChildren(new Option('Chọn kênh',''),...d.channels.map(c=>new Option('#'+c.name,c.id)));
+      for(const key of ['enabled','placement','channelId','seconds','base','plays']) el(key).value=String(d.config[key]);
+      el('destination').value=d.config.channelId;
+      link(d.link);budget(d);preview();giftPreview();
+      el('status').textContent='Thay đổi chỉ áp dụng khi bạn bấm lưu. Hãy đợi phiên đang chơi kết thúc.';
+      el('settings').disabled=false;loaded=true;
+    } catch(e) { el('status').textContent=e.message; }
+  }
+  el('settings').addEventListener('input',preview);
+  el('admin').addEventListener('input',giftPreview);
+  el('save').onclick=async()=>{
+    const cfg={enabled:val('enabled')==='true',channelId:val('channelId'),placement:val('placement'),seconds:num('seconds'),base:num('base'),plays:num('plays')};
+    if(cfg.enabled && !cfg.channelId) return toast('Chọn kênh chơi chung.');
+    if(!confirm(cfg.enabled?'Đăng bảng mới tại '+el('channelId').selectedOptions[0].textContent+' và gỡ bảng cũ nếu có?':'Tắt Tài Xỉu và gỡ bảng hiện tại?')) return;
+    el('save').disabled=true;
+    try {
+      const result=await api('POST',base,cfg);link(result.link);
+      toast(cfg.enabled?'Đã đăng bảng.':'Đã tắt Tài Xỉu.');
+    } catch(e) { toast(e.message); } finally { el('save').disabled=false; }
+  };
+  el('award').onclick=async()=>{
+    giftPreview();
+    if(!confirm(el('award-preview').textContent+'?')) return;
+    el('award').disabled=true;
+    try {
+      const body={type:val('kind'),amount:num('amount'),recipient:val('recipient').trim(),count:num('count'),duration:num('duration'),channelId:val('destination'),requestId:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)};
+      await api('POST',base+'/prize',body);
+      toast(body.type==='gift'?'Đã tặng xu.':'Đã đăng giveaway.');
+      el('recipient').value='';giftPreview();
+      budget(await api('GET',base));
+    } catch(e) { toast(e.message); } finally { el('award').disabled=false; }
+  };
+  return {load};
+}
+module.exports={html,script:'const casinoUI=('+mount.toString()+')($,G,api,toast);'};

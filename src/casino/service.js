@@ -1,0 +1,222 @@
+const { ChannelType, MessageFlags, PermissionFlagsBits: P }=require('discord.js');
+const game=require('./game');
+const {check}=game;
+const board=require('./board');
+const prizes=require('./prizes');
+const {store:defaultStore}=require('./store');
+const warn=e=>console.warn('[casino]',e.message);
+const active=r=>r && ['open','rolling'].includes(r.phase);
+function checkChannel(channel,pin) {
+  check(channel?.type===ChannelType.GuildText,'Chọn kênh văn bản của server.');
+  const p=channel.permissionsFor(channel.guild.members.me);
+  check(p?.has([P.ViewChannel,P.SendMessages,P.AttachFiles,P.EmbedLinks,P.ReadMessageHistory]),
+    'Bot cần quyền xem kênh, đọc lịch sử, gửi tin nhắn, nhúng liên kết và đính kèm tệp.');
+  if(pin) check(p.has(P.PinMessages),'Bot thiếu quyền ghim tin nhắn.');
+}
+async function fetchMessage(channel,id) {
+  try { return await channel.messages.fetch({message:id,force:true}); }
+  catch(e) { if(e.code===10008) return null; throw e; }
+}
+async function remove(channel,id) {
+  if(!channel) return;
+  const msg=await fetchMessage(channel,id);
+  if(msg?.author.id!==channel.client.user.id) return;
+  await msg.delete().catch(()=>msg.edit({components:[],content:'Bảng đã đóng. Dùng /casino để tìm bảng hiện tại.'}));
+}
+function createService({store=defaultStore,now=Date.now,render=board.payload}={}) {
+  let client;
+  const locks=new Map(), timers=new Map(), moves=new Map(), sticky=new Map(), draws=new Map();
+  function serial(gid,fn) {
+    const job=(locks.get(gid)||Promise.resolve()).catch(()=>{}).then(fn);
+    locks.set(gid,job);
+    return job.finally(()=>{ if(locks.get(gid)===job) locks.delete(gid); });
+  }
+  function remember(gid,s) {
+    if(s.round && s.config.enabled && s.config.placement==='sticky') {
+      sticky.set(gid,{ channel:s.round.channelId, last:sticky.get(gid)?.last??now() });
+    } else {
+      sticky.delete(gid);
+      clearTimeout(moves.get(gid));
+      moves.delete(gid);
+    }
+  }
+  function wake(gid,delay=0) {
+    const old=timers.get(gid);
+    if(old && old.at<=now()+delay) return;
+    clearTimeout(old?.timer);
+    const timer=setTimeout(()=>{
+      timers.delete(gid);
+      tick(gid).catch(e=>{warn(e);wake(gid,10000);});
+    },Math.max(0,delay));
+    timer.unref();
+    timers.set(gid,{timer,at:now()+delay});
+  }
+  function plan(gid,r) {
+    if(r?.phase==='open') wake(gid,Math.min(5000,r.endAt-now()));
+    if(r?.phase==='rolling') wake(gid,r.revealAt-now());
+  }
+  function tick(gid) {
+    return serial(gid,async()=>{
+      const s=await store.update(gid,state=>game.advance(state,now()));
+      remember(gid,s);
+      const r=s.round;
+      if(!r) return;
+      plan(gid,r);
+      const channel=client?.guilds.cache.get(gid)?.channels.cache.get(r.channelId);
+      if(!channel) return;
+      try { await channel.messages.edit(r.messageId,{...await render(s,now()),attachments:[]}); }
+      catch(e) {
+        // Một tin bị xóa không được cản quyết toán. /casino có thể khôi phục bảng.
+        if(e.code!==10008 && e.code!==50013 && e.code!==10003) throw e;
+      }
+    });
+  }
+  // Gửi trước, chuyển con trỏ bằng một lần ghi rồi mới dọn tin cũ của bot.
+  async function replace(guild,s,channel,cfg,reset) {
+    const gid=guild.id, old=s.round;
+    const preview={...s,config:cfg,round:reset?null:s.round};
+    if(cfg.enabled) {
+      check(channel?.guild.id===gid,'Kênh không thuộc server.');
+      checkChannel(channel,cfg.placement==='pin');
+      if(!preview.round) game.next(preview,channel.id,'');
+    }
+    let message, saved;
+    try {
+      if(cfg.enabled) {
+        message=await channel.send({...await render(preview,now()),flags:MessageFlags.SuppressNotifications});
+        if(cfg.placement==='pin') await message.pin();
+      }
+      saved=await store.update(gid,state=>{
+        check(s.seq===state.seq && state.round?.messageId===old?.messageId &&
+          state.round?.phase===old?.phase,'Bảng vừa thay đổi, vui lòng thử lại.');
+        state.config=cfg;
+        if(reset) state.round=null;
+        if(cfg.enabled) {
+          if(!state.round) game.next(state,channel.id,message.id);
+          state.round.messageId=message.id;
+        }
+      });
+    } catch(e) {
+      if(message) await message.delete().catch(warn);
+      throw e;
+    }
+    remember(gid,saved);
+    if(sticky.has(gid)) sticky.get(gid).last=now();
+    plan(gid,saved.round);
+    if(old) await remove(guild.channels.cache.get(old.channelId),old.messageId).catch(warn);
+    return saved;
+  }
+  function configure(guild,input) {
+    return serial(guild.id,async()=>{
+      const cfg=game.config(input);
+      const s=await store.read(guild.id);
+      check(!active(s.round),'Hãy đợi phiên đang chơi kết thúc trước khi đổi cài đặt.');
+      return replace(guild,s,guild.channels.cache.get(cfg.channelId),cfg,true);
+    });
+  }
+  function open(guild,channel,admin) {
+    return serial(guild.id,async()=>{
+      const s=await store.read(guild.id);
+      check(s.config.enabled,'Tài Xỉu đang tắt.');
+      const target=s.config.channelId?guild.channels.cache.get(s.config.channelId):channel;
+      if(s.round && target && (await fetchMessage(target,s.round.messageId))) return s.round;
+      check(admin,'Nhờ quản trị viên mở /casino để đăng bảng tại kênh chơi.');
+      check(target,'Kênh cũ không còn. Chọn lại kênh trong Dashboard.');
+      const saved=await replace(guild,s,target,{...s.config,channelId:target.id},false);
+      return saved.round;
+    });
+  }
+  function move(guild,channelId) {
+    return serial(guild.id,async()=>{
+      const s=await store.read(guild.id),r=s.round;
+      if(!r || r.channelId!==channelId || s.config.placement!=='sticky') return;
+      if(r.phase==='rolling' || (r.phase==='open' && r.endAt-now()<=5000)) {
+        queueMove(guild,channelId,10000);
+        return;
+      }
+      await replace(guild,s,guild.channels.cache.get(channelId),s.config,false);
+    });
+  }
+  function queueMove(guild,id,delay) {
+    const gid=guild.id;
+    if(moves.has(gid)) return;
+    const timer=setTimeout(()=>{
+      moves.delete(gid);
+      const t=sticky.get(gid);
+      if(t?.channel!==id) return;
+      const wait=t.last+30000-now();
+      if(wait>0) return queueMove(guild,id,wait);
+      t.last=now();
+      move(guild,id).catch(warn);
+    },delay);
+    timer.unref();
+    moves.set(gid,timer);
+  }
+  function onChat(message) {
+    const t=sticky.get(message.guild.id);
+    if(!t || t.channel!==message.channelId || message.author.bot || message.system) return;
+    queueMove(message.guild,t.channel,Math.max(3000,t.last+30000-now()));
+  }
+  function schedule(gid,id,delay) {
+    const key=gid+':'+id;
+    clearTimeout(draws.get(key));
+    const timer=setTimeout(()=>{
+      draws.delete(key);
+      resolveDraw(gid,id).catch(e=>{warn(e);schedule(gid,id,30000);});
+    },Math.max(0,Math.min(delay,2147483647)));
+    timer.unref();
+    draws.set(key,timer);
+  }
+  async function startDraw(channel,opts) {
+    const gid=channel.guild.id;
+    checkChannel(channel,false);
+    const preview=await store.read(gid);
+    prizes.create(preview,{...opts,id:'preview',channelId:channel.id},now());
+    const msg=await channel.send(prizes.payload(opts));
+    try {
+      await store.update(gid,s=>prizes.create(s,{...opts,id:msg.id,channelId:channel.id},now()));
+    } catch(e) { await msg.delete().catch(warn); throw e; }
+    schedule(gid,msg.id,opts.endsAt-now());
+    return msg;
+  }
+  function resolveDraw(gid,id,early=false) {
+    return serial(gid,async()=>{
+      const s=await store.update(gid,state=>{
+        const d=prizes.find(state,id);
+        if(!d || d.winners || (!early && d.endsAt>now())) return false;
+        prizes.finish(state,id,now());
+      });
+      const d=prizes.find(s,id);
+      if(!d) return;
+      if(!d.winners) return schedule(gid,id,d.endsAt-now());
+      if(!d.pending) return d;
+      const channel=client?.guilds.cache.get(gid)?.channels.cache.get(d.channelId);
+      try {
+        if(!channel) throw Object.assign(new Error('Chưa tìm thấy kênh giveaway.'),{code:10003});
+        await channel.messages.edit(id,prizes.payload(d));
+      } catch(e) {
+        if(![10003,10008,50013].includes(e.code)) {
+          schedule(gid,id,60000);
+          warn(e);
+          return d;
+        }
+      }
+      await store.update(gid,state=>{const d=prizes.find(state,id);if(d) d.pending=false;});
+      return d;
+    });
+  }
+  async function start(c) {
+    client=c;
+    try {
+      for(const gid of await store.active()) {
+        if(!client.guilds.cache.has(gid)) continue;
+        const s=await store.read(gid);
+        remember(gid,s);
+        if(s.round) wake(gid);
+        for(const d of s.draws||[]) if(!d.winners || d.pending) schedule(gid,d.id,d.winners?0:d.endsAt-now());
+      }
+    } catch(e) { warn(e);setTimeout(()=>start(c),30000).unref(); }
+  }
+  return {start,open,configure,wake,onChat,tick,move,startDraw,resolveDraw};
+}
+module.exports={ createService,service:createService(),checkChannel };

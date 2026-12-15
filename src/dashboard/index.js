@@ -1104,6 +1104,7 @@ function mount(app) {
   });
 
   // Music: xem trạng thái + điều khiển (không lưu setting)
+  require('./casino').mount(app, guard, () => client);
   require('./music').mount(app, guard, () => client);
 
   // Ticket blacklist + thống kê

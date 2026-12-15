@@ -316,6 +316,7 @@ async function main() {
 
   // Cảnh báo sức khỏe cho chủ bot (khởi động lại bất thường + RAM cao) + theo dõi video TikTok mới
   try { await require('./utils/tempVoice').reconcile(client); } catch (e) { console.warn('[tempVoice]', e?.message); }
+  require('./casino/service').service.start(client).catch(e => console.warn('[casino]', e.message));
   try { require('./utils/healthWatch').start(client); } catch (e) { console.warn('[healthWatch]', e?.message); }
   try { require('./utils/socialFeed').startWatcher(client); } catch (e) { console.warn('[socialFeed]', e?.message); }
   try { require('./utils/aiBridge').startLoop(client); } catch (e) { console.warn('[aiBridge]', e?.message); }
