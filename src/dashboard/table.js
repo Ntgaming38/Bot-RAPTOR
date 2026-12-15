@@ -7,7 +7,7 @@ const board=require('../casino/board');
 const policy=require('../utils/commandPolicy');
 const {protect}=require('./casino');
 const {check,GameError}=game;
-const path=require('node:path');
+const bowl=require('../casino/bowl');
 
 function model(s,uid,now) {
   const r=s.round, u=game.wallet(s,uid,game.periods(now).day);
@@ -25,8 +25,10 @@ function model(s,uid,now) {
 function mount(app,getClient) {
   const base='/taixiu/:gid';
   const valid=id=>typeof id==='string' && /^\d{1,20}$/.test(id);
-  for(const file of ['tokyo.webp','rolling.gif']) {
-    app.get('/taixiu/art/'+file,(_req,res)=>res.sendFile(path.join(__dirname,'../../assets/casino',file),{maxAge:'1d'}));
+  for(const file of ['bowl.gif','rolling.gif']) {
+    app.get('/taixiu/art/'+file,(_req,res)=>{
+      res.set('Cache-Control','public, max-age=86400').type('gif').send(bowl.forWeb(file==='rolling.gif'));
+    });
   }
   app.get(base,(req,res)=>{
     if(!valid(req.params.gid)) return res.sendStatus(404);

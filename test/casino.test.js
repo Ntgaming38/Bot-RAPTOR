@@ -5,6 +5,7 @@ const {MessageFlags,PermissionFlagsBits:P}=require('discord.js');
 const game=require('../src/casino/game');
 const prizes=require('../src/casino/prizes');
 const board=require('../src/casino/board');
+const bowl=require('../src/casino/bowl');
 const {store,createStore}=require('../src/casino/store');
 const {service,createService,checkChannel}=require('../src/casino/service');
 const ui=require('../src/casino/interactions');
@@ -337,9 +338,28 @@ test('recover giveaway from disk even if publication or settlement is retried',a
   assert.equal((await db.read('1')).users[2].balance,5500);
   assert.equal(d.edited.length,1);
 });
+function checkBowl(gif,delay,fullBoard) {
+  assert.equal(gif.toString('ascii',0,6),'GIF89a');
+  assert.equal(gif.readUInt16LE(6),fullBoard?1200:640);
+  assert.equal(gif.readUInt16LE(8),fullBoard?600:340);
+  assert.ok(gif.includes('NETSCAPE2.0'));
+  const frames=bowl.frames(gif);
+  assert.equal(frames.length,25);
+  for(const [i,{control,image}] of frames.entries()) {
+    assert.equal(gif.readUInt16LE(control+4),delay);
+    if(!i || !fullBoard) continue;
+    // Từ khung thứ hai chỉ được đổi vùng dưới tiêu đề, giữa hai cột số xu.
+    const x=gif.readUInt16LE(image+1),y=gif.readUInt16LE(image+3);
+    assert.ok(x>=380 && x+gif.readUInt16LE(image+5)<=820);
+    assert.ok(y>=90 && y+gif.readUInt16LE(image+7)<=350);
+  }
+}
 test('previews are rendered from samples, and dashboard writes require same origin and explicit action',async()=>{
-  for(const phase of ['open','result','waiting']) assert.equal((await routes.preview(phase,59)).toString('ascii',8,12),'WEBP');
-  assert.equal(fs.readFileSync(board.gif).toString('ascii',0,3),'GIF');
+  for(const phase of ['open','waiting','personal','rolling']) {
+    const preview=await routes.preview(phase,59);
+    checkBowl(preview,phase==='rolling'?4:8,true);
+  }
+  assert.equal((await routes.preview('result',59)).toString('ascii',8,12),'WEBP');
   const res={status:n=>({json:()=>n})},req=site=>({is:()=>true,get:k=>k==='Sec-Fetch-Site'?site:'casino'});
   assert.equal(routes.protect(req('same-origin'),res,()=>true),true);
   assert.equal(routes.protect(req('cross-site'),res,()=>true),403);
@@ -371,7 +391,9 @@ test('dashboard reads only settings and budget, checks membership and admin perm
   assert.equal(data.config.seconds,59);
   const preview=await fetch(url+'/preview?phase=open&seconds=59');
   assert.equal(preview.status,200);
-  assert.equal(preview.headers.get('content-type'),'image/webp');
+  assert.equal(preview.headers.get('content-type'),'image/gif');
+  const resultPreview=await fetch(url+'/preview?phase=result&seconds=59');
+  assert.equal(resultPreview.headers.get('content-type'),'image/webp');
   assert.equal((await fetch(url+'/preview?phase=open&seconds=58')).status,400);
   assert.doesNotMatch(JSON.stringify(data),/balance|dice|bets|users|3200/);
   const opts={method:'POST',headers:{'Content-Type':'application/json','X-Raptor-Action':'casino'},body:'{}'};
@@ -399,6 +421,8 @@ test('wide attachment and text mode show live totals, hide other wallets and cle
   game.choose(s,r,'8','xiu',2000,t0);
   const common=await board.payload(s,t0+1000,'1');
   assert.deepEqual(common.embeds,[]);
+  assert.equal(common.files[0].name,'raptor.gif');
+  checkBowl(common.files[0].attachment,8,true);
   const img=await require('@napi-rs/canvas').loadImage(common.files[0].attachment);
   assert.equal(img.width,1200);assert.equal(img.height,600);
   assert.match(common.content,/Tài · 1\.234 xu/);
@@ -425,9 +449,15 @@ test('wide attachment and text mode show live totals, hide other wallets and cle
   game.advance(s,r.endAt,()=>4);
   const rolling=await board.payload(s,r.endAt,'1');
   assert.equal(rolling.files[0].name,'rolling.gif');
+  checkBowl(rolling.files[0].attachment,4,true);
+  const alternate=structuredClone(s);
+  alternate.round.dice=[1,2,3];
+  const hidden=await board.payload(alternate,r.endAt,'1');
+  assert.ok(rolling.files[0].attachment.equals(hidden.files[0].attachment));
   assert.doesNotMatch(rolling.content,/4 \+ 4/);
   game.advance(s,r.revealAt);
   const result=await board.payload(s,r.revealAt,'1');
+  assert.equal(result.files[0].name,'raptor.webp');
   assert.match(result.content,/4 \+ 4 \+ 4 = 12 · Bộ ba/);
 });
 test('web link is HTTPS and contains only the guild ID, never credentials',()=>{
@@ -493,6 +523,11 @@ test('large web table shares the Discord round, rechecks channel access and stre
   t.after(()=>{server.closeAllConnections();server.close();});
   await require('node:events').once(server,'listening');
   const url='http://127.0.0.1:'+server.address().port+'/taixiu/1';
+  for(const [file,delay] of [['bowl.gif',8],['rolling.gif',4]]) {
+    const gif=await fetch(new URL('/taixiu/art/'+file,url));
+    assert.equal(gif.headers.get('content-type'),'image/gif');
+    checkBowl(Buffer.from(await gif.arrayBuffer()),delay,false);
+  }
   const headers={'X-Test-User':'7','Content-Type':'application/json','X-Raptor-Action':'casino'};
   assert.equal((await fetch(url,{redirect:'manual'})).headers.get('location'),'/dashboard/login?table=1');
   assert.equal((await fetch(url+'/state')).status,401);

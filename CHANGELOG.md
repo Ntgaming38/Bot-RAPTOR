@@ -4,6 +4,13 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.31 — 2026-12-15 · Bát đĩa động dưới tiêu đề Tài Xỉu
+
+- Thay ba viên xúc xắc trang trí bằng bát sứ úp trên đĩa. Bát lắc nhẹ khi nhận cược và lắc nhanh trong 4 giây sau khi khóa. Chỉ hiện mặt xúc xắc khi công bố kết quả. Giữ nguyên tỷ lệ, xu và thời gian mỗi phiên.
+- Dùng GIF 25 khung trên bảng Discord, bảng cá nhân, bàn web và bản xem trước Dashboard. Chỉ vùng giữa ảnh chuyển động. Bot tiếp tục sửa đồng hồ bằng chữ mỗi giây, không tải lại ảnh theo từng nhịp.
+- Tệp GIF đã có sẵn trong dự án. VPS không cần cài Blender hay thư viện mới. Nếu cần dựng lại, xem hai lệnh đầu tệp `scripts/build-casino-roll.js`.
+- Kiểm chứng bằng `npm test` và bản mô phỏng trên trình duyệt với màn hình điện thoại, máy tính. Kiểm tra tốc độ, vùng chuyển động, ẩn kết quả và chuyển sang phiên mới.
+
 ## 1.0.30 — 2026-12-15 · Giảm nhấp nháy bảng Tài Xỉu trên Discord
 
 - Sau lượt đặt xu đầu tiên, bot vẽ đồng hồ vào ảnh và gửi lại tệp mỗi giây. Discord phải tải lại ảnh ở từng nhịp đếm.

@@ -2,7 +2,11 @@
 
 Bot hoàn chỉnh, chạy 24/24, lệnh slash `/`, dễ thêm chức năng mới.
 
-## RAPTOR 1.0.30 · Tài Xỉu Tokyo Neon
+## RAPTOR 1.0.31 · Tài Xỉu Tokyo Neon
+
+Bát sứ úp trên đĩa lắc nhẹ khi nhận cược, tăng tốc trong 4 giây khóa lựa chọn rồi chuyển sang 3 viên xúc xắc thật của phiên. Discord, bàn web và bản xem trước trên Dashboard dùng chung hoạt ảnh. Nếu Discord đang tắt tự phát GIF, bạn có thể chỉ thấy khung đầu.
+
+![Bát úp trên đĩa khi khóa lựa chọn](docs/taixiu-lac.gif)
 
 **Bảng trong Discord** hiển thị đồng hồ đếm ngược bằng chữ phía trên ảnh. Đồng hồ cập nhật mỗi giây. Khi đang nhận cược, bot chỉ thay ảnh nếu số xu hoặc số người thay đổi. Bấm Tài, Xỉu hoặc chọn mức xu để mở một cửa sổ. Chọn cửa và nhập số xu rồi nhấn **Gửi** để xác nhận. Thao tác thành công không tạo tin mới dưới bảng. Xem lựa chọn qua **Ví của tôi**, hoặc mở **Chữ lớn** để đọc trong bảng riêng. **Thống kê** hiển thị tỷ lệ của tối đa 50 phiên gần nhất và 10 lượt của riêng bạn kể từ khi cập nhật.
 

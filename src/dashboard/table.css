@@ -36,8 +36,8 @@ header{gap:1em;border-bottom:1px solid #d9ceff28;min-height:clamp(74px,9vh,114px
 .members .ico{width:1.2em;height:1.2em}
 .pick{width:87%;font-size:1.4em;background:var(--accent);padding:.42em .2em;border-radius:.55em;color:#101021;box-shadow:0 0 20px rgba(var(--rgb),.18);margin-top:.5em}
 .middle{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border-radius:2em;background:radial-gradient(ellipse at 50% 50%,#29154966,#090a19bf)}
-#art{width:100%;max-width:60vh;aspect-ratio:884/470;background:url(/taixiu/art/tokyo.webp) center bottom/100% auto no-repeat;mask-image:linear-gradient(black 77%,transparent);border-radius:18px 18px 0 0}
-#art.rolling{background-image:url(/taixiu/art/rolling.gif)}
+#art{width:100%;max-width:60vh;aspect-ratio:884/470;background:url(/taixiu/art/bowl.gif) center/contain no-repeat;border-radius:18px 18px 0 0}
+#art.rolling{background-image:url(/taixiu/art/rolling.gif?v=31)}
 #clock{font-size:clamp(65px,min(6.1vw,10vh),160px);font-weight:800;font-variant-numeric:tabular-nums;line-height:1.04;margin-top:-.16em;position:relative;text-shadow:0 2px 15px #be8bff70}
 #clock.urgent{color:#ffca70}
 #phase{margin:.35em 0 .8em;color:#ede6ff;font-weight:600;font-size:1.2em}

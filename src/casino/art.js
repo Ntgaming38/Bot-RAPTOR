@@ -1,5 +1,6 @@
-const { createCanvas, GlobalFonts, loadImage } = require('@napi-rs/canvas');
+const { createCanvas, GlobalFonts } = require('@napi-rs/canvas');
 const path = require('node:path');
+const bowl = require('./bowl');
 const { label, tally, coins } = require('./game');
 const dir = path.join(__dirname, '../../assets/casino');
 let background;
@@ -36,18 +37,11 @@ function face(c,n,edge,color) {
 // Giữ chữ quan trọng đủ lớn khi Discord thu cả bảng về chiều ngang của kênh.
 const W=1200, H=600;
 function backdrop(c,art) {
-  c.fillStyle='#100a20'; c.fillRect(0,0,W,H);
-  c.drawImage(art,0,150,884,378,0,0,W,502);
-  c.fillStyle='#0a061bbd';c.fillRect(0,0,W,502);
-  // Chỉ dùng phần tiêu đề và xúc xắc, loại bỏ số phiên nằm sẵn trên nền.
-  c.drawImage(art,0,56,884,472,202,17,796,425);
-  const vignette=c.createLinearGradient(0,0,W,0);
-  for(const [stop,color] of [[0,'#003861a8'],[.26,'#0d0b28ed'],[.37,'#12092800'],[.63,'#12092800'],[.74,'#1d0825ed'],[1,'#640848a8']])
-    vignette.addColorStop(stop,color);
-  c.fillStyle=vignette;c.fillRect(0,0,W,500);
-  const shade=c.createLinearGradient(0,275,0,449);
-  shade.addColorStop(0,'#0e0a2100');shade.addColorStop(.62,'#0e0a21ef');shade.addColorStop(1,'#0e0a21');
-  c.fillStyle=shade;c.fillRect(0,275,W,225);
+  const g=c.createLinearGradient(0,0,W,0);
+  for(const [stop,color] of [[0,'#07344b'],[.33,'#0a071c'],[.67,'#100a20'],[1,'#460f35']])
+    g.addColorStop(stop,color);
+  c.fillStyle=g;c.fillRect(0,0,W,H);
+  c.drawImage(art,bowl.left,bowl.top);
 }
 function sideCard(c,side,t,won) {
   const tai=side==='tai', x=tai?24:824, center=x+176;
@@ -80,18 +74,22 @@ function middle(c,r,seconds,now,showTimer) {
     text(c,draw?'HOÀN XU':sum+' ĐIỂM',600,365,75,'white','center',false,382);
     return;
   }
+  if(r.phase==='rolling') {
+    text(c,'ĐANG LẮC',600,407,80,gold,'center',true,389);
+    return;
+  }
   if(!showTimer) {
     // Bảng chung dùng đồng hồ chữ để không phải thay tệp ảnh mỗi giây.
-    text(c,'ĐANG MỞ',600,379,82,cyan,'center',true,389);
+    text(c,'ĐANG MỞ',600,407,80,cyan,'center',true,389);
     return;
   }
   const left=r.phase==='open'?Math.max(0,Math.ceil((r.endAt-now)/1000)):seconds;
   const time=String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0');
-  text(c,time,600,368,102,left<=5?gold:'white','center',false,390);
+  text(c,time,600,392,83,left<=5?gold:'white','center',false,390);
   const bar=c.createLinearGradient(418,0,782,0);
   bar.addColorStop(0,cyan);bar.addColorStop(1,pink);
-  box(c,418,434,364,14,7,'#403453');
-  if(left)box(c,418,434,364*Math.min(1,left/seconds),14,7,bar);
+  box(c,418,446,364,14,7,'#403453');
+  if(left)box(c,418,446,364*Math.min(1,left/seconds),14,7,bar);
 }
 function footer(c,s,balance) {
   box(c,0,483,W,117,0,'#09081a');
@@ -113,7 +111,7 @@ function footer(c,s,balance) {
 async function render(s,now=Date.now(),balance) {
   if(!background) {
     fontSetup();
-    background=loadImage(path.join(dir,'tokyo.webp')).catch(e=>{background=null;throw e;});
+    background=bowl.poster().catch(e=>{background=null;throw e;});
   }
   const art=await background, totals=tally(s.round);
   const canvas=createCanvas(W,H), c=canvas.getContext('2d');
@@ -122,6 +120,7 @@ async function render(s,now=Date.now(),balance) {
   const showTimer=balance!=null && (totals.tai.count>0 || totals.xiu.count>0);
   middle(c,s.round,s.config.seconds,now,showTimer);
   footer(c,s,balance);
+  if(s.round.phase==='open' || s.round.phase==='rolling') return bowl.board(canvas,s.round.phase);
   return canvas.encode('webp',90);
 }
 module.exports = { render, dir, face, fontSetup, text };

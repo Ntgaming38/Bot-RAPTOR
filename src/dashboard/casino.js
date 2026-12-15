@@ -17,10 +17,10 @@ async function preview(phase,seconds) {
     game.choose(s,r,'3','tai',200,now);
     game.choose(s,r,'4','xiu',1000,now);
     game.choose(s,r,'5','tai',500,now);
-    if(phase==='result') {
+    if(phase==='result'||phase==='rolling') {
       const dice=[3,5,4];
       game.advance(s,r.endAt,()=>dice.shift(),()=>0); // Giữ kết quả Tài 12 điểm đúng với mẫu.
-      game.advance(s,r.revealAt);
+      if(phase==='result') game.advance(s,r.revealAt);
     }
   }
   return art.render(s,now,phase==='personal'?5000:undefined);
@@ -63,9 +63,8 @@ function mount(app,guard,getClient) {
   }));
   app.get(path+'/preview',guard,route(async(req,res)=>{
     const {phase,seconds}=req.query;
-    if(phase==='rolling') return res.sendFile(board.gif);
-    check(['waiting','open','result','personal'].includes(phase) && game.durations.includes(Number(seconds)),'Mẫu không hợp lệ.');
-    res.type('webp').send(await preview(phase,Number(seconds)));
+    check(['waiting','open','rolling','result','personal'].includes(phase) && game.durations.includes(Number(seconds)),'Mẫu không hợp lệ.');
+    res.type(phase==='result'?'webp':'gif').send(await preview(phase,Number(seconds)));
   }));
   app.post(path,guard,protect,route(async(req,res,guild)=>{
     const member=await manager(req,guild);

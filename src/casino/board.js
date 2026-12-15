@@ -1,9 +1,7 @@
 const { ActionRowBuilder, ButtonBuilder, StringSelectMenuBuilder } = require('discord.js');
-const path=require('node:path');
 const config=require('../config');
 const game=require('./game');
 const art=require('./art');
-const gif=path.join(art.dir,'rolling.gif');
 function row(...buttons) { return new ActionRowBuilder().addComponents(...buttons); }
 function button(id,label,style=2) { return new ButtonBuilder().setCustomId(id).setLabel(label).setStyle(style); }
 function selector(prefix,ref='',side='') {
@@ -57,9 +55,9 @@ async function display(s,now,balance,large=false) {
   if(!large) {
     const rolling=s.round.phase==='rolling';
     const history=s.history.slice(0,10).reverse().map(h=>game.label[h.result]).join(', ');
-    body.files.push({attachment:rolling?gif:await art.render(s,now,balance),
-      name:rolling?'rolling.gif':'raptor.webp',
-      description:'Tài Xỉu · Phiên #'+s.round.id+' · '+status(s,now).replace(/<t:\d+:R>/,'sắp tới')+
+    body.files.push({attachment:await art.render(s,now,balance),
+      name:rolling?'rolling.gif':s.round.phase==='open'?'raptor.gif':'raptor.webp',
+      description:'Tài Xỉu · Phiên #'+s.round.id+(rolling||s.round.phase==='open'?' · Bát úp trên đĩa đang lắc':'')+' · '+status(s,now).replace(/<t:\d+:R>/,'sắp tới')+
         (history?'. Từ cũ đến mới · '+history:'')});
   }
   return body;
@@ -87,4 +85,4 @@ async function payload(s,now=Date.now(),gid) {
 }
 function url(gid,r) { return 'https://discord.com/channels/'+gid+'/'+r.channelId+'/'+r.messageId; }
 
-module.exports={payload,caption,display,tableLink,button,row,url,gif,selector};
+module.exports={payload,caption,display,tableLink,button,row,url,selector};

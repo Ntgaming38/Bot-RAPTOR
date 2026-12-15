@@ -24,7 +24,7 @@ function html() {
     <section class="arena" aria-label="Bàn chơi">
       ${side('tai','Tài','11 – 17')}
       <div class="middle">
-        <div id="art" aria-label="Tài Xỉu Tokyo Neon" role="img"></div>
+        <div id="art" aria-label="Tài Xỉu · Bát úp trên đĩa đang lắc" role="img"></div>
         <div id="faces" hidden></div>
         <div id="clock">--:--</div>
         <div id="phase">Đang tải phiên</div>
