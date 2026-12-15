@@ -13,14 +13,15 @@ const html=`<section id="p-casino" class="card" style="display:none">
 </div>
 <p id="tx-note" class="mut"></p>
 <div id="casino-preview">
-<div class="tx-demo"><p id="tx-hint"></p><img id="tx-image" alt="Bản mẫu bảng Tài Xỉu trên Discord">
+<div class="tx-demo"><b class="tx-title">🎲 Tài Xỉu · Phiên #42</b><p id="tx-hint"></p><img id="tx-image" alt="Bản mẫu bảng Tài Xỉu trên Discord">
 <div id="tx-keys"></div></div>
 <div><h3>Xem trước trong Discord</h3>
-<label for="tx-phase">Trạng thái mẫu</label><select id="tx-phase"><option value="waiting">Chờ chơi</option><option value="open">Đang chọn</option><option value="rolling">Lắc xúc xắc</option><option value="result">Kết quả</option><option value="personal">Bảng cá nhân</option></select>
-<p class="mut">Dữ liệu minh họa. Chọn từ 1 xu đến toàn bộ số dư. Tất tay luôn cần xác nhận.</p>
+<label for="tx-phase">Trạng thái mẫu</label><select id="tx-phase"><option value="waiting">Chưa có người chọn</option><option value="open">Đang chọn</option><option value="rolling">Lắc xúc xắc</option><option value="result">Kết quả</option><option value="personal">Bảng cá nhân</option><option value="large">Chữ lớn</option></select>
+<p class="mut">Bảng mẫu. Các phiên tự chạy liên tục, kể cả khi chưa có người chọn. Sau 4 giây lắc và 6 giây hiện kết quả, bot mở phiên tiếp theo.</p>
 <p><b>Ví ban đầu · 5.000 xu</b></p><p id="tx-income" class="mut"></p>
 <p class="mut">/casino mở bảng cá nhân. /coin nhận thưởng từ 20 tin nhắn và 15 phút voice có bật XP thoại. Xu chỉ dùng trong server.</p>
 <button id="tx-save">Lưu và đăng bảng</button>
+<a id="tx-table" class="btn ghost" href="#" target="_blank" rel="noopener" hidden>Mở bàn lớn ↗</a><p id="tx-domain" class="mut" hidden>Đặt DASHBOARD_URL trong cấu hình bot để hiện nút Mở bàn lớn trên Discord.</p>
 <a id="tx-jump" target="_blank" rel="noopener" hidden>Mở bảng hiện tại ↗</a></div></div>
 </fieldset>
 <div id="tx-admin" hidden><h3>Quà tặng và giveaway</h3>
@@ -40,18 +41,35 @@ function mount($,G,api,toast) {
   const el=k=>$('tx-'+k),val=k=>el(k).value,num=k=>Number(val(k));
   const fmt=n=>n.toLocaleString('vi-VN')+' xu';
   function preview() {
-    const mode=val('phase'),priv=mode==='personal',phase=mode;
+    const phase=val('phase'),large=phase==='large',priv=phase==='personal'||large;
     const url=base+'/preview?phase='+phase+'&seconds='+num('seconds');
-    if(el('image').getAttribute('src')!==url) el('image').src=url;
-    el('hint').textContent=priv?'🪙 5.000 xu · Chỉ bạn nhìn thấy':phase==='rolling'?'Đã khóa lựa chọn':phase==='result'?'3 + 5 + 4 = 12 · Tài thắng':'Chọn số xu rồi xác nhận Tài hoặc Xỉu';
-    const keys=priv?['Chọn số xu ▾','Ví & nhiệm vụ','Điểm danh','Làm mới']:
-      [...(phase==='result'?['Phiên mới']:phase==='rolling'?[]:['Tài','Xỉu']),'Ví của tôi','Top','Luật'];
-    if(!priv && ['open','waiting'].includes(phase)) keys.unshift('Chọn số xu hoặc Tất tay ▾');
-    el('keys').replaceChildren(...keys.map(k=>{const span=document.createElement('span');span.textContent=k;
-      if(k.endsWith('▾')) span.className='tx-select';
-      if(k==='Tài'||k==='Phiên mới') span.className='tx-blue';
-      if(k==='Xỉu') span.className='tx-red';
-      return span;}));
+    el('image').hidden=large;
+    if(!large && el('image').getAttribute('src')!==url) el('image').src=url;
+    const waiting=phase==='waiting',rolling=phase==='rolling',result=phase==='result';
+    const hint=waiting?'Khóa lựa chọn sau '+num('seconds')+' giây':
+      rolling?'Đã khóa lựa chọn · Đang lắc xúc xắc…':result?'3 + 5 + 4 = 12 · Tài thắng':'Khóa lựa chọn sau '+num('seconds')+' giây';
+    el('hint').classList.toggle('tx-big',large);
+    el('hint').textContent=[hint,waiting?'Tài · 0 xu · 0 người':'Tài · 700 xu · 2 người',
+      waiting?'Xỉu · 0 xu · 0 người':'Xỉu · 1.000 xu · 1 người',
+      large?'Lịch sử từ cũ đến mới\nXỉu → Tài → Bộ ba → Xỉu → Xỉu → Tài':'',
+      priv?'Ví của bạn · 5.000 xu\n'+num('plays')+' lượt còn lại · Chỉ bạn nhìn thấy':
+        (waiting||phase==='open'?'Chọn cửa hoặc số xu, rồi xác nhận trong cửa sổ bật lên.':'')].filter(Boolean).join('\n');
+    const links=el('domain').hidden?['Mở bàn lớn ↗']:[];
+    const rows=priv?[[large?'Xem ảnh':'Chữ lớn','Làm mới'],[...links,'Ví & nhiệm vụ','Điểm danh']]:
+      [[...(result||rolling?[]:['Tài','Xỉu']),'Ví của tôi'],[...links,'Chữ lớn','Thống kê','Top','Luật']];
+    if(!result&&!rolling) rows.unshift(['Chọn số xu hoặc Tất tay ▾']);
+    el('keys').replaceChildren(...rows.map(keys=>{
+      const line=document.createElement('div');
+      for(const k of keys) {
+        const span=document.createElement('span');
+        span.textContent=k;
+        if(k.endsWith('▾')) span.className='tx-select';
+        if(k==='Tài') span.className='tx-blue';
+        if(k==='Xỉu') span.className='tx-red';
+        line.append(span);
+      }
+      return line;
+    }));
     el('note').textContent={sticky:'Khi có tin chat mới, bot chuyển bảng xuống cuối kênh tối đa một lần mỗi 30 giây và dọn bảng cũ.',pin:'Bot cần quyền Ghim tin nhắn. Thành viên mở danh sách tin ghim để tìm bảng.',normal:'Bảng giữ nguyên tại tin đã đăng. Dùng /casino để tìm lại.'}[val('placement')];
     const b=num('base');
     el('income').textContent='Lượt 1–4 nhận '+b+' xu, lượt 5–8 nhận '+b/2+' xu, các lượt sau nhận '+b/10+' xu. Tối đa '+fmt(10*b+310)+'/ngày nếu đủ 48 lượt, chuỗi 7 ngày và hai nhiệm vụ.';
@@ -76,7 +94,8 @@ function mount($,G,api,toast) {
     }));
   }
   function link(href) {
-    el('jump').hidden=!href;
+    el('table').hidden=el('jump').hidden=!href;
+    el('table').href='/taixiu/'+G;
     if(href) el('jump').href=href;
   }
   let loaded=false;
@@ -93,6 +112,7 @@ function mount($,G,api,toast) {
       for(const key of ['channelId','destination']) el(key).replaceChildren(new Option('Chọn kênh',''),...d.channels.map(c=>new Option('#'+c.name,c.id)));
       for(const key of ['enabled','placement','channelId','seconds','base','plays']) el(key).value=String(d.config[key]);
       el('destination').value=d.config.channelId;
+      el('domain').hidden=!!d.hasTableLink;
       link(d.link);budget(d);preview();giftPreview();
       el('status').textContent='Thay đổi chỉ áp dụng khi bạn bấm lưu. Hãy đợi phiên đang chơi kết thúc.';
       el('settings').disabled=false;loaded=true;

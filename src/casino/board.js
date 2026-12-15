@@ -1,5 +1,6 @@
-const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, StringSelectMenuBuilder } = require('discord.js');
+const { ActionRowBuilder, ButtonBuilder, StringSelectMenuBuilder } = require('discord.js');
 const path=require('node:path');
+const config=require('../config');
 const game=require('./game');
 const art=require('./art');
 const gif=path.join(art.dir,'rolling.gif');
@@ -9,29 +10,81 @@ function selector(prefix,ref='',side='') {
   const options=game.amounts.map(a=>({label:game.coins(a),value:String(a)}));
   options.push({label:'Nhập số xu',value:'custom'},{label:'Tất tay',value:'all',description:'Dùng toàn bộ số dư sau khi xác nhận'});
   const suffix=ref?':'+ref+':'+side:'';
-  return row(new StringSelectMenuBuilder().setCustomId(prefix+'amount'+suffix).setPlaceholder('🪙 Chọn số xu hoặc Tất tay').addOptions(options));
+  return row(new StringSelectMenuBuilder().setCustomId(prefix+'amount'+suffix).setPlaceholder('Chọn số xu hoặc Tất tay').addOptions(options));
 }
-async function payload(s,now=Date.now(),balance) {
-  const r=s.round, prefix='tx:'+r.id+':', components=[];
-  const rolling=r.phase==='rolling', done=r.phase==='result';
-  const name=rolling?'rolling.gif':'raptor.webp';
-  let content='Chọn số xu rồi xác nhận **Tài** hoặc **Xỉu** trong tin riêng.';
-  const buttons=[];
-  if (done) {
-    content='🎲 **'+r.dice.join(' + ')+' = '+r.dice.reduce((a,b)=>a+b,0)+'**  •  '+
-      (r.result==='draw'?'Bộ ba, đã hoàn xu.':game.label[r.result]+' thắng. Vào **Ví của tôi** để xem kết quả của bạn.');
-    buttons.push(button(prefix+'next','Phiên mới',3));
-  } else if (rolling) content='🔒 Đã khóa lựa chọn · Đang lắc xúc xắc…';
-  else {
-    if(r.phase==='open') content='⏱️ Khóa lựa chọn <t:'+Math.ceil(r.endAt/1000)+':R> · Mỗi người chọn một lần.';
-    components.push(selector(prefix));
-    buttons.push(button(prefix+'tai','Tài',1),button(prefix+'xiu','Xỉu',4));
+// Liên kết dùng chung chỉ chứa ID server. Người chơi đăng nhập bằng Discord.
+function tableLink(gid,cfg=config) {
+  if(!cfg.keepAlive || !cfg.clientId || !cfg.clientSecret || !/^\d{1,20}$/.test(gid)) return null;
+  try {
+    const u=new URL(cfg.dashboardUrl);
+    if(u.protocol!=='https:' || u.username || u.password || u.search || u.hash ||
+        !['/','/dashboard','/dashboard/'].includes(u.pathname)) return null;
+    const href=u.origin+'/taixiu/'+gid;
+    if(href.length>512) return null;
+    return new ButtonBuilder().setLabel('Mở bàn lớn').setStyle(5).setURL(href);
+  } catch { return null; }
+}
+function status(s,now) {
+  const r=s.round;
+  if(r.phase==='result') {
+    const total=r.dice.reduce((a,b)=>a+b,0);
+    return r.dice.join(' + ')+' = '+total+' · '+(r.result==='draw'?'Bộ ba, hoàn xu':game.label[r.result]+' thắng')+
+      (r.nextAt?'\nPhiên tiếp theo <t:'+Math.ceil(r.nextAt/1000)+':R>':'');
   }
-  components.push(row(...buttons,button(prefix+'personal','Ví của tôi'),button(prefix+'rank','Top'),button(prefix+'rules','Luật')));
-  return { content,allowedMentions:{parse:[]},components,
-    embeds:[new EmbedBuilder().setColor(0xaf63fc).setImage('attachment://'+name)],
-    files:[{attachment:rolling?gif:await art.render(s,now,balance),name}] };
+  if(r.phase==='rolling') return 'Đã khóa lựa chọn · Đang lắc xúc xắc…';
+  if(r.phase==='open') return now>=r.endAt?'Đã khóa lựa chọn':'Khóa lựa chọn <t:'+Math.ceil(r.endAt/1000)+':R>';
+  return 'Đang mở phiên…';
+}
+
+// Dùng chữ Discord cho thông tin chính, kể cả khi thành viên ẩn ảnh.
+function summary(s,now,large=false) {
+  const r=s.round, totals=game.tally(r);
+  const lines=['# 🎲 Tài Xỉu · Phiên #'+r.id, (large || r.phase==='result'?'## ':'### ')+status(s,now)];
+  for(const side of ['tai','xiu']) {
+    const {count,total}=totals[side];
+    const title=game.label[side]+' · '+game.coins(total);
+    lines.push(large?'# '+title+'\n## '+count+' người':'**'+title+'** · '+count+' người');
+  }
+  if(large) {
+    const history=s.history.slice(0,10).reverse().map(h=>game.label[h.result]);
+    lines.push('## Lịch sử từ cũ đến mới', '## '+(history.join(' → ')||'Chưa có kết quả'));
+  }
+  return lines.join('\n');
+}
+async function display(s,now,balance,large=false) {
+  // Xóa embed từ bảng 1.0.26 khi sửa tin cũ. Gửi tệp ảnh ngang trực tiếp.
+  const body={content:summary(s,now,large),allowedMentions:{parse:[]},embeds:[],files:[],components:[]};
+  if(!large) {
+    const rolling=s.round.phase==='rolling';
+    const history=s.history.slice(0,10).reverse().map(h=>game.label[h.result]).join(', ');
+    body.files.push({attachment:rolling?gif:await art.render(s,now,balance),
+      name:rolling?'rolling.gif':'raptor.webp',
+      description:'Tài Xỉu · Phiên #'+s.round.id+' · '+status(s,now).replace(/<t:\d+:R>/,'sắp tới')+
+        (history?'. Từ cũ đến mới · '+history:'')});
+  }
+  return body;
+}
+function caption(s,now) {
+  if(s.round.phase!=='open'||now>=s.round.endAt) return summary(s,now);
+  const n=Math.ceil((s.round.endAt-now)/1000);
+  const time=String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
+  return summary(s,now).replace('### Khóa lựa chọn','## ⏱️ '+time+' · Khóa lựa chọn')+
+    '\nChọn cửa hoặc số xu, rồi xác nhận trong cửa sổ bật lên.';
+}
+async function payload(s,now=Date.now(),gid) {
+  const r=s.round, prefix='tx:'+r.id+':';
+  const body=await display(s,now);
+  const actions=[];
+  body.content=caption(s,now);
+  if(r.phase==='open' && now<r.endAt) {
+    body.components.push(selector(prefix));
+    actions.push(button(prefix+'tai','Tài',1),button(prefix+'xiu','Xỉu',4));
+  }
+  const link=tableLink(gid);
+  body.components.push(row(...actions,button(prefix+'personal','Ví của tôi')),
+    row(...[link,button(prefix+'large','Chữ lớn'),button(prefix+'stats','Thống kê'),button(prefix+'rank','Top'),button(prefix+'rules','Luật')].filter(Boolean)));
+  return body;
 }
 function url(gid,r) { return 'https://discord.com/channels/'+gid+'/'+r.channelId+'/'+r.messageId; }
 
-module.exports={payload,button,row,url,gif,selector};
+module.exports={payload,caption,display,tableLink,button,row,url,gif,selector};

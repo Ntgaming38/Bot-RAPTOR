@@ -56,5 +56,6 @@ module.exports = {
   // === DASHBOARD WEB (tùy chỉnh bot trên trình duyệt) ===
   // Lấy ở Discord Developer Portal → General Information → Client Secret (Reset Secret nếu chưa có).
   // Thêm Redirect URL trong portal (OAuth2 → Redirects): https://<domain-render-cua-ban>/dashboard/callback
+  dashboardUrl: (process.env.DASHBOARD_URL || process.env.RENDER_EXTERNAL_URL || '').trim(),
   clientSecret: (process.env.DISCORD_CLIENT_SECRET || '').trim() || null,
 };

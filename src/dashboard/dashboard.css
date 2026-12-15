@@ -205,11 +205,13 @@
 }
 
 #tx-settings{min-width:0;padding:0;margin:0;border:0}
-#casino-preview{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:center;gap:24px;border-top:1px solid var(--line);padding:22px 0}
-.tx-demo{background:#1d1b2b;border-radius:14px;padding:14px;color:#fff;font-size:14px;max-width:456px;box-sizing:border-box;margin:auto}
+#casino-preview{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:center;gap:24px;border-top:1px solid var(--line);padding:22px 0}
+.tx-demo{background:#1d1b2b;border-radius:14px;padding:14px;color:#fff;font-size:16px;width:100%;max-width:620px;box-sizing:border-box;margin:auto}
 .tx-demo img{display:block;width:100%;border-radius:9px}
-#tx-hint{margin:0 0 12px}
-#tx-keys{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.tx-title{font-size:1.5em}
+#tx-hint{margin:6px 0 12px;white-space:pre-line;font-weight:500}
+#tx-hint.tx-big{font-weight:700;font-size:1.34em}
+#tx-keys div{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px;font-size:14px}
 #tx-keys span{background:#39374a;border-radius:6px;padding:6px 11px;font-weight:600}
 #tx-keys .tx-select{flex:1 0 90%;background:#14131e}
 #tx-keys .tx-blue{background:#535bee}

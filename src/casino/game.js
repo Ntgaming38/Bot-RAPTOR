@@ -71,11 +71,18 @@ function collect(s,uid,day,quests) {
   u.balance += total;
   return total;
 }
-function next(s, channelId, messageId) {
+function openRound(s,now) {
+  const r=s.round;
+  r.phase='open';
+  r.endAt=now+s.config.seconds*1000;
+  r.periods=periods(r.endAt);
+  return r;
+}
+function next(s, channelId, messageId, now=Date.now()) {
   check(s.config.enabled, 'Tài Xỉu đang tắt.');
   check(!s.round || s.round.phase === 'result', 'Đã có một phiên đang mở.');
-  s.round = { id:++s.seq, channelId, messageId, phase:'waiting', bets:{}, endAt:0 };
-  return s.round;
+  s.round = { id:++s.seq, channelId, messageId, bets:{} };
+  return openRound(s,now);
 }
 function verify(s, ref) {
   const r = s.round;
@@ -85,7 +92,7 @@ function verify(s, ref) {
 }
 function canChoose(s, ref, now) {
   const r = verify(s,ref);
-  check(r.phase === 'waiting' || (r.phase === 'open' && now < r.endAt), 'Phiên đã khóa lựa chọn.');
+  check(r.phase === 'open' && now < r.endAt, 'Phiên đã khóa lựa chọn.');
   return r;
 }
 function choose(s, ref, uid, side, amount, now) {
@@ -98,15 +105,16 @@ function choose(s, ref, uid, side, amount, now) {
   check(u.plays < s.config.plays, 'Bạn đã dùng hết lượt hôm nay.');
   check(u.balance >= amount, 'Không đủ xu. Dùng /coin để xem số dư và điểm danh mỗi 30 phút.');
   check(Number.isSafeInteger(u.balance+amount),'Số dư vượt độ chính xác lưu trữ.');
-  if (!r.endAt) {
-    r.endAt = now + s.config.seconds * 1000;
-    r.periods = periods(r.endAt);
-    r.phase = 'open';
-  }
   u.balance -= amount;
   u.plays++;
   r.bets[uid] = { amount, side, day };
   return u.balance;
+}
+// Discord và bàn web phải cùng kiểm tra lại ví tại thời điểm xác nhận.
+function confirmChoice(s,ref,uid,side,amount,full,now) {
+  const balance=wallet(s,uid,periods(now).day).balance;
+  check(full===(balance===amount),'Số dư đã thay đổi. Hãy chọn lại số xu.');
+  return choose(s,ref,uid,side,amount,now);
 }
 function outcome(dice) {
   if (dice.every(v => v === dice[0])) return 'draw';
@@ -126,7 +134,15 @@ function creditScore(u, key, period, net) {
 }
 function advance(s, now, die = () => randomInt(1,7)) {
   const r = s.round;
-  if (r?.phase === 'open' && now >= r.endAt) {
+  if(!r || !s.config.enabled) return false;
+  // Chuyển bảng cũ đang chờ thành phiên có đồng hồ. Không tạo phiên cho thời gian bot tắt.
+  if(r.phase==='waiting') {openRound(s,now);return true;}
+  if(r.phase==='result') {
+    if(now<r.nextAt) return false;
+    next(s,r.channelId,r.messageId,now);
+    return true;
+  }
+  if (r.phase === 'open' && now >= r.endAt) {
     // Chốt đúng một kết quả trước khi gửi hoạt ảnh. Khởi động lại vẫn dùng bộ số này.
     r.dice = [die(), die(), die()];
     r.phase = 'rolling';
@@ -135,21 +151,32 @@ function advance(s, now, die = () => randomInt(1,7)) {
   }
   if (r?.phase !== 'rolling' || now < r.revealAt) return false;
   r.phase = 'result';
+  r.nextAt = now+6000;
   r.result = outcome(r.dice);
   for (const [uid,{side,amount}] of Object.entries(r.bets)) {
     const u = s.users[uid];
     const net = r.result === 'draw' ? 0 : side === r.result ? amount : -amount;
     u.balance += amount + net;
     u.last = { id:r.id, net };
+    const recent=u.recent??=[];
+    recent.unshift({id:r.id,side,amount,net,dice:r.dice});
+    if(recent.length>10) recent.pop();
     for (const key of ['week','month']) creditScore(u,key,r.periods[key],net);
   }
   s.history.unshift({ id:r.id, result:r.result, dice:r.dice });
-  s.history.length = Math.min(s.history.length,20);
+  s.history.length = Math.min(s.history.length,50);
   return true;
+}
+function statistics(history) {
+  const counts={tai:0,xiu:0,draw:0};
+  for(const h of history) counts[h.result]++;
+  return Object.entries(counts).map(([side,count])=>({
+    side,count,percent:history.length?Math.round(1000*count/history.length)/10:0,
+  }));
 }
 function ranking(s, key, period) {
   return Object.entries(s.users).filter(([,u]) => u[key]?.period === period)
     .map(([id,u]) => ({ id, net:u[key].net })).sort((a,b) => b.net-a.net).slice(0,5);
 }
 module.exports = { defaults, amounts, label, coins, initial, GameError, check, config, periods, wallet,
-  cooldown, checkInValue, claim, collect, rewards, next, verify, canChoose, choose, outcome, tally, advance, ranking };
+  confirmChoice, cooldown, checkInValue, claim, collect, rewards, next, verify, canChoose, choose, outcome, tally, advance, statistics, ranking };

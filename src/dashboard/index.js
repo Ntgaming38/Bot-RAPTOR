@@ -256,7 +256,11 @@ function mount(app) {
     if (!config.clientSecret) {
       return res.status(500).send('Thiếu DISCORD_CLIENT_SECRET trong env. Lấy ở Discord Developer Portal → General Information → Client Secret.');
     }
+    const table = typeof req.query.table === 'string' && /^\d{1,20}$/.test(req.query.table) ? req.query.table : null;
+    const state = require('node:crypto').randomBytes(24).toString('hex');
+    req.session.oauth = { state, table, expires: Date.now() + 10 * 60_000 };
     const url = 'https://discord.com/oauth2/authorize?client_id=' + config.clientId
+      + '&state=' + state
       + '&response_type=code&redirect_uri=' + encodeURIComponent(redirectUri(req))
       + '&scope=' + encodeURIComponent('identify guilds');
     res.redirect(url);
@@ -265,18 +269,24 @@ function mount(app) {
   app.get('/dashboard/callback', async (req, res) => {
     try {
       if (!req.query.code) return res.redirect('/dashboard');
+      const pending = req.session.oauth;
+      if (!pending || req.query.state !== pending.state || pending.expires < Date.now()) {
+        return res.status(400).send('Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Hãy mở lại liên kết từ Discord.');
+      }
+      delete req.session.oauth;
       const tok = await tokenExchange(req.query.code, req);
       const [me, guilds] = await Promise.all([
         apiGet(tok.access_token, '/users/@me'),
         apiGet(tok.access_token, '/users/@me/guilds'),
       ]);
+      await new Promise((resolve,reject)=>req.session.regenerate(err=>err?reject(err):resolve()));
       req.session.user = {
         id: me.id,
         username: me.username,
         avatar: me.avatar,
         guilds: guilds.filter(canManage).map((g) => ({ id: g.id, name: g.name, icon: g.icon, permissions: String(g.permissions) })),
       };
-      res.redirect('/dashboard');
+      res.redirect(pending.table ? '/taixiu/'+pending.table : '/dashboard');
     } catch (e) {
       console.error('[dashboard] login lỗi:', e?.message);
       res.status(500).send('Đăng nhập thất bại. Kiểm tra CLIENT_SECRET và Redirect URL đã thêm trong Discord Portal chưa.');
@@ -1104,6 +1114,7 @@ function mount(app) {
   });
 
   // Music: xem trạng thái + điều khiển (không lưu setting)
+  require('./table').mount(app, () => client);
   require('./casino').mount(app, guard, () => client);
   require('./music').mount(app, guard, () => client);
 

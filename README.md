@@ -2,18 +2,28 @@
 
 Bot hoàn chỉnh, chạy 24/24, lệnh slash `/`, dễ thêm chức năng mới.
 
-## RAPTOR 1.0.26 · Tài Xỉu Tokyo Neon
+## RAPTOR 1.0.27 · Tài Xỉu Tokyo Neon
+
+**Bảng trong Discord** dùng ảnh ngang và hiển thị số xu, số người cùng thời gian bằng chữ. Bấm Tài, Xỉu hoặc chọn mức xu để mở một cửa sổ. Chọn cửa và nhập số xu rồi nhấn **Gửi** để xác nhận. Thao tác thành công không tạo tin mới dưới bảng. Xem lựa chọn qua **Ví của tôi**, hoặc mở **Chữ lớn** để đọc trong bảng riêng. **Thống kê** hiển thị tỷ lệ của tối đa 50 phiên gần nhất và 10 lượt của riêng bạn kể từ khi cập nhật.
+
+**Bàn lớn** mở trong trình duyệt. Đặt `KEEP_ALIVE=true` và `DASHBOARD_URL=https://bot.example.com` trong cấu hình VPS, thay bằng tên miền HTTPS thật của bot. Cấu hình `CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `SESSION_SECRET` và đăng ký chính xác địa chỉ `https://bot.example.com/dashboard/callback` trong mục OAuth2 của Discord. Khi có `RENDER_EXTERNAL_URL`, bot có thể dùng địa chỉ đó nếu thiếu `DASHBOARD_URL`. Khởi động lại bot. Nút **Mở bàn lớn** xuất hiện trên bảng chung và bảng cá nhân khi đủ cấu hình. Nếu chưa bật web, các nút trong Discord vẫn hoạt động.
+
+Thành viên đăng nhập bằng Discord và cần quyền xem kênh, đọc lịch sử. Trang `/taixiu/<ID server>` dùng chung ví và phiên với Discord. Nhấn biểu tượng bốn góc để vào toàn màn hình nếu trình duyệt hỗ trợ. Khi dùng proxy ngược, cho phép truyền liên tục `text/event-stream` tại `/taixiu/<ID server>/events`. Đếm ngược chạy theo giờ của bot. Khi đổi tab, trình duyệt đọc lại trạng thái lúc bạn trở lại.
+
+![Bàn lớn trên máy tính với dữ liệu mẫu](docs/taixiu-ban-lon.jpg)
+
+### Thiết lập kênh và cách chơi
 
 Trong **Dashboard → Tài Xỉu**, chọn một kênh văn bản, xem thử các trạng thái và bấm **Lưu và đăng bảng**. Hoặc người có quyền Quản lý server dùng `/casino` trong kênh mong muốn để tạo bảng lần đầu. Bot cần quyền xem kênh, đọc lịch sử, gửi tin, nhúng liên kết và đính kèm tệp. Khi bot khởi động, cơ chế đăng ký lệnh tự động của RAPTOR sẽ cập nhật các lệnh đã thay đổi.
 
 - **Bám cuối kênh** chuyển bảng sau khi có tin nhắn của thành viên, tối đa một lần mỗi 30 giây. Bot chỉ dọn tin bảng cũ của chính nó. **Ghim** cần quyền Ghim tin nhắn. **Giữ nguyên vị trí** chỉ sửa tin đã đăng.
 - **`/casino` hoặc Ví của tôi** mở bảng cá nhân. Chọn **Làm mới** để cập nhật. Kênh chung chỉ hiện số người và tổng xu hai bên. Số dư trong ví đã trừ số xu đang chờ kết quả.
-- **Cách chơi**. Chọn số xu rồi xác nhận Tài hoặc Xỉu, hoặc chọn cửa trước. Nhập số nguyên từ 1 đến toàn bộ số dư, không có mức trần cố định. **Tất tay** yêu cầu xác nhận lại nếu số dư thay đổi. Mặc định 20 lượt/ngày và 30 giây từ lựa chọn đầu tiên, mỗi người chỉ được chọn một lần mỗi phiên. Nếu ba viên cùng mặt, bot hoàn xu. Các kết quả khác từ 4–10 là Xỉu, 11–17 là Tài. Thắng nhận lại gốc cộng lãi bằng số đã chọn. Thua mất số đã chọn.
+- **Cách chơi**. Chọn số xu rồi xác nhận Tài hoặc Xỉu, hoặc chọn cửa trước. Nhập số nguyên từ 1 đến toàn bộ số dư, không có mức trần cố định. **Tất tay** yêu cầu xác nhận lại nếu số dư thay đổi. Mặc định 20 lượt/ngày. Phiên tự chạy liên tục với 30 giây chọn, 4 giây lắc và 6 giây xem kết quả. Phiên trống chỉ ghi lịch sử. Mỗi người chỉ được chọn một lần mỗi phiên. Nếu ba viên cùng mặt, bot hoàn xu. Các kết quả khác từ 4–10 là Xỉu, 11–17 là Tài. Thắng nhận lại gốc cộng lãi bằng số đã chọn. Thua mất số đã chọn.
 - **`/diemdanh`** nhận xu mỗi 30 phút. Thời gian chờ độc lập theo người và server, không đặt lại khi sang ngày. Theo mặc định, lượt 1–4 mỗi ngày nhận 100 xu/lượt, 5–8 nhận 50, từ lượt 9 nhận 10. Lượt đầu ngày thêm 10 xu cho mỗi ngày liên tiếp sau ngày đầu tiên, tối đa 60. Có thể đổi mức cơ sở thành 50, 100 hoặc 150 trên Dashboard.
 - **`/coin` → Kiếm xu** nhận 100 xu cho nhiệm vụ 20 tin nhắn và 150 xu cho 15 phút thoại theo tiến độ `/quests`. Voice cần bật cấp độ, XP thoại và đặt XP/phút lớn hơn 0. Kênh AFK và tự tắt nghe không được tính. Mỗi nhiệm vụ trả xu một lần mỗi ngày. Mốc ngày là 00 giờ Việt Nam, tuần bắt đầu thứ Hai.
 - **`/tangcoin nguoi_nhan:@Minh so_xu:500`** và **`/giveaway coin so_xu:500 winners:3 duration:10m`** dành cho người có quyền Quản trị viên. Ngân sách toàn server 10.000 xu/ngày, tối đa 2.000 xu/giải, tối đa 5 giveaway xu đang chạy. Trừ ngân sách khi đăng và trả lại phần chưa phát nếu kết thúc cùng ngày. Mỗi người tham gia miễn phí một lần, trừ người tổ chức. Dùng `/giveaway end` kèm ID tin để kết thúc sớm. Không thể quay lại giải xu. Giveaway thường vẫn dùng `/giveaway start`.
 
-![Bản mẫu bảng cá nhân có số dư ở góc dưới bên trái](docs/taixiu-vi.webp)
+![Bản mẫu bảng cá nhân có số dư ở cạnh dưới](docs/taixiu-vi.webp)
 
 **Cân bằng xu ảo**. Ví khởi đầu 5.000 xu. Theo mặc định, điểm danh 4 lần và làm đủ hai nhiệm vụ được 650 xu/ngày trước thưởng chuỗi. Nếu nhận cả 48 lượt, hai nhiệm vụ và thưởng chuỗi tối đa, tổng là 1.310 xu/ngày. Trong 216 bộ xúc xắc đồng xác suất, Tài và Xỉu mỗi bên có 105 bộ thắng và 6 bộ hoàn xu. Mức lãi kỳ vọng của mỗi lượt là 0. Khi tất tay, xác suất mất toàn bộ số đã đặt trong một phiên là 105/216 (khoảng 48,61%). Xếp hạng chỉ tính lãi lỗ của trò chơi. Xu không chuyển nhượng, mua bán, đổi sang credits hay tiền thật.
 

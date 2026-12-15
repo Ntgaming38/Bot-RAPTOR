@@ -346,6 +346,13 @@ test('Tài Xỉu shows the private wallet, previews giveaway totals and waits fo
   await input('tx-phase','personal');
   assert.match($('tx-image').src,/phase=personal/);
   assert.match($('tx-hint').textContent,/5\.000 xu/);
+  await input('tx-phase','large');
+  assert.equal($('tx-image').hidden,true);
+  assert.match($('tx-hint').textContent,/Lịch sử từ cũ đến mới/);
+  assert.match($('tx-keys').textContent,/Xem ảnh/);
+  await input('tx-phase','waiting');
+  assert.equal($('tx-image').hidden,false);
+  assert.match($('tx-keys').textContent,/Chữ lớn/);
   await input('tx-channelId','99');
   await input('tx-kind','draw');
   await input('tx-destination','99');

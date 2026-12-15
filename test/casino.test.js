@@ -46,18 +46,18 @@ test('216 equally likely outcomes, fair payouts, no history bias',()=>{
   assert.deepEqual(counts,{tai:105,xiu:105,draw:6});
   const s=game.initial();
   for(let i=0;i<20;i++) {
-    const r=game.next(s,'2','3');
+    const r=game.next(s,'2','3',t0);
     game.choose(s,r,'7','tai',10,t0);
     game.choose(s,r,'8','xiu',10,t0);
     dice(s,3,3,3);
   }
   assert.equal(s.users[7].balance,5000);
   assert.equal(s.users[8].balance,5000);
-  const r=game.next(s,'2','3');
+  const r=game.next(s,'2','3',t0+86400000-1);
   assert.throws(()=>game.choose(s,r,'7','tai',10,t0),/hết lượt/);
   game.choose(s,r,'7','tai',10,t0+86400000);
   dice(s,6,5,4);
-  assert.equal(s.history.length,20);
+  assert.equal(s.history.length,21);
   assert.equal(s.users[7].balance,5010);
 });
 test('30 minutes is a rolling cooldown across midnight and restart, also shared across clicks',async t=>{
@@ -86,7 +86,7 @@ test('daily income curve, streak cap and each quest paid only once',()=>{
 });
 test('full wallet and custom stakes, late clicks, restart during roll, exact one settlement',async t=>{
   const open=json(t),db=open();
-  const {round:ref}=await db.update('1',s=>game.next(s,'2','3'));
+  const {round:ref}=await db.update('1',s=>game.next(s,'2','3',t0));
   const bets=await Promise.allSettled(['tai','xiu'].map(side=>db.update('1',s=>game.choose(s,ref,'7',side,5000,t0))));
   assert.equal(bets.filter(b=>b.status==='fulfilled').length,1);
   const s=await db.update('1',s=>game.choose(s,ref,'8','xiu',3219,t0+123));
@@ -101,7 +101,7 @@ test('full wallet and custom stakes, late clicks, restart during roll, exact one
   const result=await restart.update('1',s=>game.advance(s,t0+34001));
   assert.equal(result.users[7].balance,10000);
   assert.equal(result.users[8].balance,1781);
-  assert.equal(game.advance(result,t0+99999),false);
+  assert.equal(game.advance(result,t0+39999),false);
   assert.deepEqual(game.ranking(result,'week',game.periods(t0).week),[{id:'7',net:5000},{id:'8',net:-3219}]);
   assert.deepEqual(game.ranking(result,'month','2027-01'),[]);
   game.next(result,'2','3');
@@ -149,32 +149,41 @@ test('giveaway: unique entries, close on time, release unused budget and resist 
   assert.equal(prizes.payload(result.draws[0]).components.length,0);
 });
 test('Discord board keeps balances private, supports all in and custom modal',async t=>{
-  const s=game.initial(),ref=game.next(s,'2','3');
+  t.mock.method(Date,'now',()=>t0);
+  const s=game.initial(),ref=game.next(s,'2','3',t0);
   game.wallet(s,'7',day).balance=15861;
   const common=await board.payload(s);
   assert.doesNotMatch(common.content,/15.861/);
-  assert.equal(common.components[1].toJSON().components.length,5);
+  assert.deepEqual(common.components.slice(1).map(row=>row.toJSON().components.map(b=>b.label)),
+    [['Tài','Xỉu','Ví của tôi'],['Chữ lớn','Thống kê','Top','Luật']]);
   const options=common.components[0].toJSON().components[0].options;
   assert.deepEqual(options.slice(-2).map(o=>o.value),['custom','all']);
   const personal=await ui.personal(s,'7','1','2',t0);
   assert.match(personal.content,/15\.861 xu/);
-  const confirm=ui.confirmation(s,'7',ref,t0,'all');
-  assert.match(confirm.content,/Tất tay/);
-  assert.equal(s.users[7].balance,15861);
-  const id=confirm.components[0].toJSON().components[0].custom_id;
-  const i={guildId:'1',channelId:'2',user:{id:'7'},message:{id:'3'},customId:id,
-    deferReply:async({flags})=>assert.equal(flags,MessageFlags.Ephemeral),editReply:async body=>body};
   t.mock.method(store,'update',async(gid,fn)=>{fn(s);return s;});
-  t.mock.method(service,'wake',()=>{});
-  const modal=await ui.handle({...i,customId:'tx:1:amount',values:['custom'],showModal:async m=>m.toJSON()});
-  assert.equal(modal.custom_id,'tx:1:input:3:');
   t.mock.method(store,'read',async()=>s);
-  const typed=await ui.handle({...i,customId:modal.custom_id,fields:{getTextInputValue:()=>'1011'}});
-  assert.match(typed.content,/1\.011/);
+  t.mock.method(service,'wake',()=>{});
+  const i={guildId:'1',channelId:'2',user:{id:'7'},message:{id:'3'},customId:'tx:1:amount',
+    showModal:async m=>m.toJSON(),isFromMessage:()=>true};
+  const all=await ui.handle({...i,values:['all']});
+  assert.match(all.components[0].content,/Tất tay/);
+  assert.equal(all.components[2].component.value,'15861');
+  assert.equal(s.users[7].balance,15861);
+  const typed=await ui.handle({...i,values:['custom']});
+  assert.equal(typed.components[2].component.value,undefined);
+  const tai=await ui.handle({...i,customId:'tx:1:tai'});
+  assert.equal(tai.components[1].component.options[0].default,true);
+  let acks=0,notices=[];
+  const submit={...i,customId:all.custom_id,fields:{getTextInputValue:()=>'15861',getStringSelectValues:()=>['tai']},
+    async deferUpdate(){this.deferred=true;acks++;},async followUp(b){notices.push(b);}};
   s.users[7].balance++;
-  assert.match((await ui.handle(i)).content,/thay đổi/);
+  await ui.handle(submit);
+  assert.match(notices[0].content,/thay đổi/);
+  assert.equal(notices[0].flags,MessageFlags.Ephemeral);
   s.users[7].balance--;
-  assert.match((await ui.handle(i)).content,/Còn \*\*0 xu/);
+  await ui.handle(submit);
+  assert.equal(acks,2);
+  assert.equal(notices.length,1); // Thành công không sinh tin nhắn mới.
   assert.equal(s.users[7].balance,0);
   assert.equal(s.round.bets[7].amount,15861);
 });
@@ -233,7 +242,7 @@ test('dashboard reads only settings and budget, checks membership and admin perm
   t.mock.method(store,'read',db.read);
   t.mock.method(store,'update',db.update);
   await db.update('1',s=>{
-    const r=game.next(s,'2','3');
+    const r=game.next(s,'2','3',t0);
     game.choose(s,r,'7','tai',3200,t0);
     game.advance(s,r.endAt);
   });
@@ -268,4 +277,233 @@ test('claim command and wallet button share the same blocking timer and keep rep
   const second=await ui.handle({...i,customId:'coin:daily'});
   assert.match(second.content,/điểm danh lại/);
   assert.equal((await db.read('1')).users[7].balance,5100);
+});
+
+test('wide attachment and text mode show live totals, hide other wallets and clear old embeds',async t=>{
+  const s=game.initial(),r=game.next(s,'2','3',t0);
+  s.history=[{result:'tai'},{result:'xiu'}];
+  game.choose(s,r,'7','tai',1234,t0);
+  game.choose(s,r,'8','xiu',2000,t0);
+  const common=await board.payload(s,t0+1000,'1');
+  assert.deepEqual(common.embeds,[]);
+  const img=await require('@napi-rs/canvas').loadImage(common.files[0].attachment);
+  assert.equal(img.width,1200);assert.equal(img.height,600);
+  assert.match(common.content,/Tài · 1\.234 xu/);
+  assert.match(common.content,/Xỉu · 2\.000 xu/);
+  assert.doesNotMatch(common.content,/3\.766 xu/);
+  assert.match(common.content,/<t:\d+:R>/);
+  t.mock.method(store,'read',async()=>s);
+  const button={customId:'tx:1:large',guildId:'1',channelId:'2',user:{id:'7'},message:{id:'3'},
+    deferReply:async opts=>assert.equal(opts.flags,MessageFlags.Ephemeral),editReply:async body=>body};
+  const large=await ui.handle(button);
+  assert.deepEqual(large.files,[]);
+  assert.match(large.content,/# Tài · 1\.234 xu/);
+  assert.match(large.content,/Xỉu → Tài/);
+  assert.match(large.content,/3\.766 xu/);
+  assert.doesNotMatch(large.content,/3\.000 xu/);
+  let updates=0;
+  const refreshed=await ui.handle({...button,customId:'tx:1:large:3',message:{flags:{has:()=>true}},deferUpdate:async()=>{updates++;}});
+  assert.equal(updates,1);
+  assert.deepEqual(refreshed.attachments,[]);
+  game.advance(s,r.endAt,()=>4);
+  const rolling=await board.payload(s,r.endAt,'1');
+  assert.equal(rolling.files[0].name,'rolling.gif');
+  assert.doesNotMatch(rolling.content,/4 \+ 4/);
+  game.advance(s,r.revealAt);
+  const result=await board.payload(s,r.revealAt,'1');
+  assert.match(result.content,/4 \+ 4 \+ 4 = 12 · Bộ ba/);
+});
+test('web link is HTTPS and contains only the guild ID, never credentials',()=>{
+  const cfg={keepAlive:true,clientId:'123',clientSecret:'private',dashboardUrl:'https://bot.example.org/dashboard/'};
+  assert.equal(board.tableLink('1',cfg).toJSON().url,'https://bot.example.org/taixiu/1');
+  for(const dashboardUrl of ['http://example.com','https://user:secret@host.invalid','javascript:foo','https://bad.invalid/?query']) {
+    assert.equal(board.tableLink('1',{...cfg,dashboardUrl}),null);
+  }
+  assert.equal(board.tableLink('1',{...cfg,keepAlive:false}),null);
+  assert.equal(board.tableLink('1',{...cfg,clientSecret:''}),null);
+});
+test('Discord clock follows the second boundary and a slow edit cannot delay settlement',async t=>{
+  const db=json(t)(),d=discord(),times=[];
+  let now=t0,unblock;
+  const slow=new Promise(resolve=>{unblock=resolve;});
+  d.channel.messages.edit=async()=>slow;
+  const svc=createService({store:db,now:()=>now,render:async()=>{times.push(now);return {};}});
+  await svc.start(d.client);
+  await db.update('1',s=>{const r=game.next(s,'2','3',t0);game.choose(s,r,'7','xiu',200,now);});
+  t.mock.timers.enable({apis:['setTimeout']});
+  const first=svc.tick('1');
+  await new Promise(resolve=>setImmediate(resolve));
+  const calls=t.mock.method(db,'update',db.update);
+  now+=999;
+  t.mock.timers.tick(999);
+  assert.equal(calls.mock.callCount(),0);
+  now+=1;
+  t.mock.timers.tick(1);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(calls.mock.callCount(),0); // Không đọc lại DB mỗi giây
+  now=t0+30000;
+  t.mock.timers.tick(29000);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal((await db.read('1')).round.phase,'rolling');
+  now+=4000;
+  t.mock.timers.tick(4000);
+  await new Promise(resolve=>setImmediate(resolve));
+  const settled=await db.read('1');
+  assert.equal(settled.round.phase,'result');
+  assert.equal(settled.history.length,1);
+  assert.equal(times.length,1);
+  unblock();await first;
+  t.mock.timers.tick(1);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(times,[t0,t0+34000]);
+});
+test('large web table shares the Discord round, rechecks channel access and streams only notifications',async t=>{
+  const table=require('../src/dashboard/table'),policy=require('../src/utils/commandPolicy');
+  const d=discord(),db=json(t)();
+  for(const key of ['read','update','subscribe']) t.mock.method(store,key,db[key]);
+  const wake=t.mock.method(service,'wake',()=>{});
+  let authorized=true,settings={};
+  t.mock.method(policy,'readPolicy',async()=>settings);
+  d.guild.members.cache=new Map();
+  d.guild.members.fetch=async({user:id})=>({id,user:{id,bot:false}});
+  d.channel.permissionsFor=()=>({has:()=>authorized});
+  await db.update('1',s=>game.next(s,'2','3'));
+  const express=require('express'),app=express();
+  app.use(express.json());
+  app.use((req,res,next)=>{if(req.get('X-Test-User'))req.session={user:{id:req.get('X-Test-User')}};next();});
+  table.mount(app,()=>d.client);
+  const server=app.listen(0,'127.0.0.1');
+  t.after(()=>{server.closeAllConnections();server.close();});
+  await require('node:events').once(server,'listening');
+  const url='http://127.0.0.1:'+server.address().port+'/taixiu/1';
+  const headers={'X-Test-User':'7','Content-Type':'application/json','X-Raptor-Action':'casino'};
+  assert.equal((await fetch(url,{redirect:'manual'})).headers.get('location'),'/dashboard/login?table=1');
+  assert.equal((await fetch(url+'/state')).status,401);
+  const get=()=>fetch(url+'/state',{headers});
+  const a=await (await get()).json();
+  assert.equal(a.balance,5000);
+  const opts={method:'POST',headers,body:JSON.stringify({ref:a.ref,action:'choose',uid:'8',amount:5000,side:'tai',full:true})};
+  assert.equal((await fetch(url+'/action',{...opts,headers:{...headers,'Sec-Fetch-Site':'cross-site'}})).status,403);
+  authorized=false;
+  assert.equal((await get()).status,403);
+  assert.equal((await fetch(url+'/action',opts)).status,403);
+  authorized=true;settings={disabledCommands:['casino']};
+  assert.equal((await fetch(url+'/action',opts)).status,403);
+  settings={};
+  const stream=await fetch(url+'/events',{headers});
+  const reader=stream.body.getReader();
+  assert.match(Buffer.from((await reader.read()).value).toString(),/data: ready/);
+  const result=await fetch(url+'/action',opts);
+  assert.equal(result.status,200);
+  assert.equal((await result.json()).balance,0);
+  assert.equal(wake.mock.callCount(),1);
+  assert.equal(Buffer.from((await reader.read()).value).toString(),'data: update\n\n');
+  await reader.cancel();
+  assert.equal((await fetch(url+'/action',opts)).status,409);
+  const state=await db.read('1');
+  assert.equal(state.users[8],undefined);
+  assert.throws(()=>game.choose(state,state.round,'7','tai',1,Date.now()),/đã chọn/);
+  await db.update('1',s=>game.advance(s,s.round.endAt,()=>6));
+  const rolling=await (await get()).json();
+  assert.equal(rolling.result,null);
+  assert.doesNotMatch(JSON.stringify(rolling),/dice|users|bets/);
+});
+
+test('continuous empty rounds keep one message and 50 results without changing wallets or plays',()=>{
+  const s=game.initial();
+  game.claim(s,'7',t0);
+  const before=structuredClone(s.users);
+  game.next(s,'2','3',t0);
+  for(let i=1;i<=55;i++) {
+    const r=s.round;
+    assert.equal(r.id,i);
+    assert.equal(r.messageId,'3');
+    assert.equal(r.endAt,t0+(i-1)*40000+30000);
+    assert.equal(game.advance(s,r.endAt-1),false);
+    const dice=[1,2,3];
+    assert.equal(game.advance(s,r.endAt,()=>dice.shift()),true);
+    assert.equal(game.advance(s,r.endAt+3999),false);
+    assert.equal(game.advance(s,r.endAt+4000),true);
+    assert.equal(s.round.result,'xiu');
+    assert.equal(game.advance(s,r.endAt+9999),false);
+    assert.equal(game.advance(s,r.endAt+10000),true);
+  }
+  assert.equal(s.history.length,50);
+  assert.equal(s.history[0].id,55);
+  assert.deepEqual(s.users,before);
+  assert.deepEqual(game.statistics(s.history)[1],{side:'xiu',count:50,percent:100});
+});
+test('upgrade an idle board, close a stale popup, keep recent results private, no double payout',()=>{
+  const s=game.initial();
+  s.seq=3;s.round={id:3,channelId:'2',messageId:'3',phase:'waiting',bets:{},endAt:0};
+  game.advance(s,t0);
+  const old=s.round;
+  assert.equal(old.endAt,t0+30000);
+  game.choose(s,old,'7','tai',50,t0+29000);
+  assert.equal(old.endAt,t0+30000);
+  dice(s,6,5,4);
+  const latest=structuredClone(s.users['7']);
+  assert.equal(latest.recent[0].net,50);
+  assert.equal(require('../src/dashboard/table').model(s,'8',t0+35000).recent.length,0);
+  game.advance(s,t0+100000);
+  assert.equal(s.round.id,4);
+  assert.throws(()=>game.choose(s,old,'7','tai',50,t0+100000),/chuyển/);
+  assert.deepEqual(s.users['7'],latest);
+  assert.equal(s.history.length,1);
+});
+test('idle clock updates every second without resending images or re-reading storage',async t=>{
+  const db=json(t)(),d=discord();
+  let now=t0;
+  const svc=createService({store:db,now:()=>now,render:async()=>({files:[{name:'fake.webp'}]})});
+  await svc.start(d.client);
+  t.mock.timers.enable({apis:['setTimeout']});
+  await svc.open(d.guild,d.channel,true);
+  const reads=t.mock.method(db,'update',db.update);
+  for(const value of ['00:29','00:28','00:27']) {
+    now+=1000;t.mock.timers.tick(1000);
+    await new Promise(resolve=>setImmediate(resolve));
+    const edit=d.edited.at(-1);
+    assert.equal(edit.id,d.sent[0].id);
+    assert.ok(edit.body.content.includes(value));
+    assert.equal(edit.body.attachments,undefined);
+  }
+  assert.equal(reads.mock.callCount(),0);
+  await svc.configure(d.guild,{...game.defaults,channelId:'2',enabled:false});
+  assert.equal((await db.read('1')).round,null);
+});
+
+test('Discord login returns a non-manager to their table only after state validation',async t=>{
+  const realFetch=global.fetch, config=require('../src/config');
+  const prior={clientId:config.clientId,clientSecret:config.clientSecret};
+  t.after(()=>Object.assign(config,prior));
+  config.clientId='123';config.clientSecret='mock';
+  const files=require('../src/utils/jsonStore');
+  t.mock.method(files,'readJson',()=>({}));
+  t.mock.method(files,'writeJsonAtomic',()=>{});
+  const fake=t.mock.method(global,'fetch',async url=>{
+    if(url.endsWith('/oauth2/token'))return Response.json({access_token:'mock-test'});
+    if(url.endsWith('/users/@me'))return Response.json({id:'7',username:'Member'});
+    if(url.endsWith('/users/@me/guilds'))return Response.json([{id:'1',permissions:'0'}]);
+    throw new Error('Unexpected URL');
+  });
+  const app=require('express')();
+  require('../src/dashboard').mount(app);
+  const server=app.listen(0,'127.0.0.1');
+  t.after(()=>{server.closeAllConnections();server.close();});
+  await require('node:events').once(server,'listening');
+  const base='http://127.0.0.1:'+server.address().port;
+  const get=(path,cookie='')=>realFetch(base+path,{redirect:'manual',headers:{cookie}});
+  const login=await get('/dashboard/login?table=1');
+  const cookie=login.headers.get('set-cookie').split(';')[0];
+  const state=new URL(login.headers.get('location')).searchParams.get('state');
+  assert.ok(state);
+  assert.equal((await get('/dashboard/callback?code=test&state=wrong',cookie)).status,400);
+  assert.equal(fake.mock.callCount(),0);
+  const done=await get('/dashboard/callback?code=test&state='+state,cookie);
+  assert.equal(done.headers.get('location'),'/taixiu/1');
+  const loggedIn=done.headers.get('set-cookie').split(';')[0];
+  assert.notEqual(cookie,loggedIn);
+  assert.equal((await get('/taixiu/1',loggedIn)).status,200);
+  assert.equal((await get('/dashboard/1',loggedIn)).status,302);
+  assert.equal((await get('/dashboard/callback?code=test&state='+state,cookie)).status,400);
 });

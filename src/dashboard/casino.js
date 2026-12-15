@@ -12,7 +12,7 @@ async function preview(phase,seconds) {
   s.config.seconds=seconds;
   s.seq=41;
   s.history=['tai','xiu','xiu','draw','tai','xiu'].map(result=>({result}));
-  const r=game.next(s,'1','2');
+  const r=game.next(s,'1','2',now);
   if(phase!=='waiting') {
     game.choose(s,r,'3','tai',200,now);
     game.choose(s,r,'4','xiu',1000,now);
@@ -57,7 +57,7 @@ function mount(app,guard,getClient) {
       c.permissionsFor(member)?.has([P.ViewChannel,P.SendMessages])).map(({id,name})=>({id,name}));
     const b=prizes.budget(s,game.periods(Date.now()).day);
     const admin=member.permissions.has(P.Administrator);
-    res.json({config:s.config,channels,admin,remaining:prizes.dailyBudget-b.spent,
+    res.json({config:s.config,channels,admin,hasTableLink:!!board.tableLink(guild.id),remaining:prizes.dailyBudget-b.spent,
       link:s.round && channels.some(c=>c.id===s.round.channelId)?board.url(guild.id,s.round):null,
       activity:admin?b.transactions.slice(-6).reverse():[]});
   }));

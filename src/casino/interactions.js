@@ -1,9 +1,10 @@
-const { MessageFlags, PermissionFlagsBits:P, ModalBuilder, TextInputBuilder, TextInputStyle }=require('discord.js');
+const { MessageFlags, PermissionFlagsBits:P, ModalBuilder, TextInputBuilder, TextInputStyle,
+  LabelBuilder, TextDisplayBuilder, StringSelectMenuBuilder }=require('discord.js');
 const {store}=require('./store');
 const {service}=require('./service');
 const game=require('./game');
 const {check,coins}=game;
-const {row,button,url,selector,payload}=require('./board');
+const {row,button,url,selector,display,tableLink}=require('./board');
 const prizes=require('./prizes');
 const quests=require('../utils/quests');
 const signed=n=>(n>0?'+':'')+coins(n);
@@ -58,85 +59,123 @@ function info(s,action) {
     });
     return {content:sections.join('\n\n')+'\n\nChỉ tính lãi/lỗ từ các phiên đã kết thúc.'};
   }
-  const history=s.history.map(h=>'#'+h.id+' · '+h.dice.join(' + ')+' → '+game.label[h.result]).join('\n');
-  return {content:'🎲 **Luật Tài Xỉu**\nChọn số xu rồi bấm Tài hoặc Xỉu trong '+s.config.seconds+' giây. Mỗi người chọn một lần, không đổi sau khi xác nhận.\n'+
+  const history=s.history.slice(0,20).map(h=>'#'+h.id+' · '+h.dice.join(' + ')+' → '+game.label[h.result]).join('\n');
+  return {content:'🎲 **Luật Tài Xỉu**\nChọn số xu rồi bấm Tài hoặc Xỉu trong '+s.config.seconds+' giây. Phiên tự chạy cả khi không có người chơi. Mỗi người chọn một lần.\n'+
     'Xỉu 4–10 điểm · Tài 11–17 điểm. Ba viên giống nhau hoàn xu cho cả hai bên. Thắng nhận lại gốc và lãi bằng số xu đã chọn, thua mất số đó.\n'+
     'Mỗi ngày tối đa '+s.config.plays+' lượt. Có thể chọn từ 1 xu đến toàn bộ số dư. Xu ảo riêng từng server, không chuyển nhượng hay quy đổi. Dùng /diemdanh mỗi 30 phút.\n\n**Lịch sử gần nhất**\n'+(history||'Chưa có kết quả.')};
 }
 // Các nút xác nhận riêng gắn với đúng phiên, tin nhắn gốc và số xu đã hiển thị.
-async function personal(s,uid,gid,channelId,now) {
-  const r=s.round,u=game.wallet(s,uid,game.periods(now).day);
+async function personal(s,uid,gid,channelId,now,large=false) {
+  const r=s.round, u=game.wallet(s,uid,game.periods(now).day);
   const prefix='tx:'+r.id+':', suffix=':'+r.messageId;
-  const body=await payload(s,now,u.balance);
-  const playing=r.phase==='waiting'||r.phase==='open' && now<r.endAt;
-  const stake=playing||r.phase==='rolling'?r.bets[uid]:null;
-  body.content='🪙 **'+game.coins(u.balance)+'** · '+Math.max(0,s.config.plays-u.plays)+' lượt còn lại · [Bảng chung]('+url(gid,r)+')'+
-    (stake?'\nĐã chọn **'+game.label[stake.side]+'** · '+coins(stake.amount):'')+
-    (u.last?'\nKết quả #'+u.last.id+' · '+signed(u.last.net):'')+
-    '\n'+(channelId!==r.channelId?'Mở bảng chung để chơi trong kênh <#'+r.channelId+'>.':
-      stake && playing?'Khóa lựa chọn <t:'+Math.ceil(r.endAt/1000)+':R>':body.content);
-  body.components=[];
-  if(channelId===r.channelId && playing && !stake && u.plays<s.config.plays) body.components.push(selector(prefix,r.messageId));
-  const buttons=[button('coin:view','Ví & nhiệm vụ'),button('coin:daily','Điểm danh',3)];
+  const body=await display(s,now,u.balance,large);
+  const playing=r.phase==='open' && now<r.endAt;
+  const stake=r.phase!=='result' && r.bets[uid];
+  const left=Math.max(0,s.config.plays-u.plays);
+  const personalLines=[
+    (large?'# ':'## ')+'🪙 Ví của bạn · '+coins(u.balance),
+    left+' lượt còn lại · [Bảng chung]('+url(gid,r)+')',
+    stake?'Đã chọn **'+game.label[stake.side]+'** · '+coins(stake.amount):'',
+    u.last?'Kết quả #'+u.last.id+' · '+signed(u.last.net):'',
+    channelId!==r.channelId?'Mở bảng chung để chơi trong kênh <#'+r.channelId+'>.':'',
+  ];
+  body.content+='\n'+personalLines.filter(Boolean).join('\n');
   if(channelId===r.channelId) {
-    buttons.push(button(prefix+'personal'+suffix,'Làm mới'));
-    if(r.phase==='result') buttons.push(button(prefix+'next'+suffix,'Phiên mới',1));
+    if(playing && !stake && left) body.components.push(selector(prefix,r.messageId));
+    const views=[
+      button(prefix+(large?'personal':'large')+suffix,large?'Xem ảnh':'Chữ lớn'),
+      button(prefix+(large?'large':'personal')+suffix,'Làm mới'),
+    ];
+    body.components.push(row(...views));
   }
-  body.components.push(row(...buttons));
+  body.components.push(row(...[tableLink(gid),button('coin:view','Ví & nhiệm vụ'),button('coin:daily','Điểm danh',3)].filter(Boolean)));
   return body;
 }
-function confirmation(s,uid,ref,now,value,side) {
-  const r=game.canChoose(s,ref,now);
-  const u=game.wallet(s,uid,game.periods(now).day);
+// Đặt xu ngay trong một modal. Không tạo chuỗi tin riêng dưới bảng trên điện thoại.
+async function showChoice(i,id,action,original,side) {
+  const s=await store.read(i.guildId), now=Date.now();
+  const r=game.canChoose(s,{id:Number(id),channelId:i.channelId,messageId:original||i.message.id},now);
+  const uid=i.user.id,u=game.wallet(s,uid,game.periods(now).day);
   check(!r.bets[uid],'Bạn đã chọn trong phiên này.');
   check(u.plays<s.config.plays,'Bạn đã dùng hết lượt hôm nay.');
-  const all=value==='all', amount=all?u.balance:Number(value);
-  check(u.balance>0 && amount<=u.balance,'Không đủ xu. Dùng /diemdanh để nhận thêm xu.');
-  check(Number.isSafeInteger(amount) && amount>0,'Nhập số xu nguyên dương.');
-  const full=amount===u.balance;
-  const sides=side?[side]:['tai','xiu'];
-  const buttons=sides.map(choice=>button(['tx',ref.id,'buy',ref.messageId,choice,amount,Number(full)].join(':'),
-    'Xác nhận '+game.label[choice],choice==='tai'?1:4));
-  return {content:'🪙 Số dư **'+coins(u.balance)+'** · Phiên #'+ref.id+'\n'+
-    (full?'⚠️ **Tất tay** · Nếu thua, ví sẽ còn 0 xu.\n':'')+
-    'Bạn sẽ đặt **'+coins(amount)+'**. Bấm xác nhận để trừ xu hoặc đóng tin này để hủy.',
-    components:[row(...buttons)]};
+  check(u.balance>0,'Ví đã hết xu. Dùng /diemdanh để nhận thêm.');
+  const picked=action==='amount'?side:action;
+  const value=action==='amount'?i.values?.[0]:'custom';
+  const select=new StringSelectMenuBuilder().setCustomId('side').setPlaceholder('Chọn Tài hoặc Xỉu')
+    .setRequired(true).addOptions(['tai','xiu'].map(k=>({label:game.label[k],value:k,default:k===picked})));
+  const input=new TextInputBuilder().setCustomId('amount').setStyle(TextInputStyle.Short)
+    .setMaxLength(16).setRequired(true).setPlaceholder('Ví dụ 500');
+  if(value==='all') input.setValue(String(u.balance));
+  else if(game.amounts.includes(Number(value))) input.setValue(value);
+  const view=original && i.message.flags?.has(MessageFlags.Ephemeral)
+    ? (i.message.attachments?.size?'personal':'large'):'public';
+  const modal=new ModalBuilder().setTitle('Xác nhận · Phiên #'+id)
+    .setCustomId(['tx',id,'confirm',r.messageId,u.balance,view].join(':'))
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent('**Ví của bạn · '+coins(u.balance)+'**\n'+
+      (value==='all'?'⚠️ Tất tay. Nếu thua, số dư sẽ về 0.':'Chọn toàn bộ số dư là tất tay.')+
+      '\nBấm Gửi để xác nhận một lần. Xem lại trong **Ví của tôi**.'))
+    .addLabelComponents(new LabelBuilder().setLabel('Cửa đã chọn').setStringSelectMenuComponent(select),
+      new LabelBuilder().setLabel('Số xu').setDescription('Nhập số nguyên, không kèm dấu phân cách.').setTextInputComponent(input));
+  return i.showModal(modal);
+}
+async function submitChoice(i,id,original,balance,view) {
+  check(i.isFromMessage?.(),'Vui lòng mở lại bảng trong kênh.');
+  await i.deferUpdate();
+  const ref={id:Number(id),channelId:i.channelId,messageId:original};
+  const raw=i.fields.getTextInputValue('amount').trim();
+  check(/^\d{1,16}$/.test(raw),'Nhập số xu nguyên dương, không kèm dấu phân cách.');
+  const side=i.fields.getStringSelectValues('side')[0],amount=Number(raw);
+  check(amount<=Number(balance),'Số xu vượt quá số dư khi mở bảng.');
+  const s=await store.update(i.guildId,state=>{
+    game.confirmChoice(state,ref,i.user.id,side,amount,amount===Number(balance),Date.now());
+  });
+  service.wake(i.guildId);
+  // Chỉ sửa phản hồi riêng của người chơi. Bảng công khai do service làm mới.
+  if(view!=='public' && i.message?.flags?.has(MessageFlags.Ephemeral)) {
+    const data=await personal(s,i.user.id,i.guildId,i.channelId,Date.now(),view==='large');
+    await i.editReply({...data,attachments:[]});
+  }
+}
+async function choice(i,parts) {
+  const [,id,action,original,value,view]=parts;
+  try {
+    if(action==='confirm') return await submitChoice(i,id,original,value,view);
+    return await showChoice(i,id,action,original,value);
+  } catch(e) {
+    if(!(e instanceof game.GameError)) console.warn('[casino modal]',e.message);
+    const body={content:e instanceof game.GameError?e.message:'Không thể xác nhận. Hãy kiểm tra Ví của tôi.',
+      flags:MessageFlags.Ephemeral,allowedMentions:{parse:[]}};
+    if(i.deferred) {
+      const notice=await i.followUp(body);
+      // Sau deferUpdate, deleteReply() có thể xóa bảng gốc. Chỉ dọn đúng tin lỗi.
+      if(notice?.id) setTimeout(()=>i.webhook.deleteMessage(notice.id).catch(()=>{}),6500).unref();
+    } else {
+      await i.reply(body);
+      setTimeout(()=>i.deleteReply().catch(()=>{}),6500).unref();
+    }
+  }
 }
 async function play(i) {
   const gid=i.guildId,uid=i.user.id;
-  const [,id,action,original,side,amount,full]=i.customId.split(':');
+  const [,id,action,original]=i.customId.split(':');
   const ref={id:Number(id),channelId:i.channelId,messageId:original||i.message.id};
-  if(action==='next') {
-    await store.update(gid,s=>{
-      check(game.verify(s,ref).phase==='result','Phiên chưa kết thúc.');
-      game.next(s,ref.channelId,ref.messageId);
-    });
-    service.wake(gid);
-    return {content:'Đã mở phiên mới. Chọn số xu để chơi.'};
-  }
-  if(action==='buy') {
-    const s=await store.update(gid,state=>{
-      const balance=game.wallet(state,uid,game.periods(Date.now()).day).balance;
-      check((full==='1')===(balance===Number(amount)),'Số dư đã thay đổi. Hãy chọn lại số xu.');
-      game.choose(state,ref,uid,side,Number(amount),Date.now());
-    });
-    service.wake(gid,500);
-    return {content:'✅ Phiên #'+id+' · **'+game.label[side]+'** · '+coins(Number(amount))+'. Còn **'+coins(s.users[uid].balance)+'**.'};
-  }
+  if(action==='next') return {content:'Bảng sẽ tự mở phiên tiếp theo.'};
   const s=await store.read(gid);
-  if(action==='personal' && s.round?.channelId===i.channelId) return personal(s,uid,gid,i.channelId,Date.now());
-  game.verify(s,ref);
-  if(action==='rank'||action==='rules') return info(s,action);
-  if(action==='tai'||action==='xiu') {
-    const r=game.canChoose(s,ref,Date.now());
-    check(!r.bets[uid],'Bạn đã chọn trong phiên này.');
-    const u=game.wallet(s,uid,game.periods(Date.now()).day);
-    return {content:'🪙 **'+coins(u.balance)+'** · Chọn số xu cho cửa **'+game.label[action]+'**.',
-      components:[selector('tx:'+id+':',ref.messageId,action)]};
+  if((action==='personal'||action==='large') && s.config.enabled && s.round?.channelId===i.channelId) {
+    return personal(s,uid,gid,i.channelId,Date.now(),action==='large');
   }
-  const value=action==='input'?i.fields.getTextInputValue('amount').trim():i.values?.[0];
-  check((action==='amount' && value==='all') || /^\d{1,16}$/.test(value),'Nhập số xu nguyên dương, không kèm dấu phân cách.');
-  return confirmation(s,uid,ref,Date.now(),value,side);
+  game.verify(s,ref);
+  if(action==='stats') {
+    const rates=game.statistics(s.history).map(({side,count,percent})=>
+      '**'+game.label[side]+'** · '+count+' lần ('+percent+'%)');
+    const recent=(s.users[uid]?.recent||[]).map(h=>
+      '#'+h.id+' · '+game.label[h.side]+' '+coins(h.amount)+' · '+h.dice.join(' + ')+' → **'+signed(h.net)+'**');
+    return {content:['## Thống kê · '+s.history.length+' phiên gần nhất',...rates,
+      'Các phiên độc lập. Lịch sử không dự đoán kết quả tiếp theo.',
+      '## Lịch sử của bạn',...(recent.length?recent:['Chưa có lượt chơi.'])].join('\n')};
+  }
+  if(action==='rank'||action==='rules') return info(s,action);
+  throw new game.GameError('Nút đã cũ. Vui lòng dùng bảng hiện tại.');
 }
 async function run(i,name) {
   check(i.guildId && !i.user.bot,'Dùng lệnh trong server Discord.');
@@ -158,14 +197,9 @@ async function run(i,name) {
   return play(i);
 }
 async function handle(i,name) {
-  if(!name && i.customId.split(':')[2]==='amount' && i.values?.[0]==='custom') {
-    const [,id,,original,side]=i.customId.split(':');
-    const input=new TextInputBuilder().setCustomId('amount').setLabel('Số xu nguyên dương').setStyle(TextInputStyle.Short)
-      .setMaxLength(16).setRequired(true).setPlaceholder('Ví dụ 1250');
-    return i.showModal(new ModalBuilder().setTitle('Nhập số xu').addComponents(row(input))
-      .setCustomId(['tx',id,'input',original||i.message.id,side||''].join(':')));
-  }
-  const refresh=!name && i.customId.includes(':personal:') && i.message?.flags?.has(MessageFlags.Ephemeral);
+  const parts=!name && i.customId.split(':');
+  if(parts && parts[0]==='tx' && ['tai','xiu','amount','confirm'].includes(parts[2])) return choice(i,parts);
+  const refresh=!name && /^tx:\d+:(personal|large):/.test(i.customId) && i.message?.flags?.has(MessageFlags.Ephemeral);
   if(refresh) await i.deferUpdate();
   else await i.deferReply({flags:MessageFlags.Ephemeral});
   let response;
@@ -177,4 +211,4 @@ async function handle(i,name) {
   if(refresh && !response.files) return i.followUp({...response,flags:MessageFlags.Ephemeral});
   return i.editReply({...response,...(refresh?{attachments:[]}:{}),allowedMentions:{parse:[]}});
 }
-module.exports={handle,walletView,info,confirmation,personal};
+module.exports={handle,walletView,info,personal};

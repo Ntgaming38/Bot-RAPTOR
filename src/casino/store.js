@@ -20,7 +20,23 @@ function createStore(dir = path.join(__dirname,'../../data/casino'), database = 
     if (!database.isMongo()) return readFile(gid);
     return await collection().findOne({ _id:gid }) || initial();
   }
-  const jobs = new Map();
+  const jobs = new Map(), listeners=new Map();
+  function subscribe(gid,fn) {
+    if(!listeners.has(gid)) listeners.set(gid,new Set());
+    const group=listeners.get(gid);
+    group.add(fn);
+    return ()=>{
+      group.delete(fn);
+      if(!group.size && listeners.get(gid)===group) listeners.delete(gid);
+    };
+  }
+  function changed(gid,s) {
+    // Chỉ báo có thay đổi sau khi đã lưu thành công. Không đẩy dữ liệu ví ra luồng chung.
+    for(const notify of listeners.get(gid)||[]) {
+      try { notify(); } catch(e) { console.warn('[casino stream]',e.message); }
+    }
+    return s;
+  }
   function update(gid, mutate) {
     const job = (jobs.get(gid) || Promise.resolve()).catch(() => {}).then(() => commit(gid,mutate));
     jobs.set(gid,job);
@@ -36,11 +52,11 @@ function createStore(dir = path.join(__dirname,'../../data/casino'), database = 
       if (database.isMongo()) {
         try {
           const write = await collection().replaceOne({ _id:gid, version }, { ...s, _id:gid }, { upsert:version===0 });
-          if (write.matchedCount || write.upsertedCount) return s;
+          if (write.matchedCount || write.upsertedCount) return changed(gid,s);
         } catch(e) { if (e.code !== 11000) throw e; }
       } else if (readFile(gid).version === version) {
         writeJsonAtomic(file(gid),s);
-        return s;
+        return changed(gid,s);
       }
     }
     throw new Error('casino write conflict');
@@ -53,7 +69,7 @@ function createStore(dir = path.join(__dirname,'../../data/casino'), database = 
     if (!fs.existsSync(dir)) return [];
     return fs.readdirSync(dir).filter(f=>/^\d+\.json$/.test(f)).map(f=>f.slice(0,-5));
   }
-  return { read, update, active };
+  return { read, update, active, subscribe };
 }
 
 module.exports = { createStore, store:createStore() };

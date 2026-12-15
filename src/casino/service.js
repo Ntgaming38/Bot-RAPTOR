@@ -5,7 +5,7 @@ const board=require('./board');
 const prizes=require('./prizes');
 const {store:defaultStore}=require('./store');
 const warn=e=>console.warn('[casino]',e.message);
-const active=r=>r && ['open','rolling'].includes(r.phase);
+const active=r=>r && (r.phase==='rolling' || (r.phase==='open' && Object.keys(r.bets).length>0));
 function checkChannel(channel,pin) {
   check(channel?.type===ChannelType.GuildText,'Chọn kênh văn bản của server.');
   const p=channel.permissionsFor(channel.guild.members.me);
@@ -40,36 +40,78 @@ function createService({store=defaultStore,now=Date.now,render=board.payload}={}
       moves.delete(gid);
     }
   }
-  function wake(gid,delay=0) {
+  function wake(gid,delay=0,snapshot=null) {
     const old=timers.get(gid);
-    if(old && old.at<=now()+delay) return;
+    if(old && old.at<=now()+delay) {
+      if(!snapshot) old.snapshot=null;
+      return;
+    }
     clearTimeout(old?.timer);
     const timer=setTimeout(()=>{
       timers.delete(gid);
-      tick(gid).catch(e=>{warn(e);wake(gid,10000);});
+      tick(gid,job.snapshot).catch(e=>{warn(e);wake(gid,10000);});
     },Math.max(0,delay));
     timer.unref();
-    timers.set(gid,{timer,at:now()+delay});
+    const job={timer,at:now()+delay,snapshot};
+    timers.set(gid,job);
   }
-  function plan(gid,r) {
-    if(r?.phase==='open') wake(gid,Math.min(5000,r.endAt-now()));
+  function plan(gid,s) {
+    const r=s.round;
+    if(r?.phase==='open') {
+      const left=r.endAt-now();
+      // Căn theo mốc khóa phiên, không cộng dồn độ trễ mỗi lần gửi ảnh.
+      const delay=Math.min(left,left%1000 || 1000);
+      const snapshot=delay<left?{round:r,history:s.history,config:s.config}:null;
+      wake(gid,delay,snapshot);
+    }
     if(r?.phase==='rolling') wake(gid,r.revealAt-now());
+    if(r?.phase==='result') wake(gid,(r.nextAt||0)-now());
   }
-  function tick(gid) {
-    return serial(gid,async()=>{
-      const s=await store.update(gid,state=>game.advance(state,now()));
-      remember(gid,s);
-      const r=s.round;
-      if(!r) return;
-      plan(gid,r);
-      const channel=client?.guilds.cache.get(gid)?.channels.cache.get(r.channelId);
-      if(!channel) return;
-      try { await channel.messages.edit(r.messageId,{...await render(s,now()),attachments:[]}); }
-      catch(e) {
-        // Một tin bị xóa không được cản quyết toán. /casino có thể khôi phục bảng.
-        if(e.code!==10008 && e.code!==50013 && e.code!==10003) throw e;
+  const editing=new Map(), idleImages=new Map(), unavailable=new Map();
+  async function tick(gid,snapshot=null) {
+    // Tiến trình khóa phiên và trả xu độc lập với hàng đợi HTTP của Discord.
+    // Các nhịp đếm giữa phiên dùng dữ liệu công khai đã đọc. Khi có lượt chọn
+    // hoặc đổi pha phải đọc lại bản ghi để kiểm tra thời điểm khóa và trả xu.
+    const s=snapshot && now()<snapshot.round.endAt?snapshot:
+      await store.update(gid,state=>game.advance(state,now()));
+    remember(gid,s);
+    const r=s.round;
+    if(!r) {idleImages.delete(gid);unavailable.delete(gid);return;}
+    plan(gid,s);
+    const channel=client?.guilds.cache.get(gid)?.channels.cache.get(r.channelId);
+    if(!channel) return;
+    const blocked=unavailable.get(gid);
+    if(blocked?.id===r.messageId && blocked.until>now()) return;
+    unavailable.delete(gid);
+    const pending=editing.get(gid);
+    if(pending) {
+      // Không xếp hàng các khung hình cũ. Đọc lại phiên mới nhất khi Discord sẵn sàng.
+      pending.refresh=true;
+      return;
+    }
+    const job={refresh:false};
+    editing.set(gid,job);
+    try {
+      const empty=r.phase==='open' && !Object.keys(r.bets).length;
+      const key=r.messageId+':'+r.id;
+      if(empty && idleImages.get(gid)===key) {
+        await channel.messages.edit(r.messageId,{content:board.caption(s,now()),allowedMentions:{parse:[]}});
+      } else {
+        const payload=await render(s,now(),gid);
+        if(!job.refresh) {
+          await channel.messages.edit(r.messageId,{...payload,attachments:[]});
+          if(empty) idleImages.set(gid,key);
+          else idleImages.delete(gid);
+        }
       }
-    });
+    } catch(e) {
+      if(![10008,50013,10003,50001].includes(e.code)) throw e;
+      // Dừng gửi mỗi giây nếu bảng đã bị xóa hoặc bot mất quyền.
+      unavailable.set(gid,{id:r.messageId,until:e.code===10008?Infinity:now()+60000});
+    } finally {
+      editing.delete(gid);
+      if(job.refresh) wake(gid);
+    }
   }
   // Gửi trước, chuyển con trỏ bằng một lần ghi rồi mới dọn tin cũ của bot.
   async function replace(guild,s,channel,cfg,reset) {
@@ -78,21 +120,22 @@ function createService({store=defaultStore,now=Date.now,render=board.payload}={}
     if(cfg.enabled) {
       check(channel?.guild.id===gid,'Kênh không thuộc server.');
       checkChannel(channel,cfg.placement==='pin');
-      if(!preview.round) game.next(preview,channel.id,'');
+      if(!preview.round) game.next(preview,channel.id,'',now());
     }
     let message, saved;
     try {
       if(cfg.enabled) {
-        message=await channel.send({...await render(preview,now()),flags:MessageFlags.SuppressNotifications});
+        message=await channel.send({...await render(preview,now(),gid),flags:MessageFlags.SuppressNotifications});
         if(cfg.placement==='pin') await message.pin();
       }
       saved=await store.update(gid,state=>{
         check(s.seq===state.seq && state.round?.messageId===old?.messageId &&
           state.round?.phase===old?.phase,'Bảng vừa thay đổi, vui lòng thử lại.');
+        if(reset) check(!active(state.round),'Đã có người chọn xu. Hãy chờ phiên kết thúc.');
         state.config=cfg;
         if(reset) state.round=null;
         if(cfg.enabled) {
-          if(!state.round) game.next(state,channel.id,message.id);
+          if(!state.round) game.next(state,channel.id,message.id,now());
           state.round.messageId=message.id;
         }
       });
@@ -100,9 +143,15 @@ function createService({store=defaultStore,now=Date.now,render=board.payload}={}
       if(message) await message.delete().catch(warn);
       throw e;
     }
+    unavailable.delete(gid);
     remember(gid,saved);
     if(sticky.has(gid)) sticky.get(gid).last=now();
-    plan(gid,saved.round);
+    clearTimeout(timers.get(gid)?.timer);
+    timers.delete(gid);
+    if(saved.round?.phase==='open' && !Object.keys(saved.round.bets).length)
+      idleImages.set(gid,saved.round.messageId+':'+saved.round.id);
+    else idleImages.delete(gid);
+    plan(gid,saved);
     if(old) await remove(guild.channels.cache.get(old.channelId),old.messageId).catch(warn);
     return saved;
   }

@@ -4,6 +4,13 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.27 — 2026-12-15 · Bàn Tài Xỉu lớn, chạy liên tục
+
+- **Hiển thị.** Ảnh gần vuông bị thu nhỏ, từng bước đặt xu sinh thêm tin riêng làm trôi bảng. Đổi sang ảnh ngang 2:1 và chữ Discord. Thêm Chữ lớn, dùng một cửa sổ để chọn và xác nhận. Không gửi thêm tin khi đặt thành công từ bảng chung.
+- **Tự mở phiên.** Bot đếm ngay khi đăng bảng, ghi cả kết quả phiên trống và mở phiên tiếp theo sau 6 giây xem kết quả. Bảng cũ tự chuyển khi khởi động. Đặt lịch cập nhật theo giây, bỏ khung hình trễ và giữ ảnh khi chưa có ai chọn. Discord phản hồi chậm không chặn trả xu.
+- **Bàn lớn.** Bật nút Mở bàn lớn bằng `DASHBOARD_URL` trên VPS có Dashboard. Trang web cho thành viên dùng đăng nhập Discord, kiểm tra quyền kênh và dùng chung logic xác nhận với bot. Đồng hồ chạy theo mốc khóa, dữ liệu mới cập nhật qua SSE. Thống kê 50 phiên và lưu riêng 10 lượt gần nhất.
+- **Kiểm chứng.** Chạy `npm test`. Kiểm tra nhiều phiên trống, di chuyển bảng khi có người chọn, cập nhật chậm, trả thưởng một lần, chọn đồng thời từ hai giao diện, quyền kênh và dữ liệu riêng tư. Kiểm tra trình duyệt máy tính và điện thoại với dữ liệu mẫu.
+
 ## 1.0.26 — 2026-12-15 · Tài Xỉu Tokyo Neon và ví xu ảo
 
 - **Bảng chơi.** Mỗi server có một bảng chung với ba chế độ hiển thị. Mở `/casino` hoặc **Ví của tôi** để xem riêng số dư, số lượt và kết quả. Chọn số xu bất kỳ hoặc **Tất tay** rồi xác nhận. Không đặt trần tiền cược ngoài số xu đang có. Mỗi người chỉ chọn một lần trong phiên.
