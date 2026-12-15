@@ -73,7 +73,9 @@ function mount() {
   const base=location.pathname.replace(/\/$/,'');
   let state,deadline=0,connected=false,busy=false,fetching=false,queued=false;
   let pending,timer,stream,previousSecond,historyKey,visiblePhase,expiredRound;
-  const remaining=()=>state?.phase==='open'?Math.max(0,deadline-performance.now()):(state?.seconds||0)*1000;
+  let resync=false;
+  const target=d=>d.phase==='rolling'?d.revealAt:d.phase==='result'?d.nextAt:d.endAt;
+  const remaining=()=>Math.max(0,deadline-performance.now());
   const available=()=>connected && !busy && state && !state.choice && state.left>0 &&
     state.phase==='open' && remaining()>0;
   const val=()=>$('amount').valueAsNumber;
@@ -101,7 +103,11 @@ function mount() {
         $('notice').dataset.outcome=last.net>0?'win':last.net<0?'loss':'draw';
       }
     }
-    else if(state.phase==='rolling'||!remaining()) hint='Đã khóa lựa chọn. Đang chờ kết quả…';
+    else if(state.phase==='rolling'||!remaining()) {
+      hint='Đã khóa lựa chọn. Đang chờ kết quả…';
+      const seconds=Math.ceil(remaining()/1000);
+      if(state.phase==='rolling' && seconds) hint+=' Mở bát sau '+seconds+' giây.';
+    }
     else if(state.choice) hint='Đã đặt '+label[state.choice.side]+' '+fmt(state.choice.amount)+' · Còn '+fmt(state.balance);
     else if(!state.left) hint='Bạn đã dùng hết lượt hôm nay.';
     else if(!state.balance) hint='Ví đã hết xu. Dùng /diemdanh trong Discord.';
@@ -111,7 +117,7 @@ function mount() {
   function clock() {
     if(!state) return;
     if(state.phase==='result') {
-      const seconds=Math.max(0,Math.ceil((deadline-performance.now())/1000));
+      const seconds=Math.ceil(remaining()/1000);
       if(previousSecond!==seconds) {
         previousSecond=seconds;
         $('next').textContent=seconds?'Phiên mới sau '+seconds+' giây':'Đang mở phiên mới…';
@@ -119,11 +125,20 @@ function mount() {
       }
       return;
     }
-    if(state.phase!=='open') return;
+    const rolling=state.phase==='rolling';
+    if(!rolling && state.phase!=='open') return;
     const ms=remaining(),s=Math.ceil(ms/1000);
-    $('progress').style.transform='scaleX('+Math.min(1,ms/(state.seconds*1000))+')';
+    const duration=rolling?4000:state.seconds*1000;
+    $('progress').style.transform='scaleX('+Math.min(1,ms/duration)+')';
     if(s===previousSecond) return;
     previousSecond=s;
+    if(rolling) {
+      // Chỉ máy chủ công bố kết quả. Hết giờ thì đọc lại ngay, không tự mở bát.
+      $('clock').textContent=s?String(s):'•••';
+      controls();
+      if(!s && deadline && connected) refresh();
+      return;
+    }
     $('clock').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
     $('clock').classList.toggle('urgent',s<=5);
     if(s===0) {
@@ -139,10 +154,11 @@ function mount() {
   }
   function render(d,offset) {
     // Neo một lần theo giờ máy chủ. Nhận thêm lượt cược hoặc phản hồi chậm không đặt lại đồng hồ.
-    if(!connected || !state || state.ref.id!==d.ref.id || state.phase!==d.phase ||
-        state.endAt!==d.endAt || state.nextAt!==d.nextAt) {
-      deadline=performance.now()+(d.nextAt||d.endAt)-d.now-offset;
+    const until=target(d);
+    if(resync || !connected || !state || state.ref.id!==d.ref.id || state.phase!==d.phase || target(state)!==until) {
+      deadline=Number.isSafeInteger(until) && until>0?performance.now()+(until-d.now)-offset:0;
       previousSecond=undefined;
+      resync=false;
     }
     state=d;connected=true;
     const current=d.phase+'-'+d.ref.id;
@@ -186,10 +202,10 @@ function mount() {
     }
     $('phase').textContent=d.result?(d.result.side==='draw'?'Bộ ba · Hoàn xu':label[d.result.side]+' thắng'):
       d.phase==='open'?(remaining()>0?'Thời gian còn lại':'Đã khóa lựa chọn'):d.phase==='rolling'?'Đang lắc xúc xắc':'Đang mở phiên…';
-    if(d.phase==='rolling'||d.result) {
+    if(d.phase!=='open') $('clock').classList.remove('urgent');
+    if(d.result) {
       $('progress').style.transform='scaleX(0)';
-      $('clock').classList.remove('urgent');
-      $('clock').textContent=d.result?d.result.dice.reduce((a,b)=>a+b,0)+' điểm':'•••';
+      $('clock').textContent=d.result.dice.reduce((a,b)=>a+b,0)+' điểm';
     }
     const key=JSON.stringify(d.history);
     if(historyKey!==key) {
@@ -242,8 +258,12 @@ function mount() {
       render(d,Math.min(1000,(performance.now()-start)/2));
       if(!stream && window.EventSource && !document.hidden) {
         stream=new EventSource(base+'/events');
-        stream.onmessage=()=>refresh();
-        stream.onerror=()=>schedule(1000);
+        let reconnecting=false;
+        stream.onmessage=()=>{
+          if(reconnecting) {resync=true;reconnecting=false;}
+          refresh();
+        };
+        stream.onerror=()=>{reconnecting=true;schedule(1000);};
       }
     } catch(e) {
       connected=false;
@@ -263,7 +283,9 @@ function mount() {
     fetching=true;
     await request();
     fetching=false;
-    const delay=queued?0:!connected?3000:stream?.readyState===1?10000:1000;
+    // Có thể đọc trúng lúc máy chủ đang lưu kết quả, kể cả khi SSE vẫn kết nối.
+    const awaitingResult=state?.phase==='rolling' && deadline && !remaining();
+    const delay=queued?0:!connected?3000:awaitingResult?300:stream?.readyState===1?10000:1000;
     queued=false;
     schedule(delay);
   }

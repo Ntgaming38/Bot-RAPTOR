@@ -58,7 +58,7 @@ header{gap:1em;border-bottom:1px solid #d9ceff28;min-height:clamp(74px,9vh,114px
 #notice[data-outcome=win]{color:#7ef7c0}
 #notice[data-outcome=loss]{color:#ff9eae}
 #notice[data-outcome=draw]{color:#ffde89}
-#notice{text-align:center;color:#e0d5ff;margin-top:.85em;font-size:1.15em}
+#notice{text-align:center;text-wrap:balance;color:#e0d5ff;margin-top:.85em;font-size:1.15em}
 #next{text-align:center;color:var(--cyan);margin:.75em auto;font-size:1.2em;padding:.7em 2.5em}
 .history{margin-top:1em;justify-content:space-between}
 #trail{gap:.56em}

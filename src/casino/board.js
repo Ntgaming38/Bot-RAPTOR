@@ -22,27 +22,33 @@ function tableLink(gid,cfg=config) {
     return new ButtonBuilder().setLabel('Mở bàn lớn').setStyle(5).setURL(href);
   } catch { return null; }
 }
-function deadline(r) { return Math.ceil(r.endAt/1000); }
-function status(s,now) {
+function secondsLeft(r,now) { return Math.max(0,Math.ceil((r.endAt-now)/1000)); }
+function status(s,now,live) {
   const r=s.round;
   if(r.phase==='result') {
     const total=r.dice.reduce((a,b)=>a+b,0);
     return r.dice.join(' + ')+' = '+total+' · '+(r.result==='draw'?'Bộ ba, hoàn xu':game.label[r.result]+' thắng')+
       (r.nextAt?'\nPhiên tiếp theo <t:'+Math.ceil(r.nextAt/1000)+':R>':'');
   }
-  if(r.phase==='rolling') return 'Đã khóa lựa chọn · Đang lắc xúc xắc…';
+  if(r.phase==='rolling') {
+    const locked='Đã khóa lựa chọn · Đang lắc xúc xắc…';
+    if(!Number.isSafeInteger(r.revealAt) || r.revealAt<=0) return locked;
+    return locked+'\n🎲 Mở bát <t:'+Math.ceil(r.revealAt/1000)+':R>';
+  }
   if(r.phase==='open') {
-    if(now>=r.endAt) return 'Đã khóa lựa chọn';
-    const until=deadline(r);
-    return '⏱️ Khóa lúc <t:'+until+':T> · <t:'+until+':R>';
+    const left=secondsLeft(r,now);
+    if(!left) return '🔒 0 giây · Đã khóa lựa chọn';
+    if(live) return (left<=5?'🔴':'⏱️')+' Còn '+left+' giây';
+    // Ví và Chữ lớn là tin riêng được cập nhật khi bấm Làm mới.
+    return 'Khi cập nhật còn '+left+' giây · Khóa lúc <t:'+Math.ceil(r.endAt/1000)+':T>';
   }
   return 'Đang mở phiên…';
 }
 
 // Dùng chữ Discord cho thông tin chính, kể cả khi thành viên ẩn ảnh.
-function summary(s,now,large=false) {
+function summary(s,now,large=false,live=false) {
   const r=s.round, totals=game.tally(r);
-  const lines=['# 🎲 Tài Xỉu · Phiên #'+r.id, (large || r.phase==='result' || r.phase==='open'?'## ':'### ')+status(s,now)];
+  const lines=['# 🎲 Tài Xỉu · Phiên #'+r.id, (live || large || r.phase==='result' || r.phase==='open'?'## ':'### ')+status(s,now,live)];
   for(const side of ['tai','xiu']) {
     const {count,total}=totals[side];
     const title=game.label[side]+' · '+game.coins(total);
@@ -70,8 +76,9 @@ async function display(s,now,balance,large=false) {
   return body;
 }
 function caption(s,now) {
-  if(s.round.phase!=='open'||now>=s.round.endAt) return summary(s,now);
-  return summary(s,now)+
+  const text=summary(s,now,false,true);
+  if(s.round.phase!=='open'||now>=s.round.endAt) return text;
+  return text+
     '\nChọn cửa hoặc số xu, rồi xác nhận trong cửa sổ bật lên.';
 }
 async function payload(s,now=Date.now(),gid) {
@@ -90,4 +97,4 @@ async function payload(s,now=Date.now(),gid) {
 }
 function url(gid,r) { return 'https://discord.com/channels/'+gid+'/'+r.channelId+'/'+r.messageId; }
 
-module.exports={payload,caption,deadline,display,tableLink,button,row,url,selector};
+module.exports={payload,caption,secondsLeft,display,tableLink,button,row,url,selector};

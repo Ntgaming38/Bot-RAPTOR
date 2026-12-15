@@ -2,19 +2,21 @@
 
 Bot hoàn chỉnh, chạy 24/24, lệnh slash `/`, dễ thêm chức năng mới.
 
-## RAPTOR 1.0.32 · Tài Xỉu Tokyo Neon
+## RAPTOR 1.0.33 · Tài Xỉu Tokyo Neon
 
 Bát sứ úp trên đĩa lắc nhẹ khi nhận cược, tăng tốc trong 4 giây khóa lựa chọn rồi chuyển sang 3 viên xúc xắc thật của phiên. Discord, bàn web và bản xem trước trên Dashboard dùng chung hoạt ảnh. Nếu Discord đang tắt tự phát GIF, bạn có thể chỉ thấy khung đầu.
 
 ![Bát úp trên đĩa khi khóa lựa chọn](docs/taixiu-lac.gif)
 
-**Bảng trong Discord** hiển thị giờ khóa và thời gian còn lại theo cùng một mốc. Discord tự chọn nhịp cập nhật. Bấm **Mở bàn lớn** để xem đếm ngược từng giây trong trình duyệt. Bấm **Tài**, **Xỉu** hoặc chọn mức xu rồi nhấn **Gửi** để xác nhận. Mở **Ví của tôi** để xem lựa chọn hoặc **Chữ lớn** để đọc trong bảng riêng.
+**Bảng chung trong Discord** đếm số giây còn lại khi chọn cửa, từ **⏱️ Còn 59 giây** đến **🔴 Còn 5 giây**, rồi 4, 3, 2, 1 và khóa lựa chọn. Nếu Discord phản hồi chậm, bot bỏ qua số cũ để theo đúng hạn của phiên. Trong 4 giây lắc, bảng hiển thị mốc mở bát đã lưu. Discord tự quyết định cách hiển thị mốc này. Bấm **Mở bàn lớn** để xem đếm ngược từng giây ở cả hai giai đoạn.
+
+Bấm **Tài**, **Xỉu** hoặc chọn mức xu rồi nhấn **Gửi** để xác nhận trước khi hết giờ. Mở **Ví của tôi** để xem lựa chọn hoặc **Chữ lớn** để đọc trong bảng riêng. Hai bảng riêng ghi số giây tại lần cập nhật gần nhất. Bấm **Làm mới** để đọc lại.
 
 **Kết quả cá nhân** hiện sau khi mở bát. Nếu bạn đặt trên Discord, bot gửi phản hồi chỉ bạn thấy và tự gỡ sau 30 giây. Nếu đặt trên web, kết quả hiện ngay dưới bàn. Ví dụ, đặt 500 xu và trúng thì lãi 500 xu, nhận tổng 1.000 xu gồm cả gốc. Nếu trượt, 500 xu đã trừ khi xác nhận là toàn bộ số xu mất. Bộ ba hoàn lại 500 xu. Mỗi kết quả ghi số dư sau phiên. Nếu bot khởi động lại giữa phiên hoặc tin riêng bị lỗi, xem lại trong **Ví của tôi** hoặc **Thống kê**. Bảng thống kê giữ 50 kết quả chung và 10 lượt riêng gần nhất.
 
 **Bàn lớn** mở trong trình duyệt. Đặt `KEEP_ALIVE=true` và `DASHBOARD_URL=https://bot.example.com` trong cấu hình VPS, thay bằng tên miền HTTPS thật của bot. Cấu hình `CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `SESSION_SECRET` và đăng ký chính xác địa chỉ `https://bot.example.com/dashboard/callback` trong mục OAuth2 của Discord. Khi có `RENDER_EXTERNAL_URL`, bot có thể dùng địa chỉ đó nếu thiếu `DASHBOARD_URL`. Khởi động lại bot. Nút **Mở bàn lớn** xuất hiện trên bảng chung và bảng cá nhân khi đủ cấu hình. Nếu chưa bật web, các nút trong Discord vẫn hoạt động.
 
-Thành viên đăng nhập bằng Discord và cần quyền xem kênh, đọc lịch sử. Trang `/taixiu/<ID server>` dùng chung ví và phiên với Discord. Nhấn biểu tượng bốn góc để vào toàn màn hình nếu trình duyệt hỗ trợ. Khi dùng proxy ngược, cho phép truyền liên tục `text/event-stream` tại `/taixiu/<ID server>/events`. Bàn web đếm ngược trên thiết bị theo giờ khóa của bot. Các lượt đặt xu không đặt lại đồng hồ. Khi đổi tab, trình duyệt đọc lại trạng thái lúc bạn trở lại.
+Thành viên đăng nhập bằng Discord và cần quyền xem kênh, đọc lịch sử. Trang `/taixiu/<ID server>` dùng chung ví và phiên với Discord. Nhấn biểu tượng bốn góc để vào toàn màn hình nếu trình duyệt hỗ trợ. Khi dùng proxy ngược, cho phép truyền liên tục `text/event-stream` tại `/taixiu/<ID server>/events`. Bàn web đếm ngược trên thiết bị theo giờ khóa của bot. Các lượt đặt xu không đặt lại đồng hồ. Khi khóa lựa chọn, bàn chuyển sang đếm 4, 3, 2, 1 giây tới lúc mở bát. Kết quả chỉ hiện khi máy chủ đã xác nhận. Khi đổi tab, trình duyệt đọc lại trạng thái lúc bạn trở lại.
 
 ![Bàn lớn trên máy tính với dữ liệu mẫu](docs/taixiu-ban-lon.jpg)
 

@@ -16,7 +16,7 @@ function model(s,uid,now) {
   // Không trả nguyên bản ghi. Trước khi hiện kết quả, xúc xắc đã được lưu ở máy chủ.
   return {
     now,ref:{id:r.id,channelId:r.channelId,messageId:r.messageId},phase:r.phase,
-    seconds:s.config.seconds,endAt:r.endAt,nextAt:r.nextAt,totals:game.tally(r),
+    seconds:s.config.seconds,endAt:r.endAt,revealAt:r.revealAt,nextAt:r.nextAt,totals:game.tally(r),
     result:r.phase==='result'?{side:r.result,dice:r.dice}:null,
     history:s.history.slice().reverse().map(({id,result,dice})=>({id,result,dice})),
     statistics:game.statistics(s.history),
@@ -82,7 +82,7 @@ function mount(app,getClient) {
         state=await store.update(gid,current=>{
           game.confirmChoice(current,ref,uid,side,amount,full,Date.now());
         });
-        service.wake(gid);
+        service.betsChanged(gid,state);
       }
       res.json({...model(state,uid,Date.now()),guild:guild.name,channel:ch.name,link:board.url(gid,state.round)});
     } catch(e) {

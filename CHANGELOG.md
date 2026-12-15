@@ -4,6 +4,14 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.33 — 2026-12-15 · Đếm ngược khi chọn cửa và mở bát Tài Xỉu
+
+- Bảng chung từng chỉ hiện giờ khóa trên một số thiết bị. Trong 59 giây chọn cửa, bot hiển thị số giây còn lại, đánh dấu đỏ 5 giây cuối và bỏ qua số cũ khi Discord phản hồi chậm. Chỉ sửa chữ khi số giây thay đổi. Các lượt đặt trong cùng nhịp được gộp vào lần cập nhật tổng xu kế tiếp.
+- Trong 4 giây lắc, Discord hiển thị mốc mở bát từ `revealAt` đã lưu. Không sửa thêm tin giữa lúc lắc và mở bát, kể cả khi bot khởi động lại. Mô tả ảnh dùng chữ dễ đọc. Phiên cũ thiếu mốc này vẫn hiện thông báo đang lắc.
+- Bàn web đếm 4 → 3 → 2 → 1 theo giờ máy chủ. Trở lại tab, nối lại luồng sự kiện hoặc khởi động lại bot giữa lúc lắc vẫn dùng hạn cũ. Hết giờ, bàn đọc lại kết quả và chỉ hiện xúc xắc khi máy chủ công bố. Dashboard có mẫu “Mở bát sau 4 giây”.
+- Giữ 59 giây chọn, 4 giây lắc, 6 giây xem kết quả, cách chốt xúc xắc, tỷ lệ và quy tắc trả xu. Giữ cập nhật kết quả riêng và Funnel HTTPS của cả hai lần cập nhật 1.0.32.
+- Kiểm chứng bằng `npm test`, kiểm tra cú pháp và mô phỏng trọn phiên. Kiểm tra số lần sửa bảng khi lắc, mốc thiếu, đồng hồ thiết bị lệch, trở lại tab, kết nối lại và khôi phục giữa phiên.
+
 ## 1.0.32 — 2026-12-15 · Funnel HTTPS cho Dashboard
 
 - Dashboard trước đây chỉ có địa chỉ HTTP `http://164.152.123.66:26380`, nút "Mở bàn lớn" trong Discord bắt buộc địa chỉ `https:` nên không hiện. Bot nay tự mở Tailscale Funnel khi khởi động (tên máy `raptor`, địa chỉ `https://raptor.<tailnet>.ts.net`) nếu `.env` có `TS_AUTHKEY` (tạo trong Tailscale Admin → Settings → Keys, Ephemeral TẮT).

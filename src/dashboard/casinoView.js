@@ -19,7 +19,7 @@ const html=`<section id="p-casino" class="card" style="display:none">
 <div id="tx-keys"></div></div>
 <div><h3>Xem trước trong Discord</h3>
 <label for="tx-phase">Trạng thái mẫu</label><select id="tx-phase"><option value="waiting">Chưa có người chọn</option><option value="open">Đang chọn</option><option value="rolling">Lắc xúc xắc</option><option value="result">Kết quả</option><option value="personal">Bảng cá nhân</option><option value="large">Chữ lớn</option></select>
-<p class="mut">Bảng mẫu. Discord hiển thị giờ khóa theo múi giờ của người xem. Mở bàn lớn trên web để xem đếm ngược từng giây. Các phiên tự chạy kể cả khi chưa có người chọn. Sau 4 giây lắc và 6 giây hiện kết quả, bot mở phiên tiếp theo.</p>
+<p class="mut">Bảng mẫu. Bảng chung đếm số giây chọn cửa. Khi lắc, Discord tự hiển thị mốc mở bát. Mở bàn lớn để xem đếm ngược 4, 3, 2, 1. Các phiên tự chạy kể cả khi chưa có người chọn. Sau 4 giây lắc và 6 giây hiện kết quả, bot mở phiên tiếp theo.</p>
 <p><b>Ví ban đầu · 5.000 xu</b></p><p id="tx-income" class="mut"></p>
 <p class="mut">/casino mở bảng cá nhân. /coin nhận thưởng từ 20 tin nhắn và 15 phút voice có bật XP thoại. Xu chỉ dùng trong server.</p>
 <button id="tx-save">Lưu và đăng bảng</button>
@@ -48,8 +48,8 @@ function mount($,G,api,toast) {
     el('image').hidden=large;
     if(!large && el('image').getAttribute('src')!==url) el('image').src=url;
     const waiting=phase==='waiting',rolling=phase==='rolling',result=phase==='result';
-    const hint=waiting?'Khóa lựa chọn sau '+num('seconds')+' giây':
-      rolling?'Đã khóa lựa chọn · Đang lắc xúc xắc…':result?'3 + 5 + 4 = 12 · Tài thắng':'Khóa lựa chọn sau '+num('seconds')+' giây';
+    const hint=rolling?'Đã khóa lựa chọn · Đang lắc xúc xắc…\n🎲 Mở bát sau 4 giây':result?'3 + 5 + 4 = 12 · Tài thắng':
+      (priv?'Khi cập nhật còn ':'⏱️ Còn ')+num('seconds')+' giây';
     el('hint').classList.toggle('tx-big',large);
     el('hint').textContent=[hint,waiting?'Tài · 0 xu · 0 người':'Tài · 700 xu · 2 người',
       waiting?'Xỉu · 0 xu · 0 người':'Xỉu · 1.000 xu · 1 người',
