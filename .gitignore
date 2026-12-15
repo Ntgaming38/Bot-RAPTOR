@@ -5,3 +5,6 @@ node_modules/
 data/*.json
 data/casino/
 data/transcripts/
+tailscale-bin/
+tailscale-state/
+tailscale.sock

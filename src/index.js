@@ -15,6 +15,11 @@ const ffmpegPath = require('./music/ffmpeg');
 const config = require('./config');
 const { loadCommands } = require('./deploy-commands');
 
+// Funnel HTTPS cho Dashboard (https://raptor.<tailnet>.ts.net) để nút
+// "Mở bàn lớn" hiện ra. Không chặn bot: thiếu TS_AUTHKEY thì bỏ qua,
+// bot vẫn chạy bằng IP:port như cũ.
+try { require('./funnel').startFunnel({ port: config.port }); } catch (e) { console.error('[funnel] lỗi khởi động:', e.message); }
+
 // Tự động chống crash khi chạy 24/24.
 // formatErr lọc bí mật (token/cookie...) khỏi object lỗi trước khi in —
 // object lỗi của extractor từng kéo theo cookie YouTube vào Console (1.0.5).

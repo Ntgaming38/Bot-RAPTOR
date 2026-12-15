@@ -4,12 +4,11 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
-## 1.0.32 — 2026-12-15 · Đồng hồ 59 giây và kết quả cá nhân Tài Xỉu
+## 1.0.32 — 2026-12-15 · Funnel HTTPS cho Dashboard
 
-- Trước đây bot sửa tin từng giây song song với đồng hồ Discord, khiến thời gian bị lệch khi cập nhật chậm. Bảng chung và ví riêng nay dùng cùng mốc khóa của phiên. Discord tự hiển thị giờ khóa và thời gian tương đối. Nếu lần gửi đầu bị chậm, bot đồng bộ lại mốc khóa sau khi đăng.
-- Bàn web đếm theo thời gian trôi trên thiết bị. Cập nhật số xu hoặc phản hồi chậm trong cùng phiên không đặt lại đồng hồ. Khi trở lại tab hoặc kết nối lại, bàn đồng bộ với máy chủ. Giữ 59 giây chọn, 4 giây lắc và 6 giây xem kết quả mặc định.
-- Khi mở bát, người đặt qua Discord nhận tin riêng trong 30 giây. Bàn web cũng hiện trúng, trượt hoặc hoàn xu, số xu thay đổi và số dư sau phiên. Tách tiền gốc khỏi lãi, giữ nguyên cách trả xu và tỷ lệ. Lưu số dư cùng lượt chơi trong lịch sử riêng để xem lại sau khi ví thay đổi. Không lưu mã tương tác Discord.
-- Kiểm chứng bằng `npm test` và chạy trọn một phiên trên trình duyệt với phản hồi chậm. Thử khóa đúng hạn, đặt thêm từ người khác, tin riêng cho nhiều người, thua tất tay, hoàn xu, chuyển bảng và đọc lại ví sau khi khởi động lại.
+- Dashboard trước đây chỉ có địa chỉ HTTP `http://164.152.123.66:26380`, nút "Mở bàn lớn" trong Discord bắt buộc địa chỉ `https:` nên không hiện. Bot nay tự mở Tailscale Funnel khi khởi động (tên máy `raptor`, địa chỉ `https://raptor.<tailnet>.ts.net`) nếu `.env` có `TS_AUTHKEY` (tạo trong Tailscale Admin → Settings → Keys, Ephemeral TẮT).
+- Không chặn bot: thiếu khóa thì bỏ qua, tải/chạy Tailscale lỗi thì chỉ ghi log, bot vẫn chạy bằng IP:port như cũ. Khóa auth truyền qua biến môi trường của tiến trình con, không qua argv, không ghi log. Địa chỉ IP:port cũ vẫn hoạt động song song.
+- Kiểm chứng bằng `npm test` (mới: test/funnel.test.js — cổng, đọc khóa, bỏ qua khi thiếu khóa, lệnh up/funnel đúng cổng và hostname). Sau khi thêm khóa và restart, kiểm tra `https://raptor.taila33658.ts.net` trả 200 rồi mới đổi `DASHBOARD_URL` trong `.env` sang địa chỉ HTTPS đó.
 
 ## 1.0.31 — 2026-12-15 · Bát đĩa động dưới tiêu đề Tài Xỉu
 
