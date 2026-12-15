@@ -5,7 +5,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { EventEmitter } = require('node:events');
 const { setImmediate: flush } = require('node:timers/promises');
-const { GuildQueueEvent: Event, AudioFilters } = require('discord-player');
+const { GuildQueueEvent: Event } = require('discord-player');
 const { PermissionFlagsBits, MessageFlags } = require('discord.js');
 const { loadCommands } = require('../src/deploy-commands');
 const route = require('../src/events/interactionCreate');
@@ -171,14 +171,40 @@ test('seek rejects time outside duration and malformed positions without skippin
   assert.deepEqual(calls, [90000]);
 });
 
-test('equalizer uses v7 built-in filters and blocks invalid presets', async () => {
-  const { client, i, q } = fixture();
+test('Discord EQ handles valid presets live, rejecting invalid, paused and stale requests', async t => {
+  const { client, i, q, replies } = fixture();
+  const eq = require('../src/music/equalizer');
+  const input = new (require('node:stream').PassThrough)();
+  t.after(() => input.end());
+  await eq.afterCreateStream(input, q, q.currentTrack);
   const calls = [];
-  q.filters.ffmpeg = { getFiltersEnabled: () => [], setFilters: f => { calls.push(f); return true; } };
-  const presets = commands.get('equalizer').data.toJSON().options[0].choices;
-  for (const { value } of presets) if (value !== 'off') assert.ok(AudioFilters.names.includes(value));
-  for (const v of ['invalid', 'vaporwave']) await actions.handle({ ...i, customId: 'rp:123:choice:equalizer', values: [v] }, client);
-  assert.deepEqual(calls, [['vaporwave']]);
+  q.filters.equalizer = { setEQ: bands => calls.push(bands[0].gain) };
+  q.filters.resampler = { sampleRate: 48000, setSampleRate(rate) { this.sampleRate = rate; } };
+  const select = value => actions.handle({ ...i, customId: 'rp:123:choice:equalizer', values: [value] }, client);
+  await select('invalid');
+  assert.deepEqual(calls, []);
+  await select('vaporwave');
+  assert.equal(q.filters.resampler.sampleRate, 38400);
+  await select('vaporwave');
+  assert.deepEqual(calls, [0]);
+  assert.match(replies.at(-1).content, /Đang dùng Slowed/);
+  q.node.isPaused = () => true;
+  await select('bassboost');
+  assert.equal(eq.current(q), 'vaporwave');
+  q.node.isPaused = () => false;
+  q.isTransitioning = () => true;
+  await select('off');
+  assert.equal(eq.current(q), 'vaporwave');
+  q.isTransitioning = () => false;
+  await commands.get('equalizer').execute({ ...i, options: { getString: () => 'bassboost' } }, client);
+  assert.equal(q.filters.resampler.sampleRate, 48000);
+  assert.deepEqual(calls, [0, 0.25]);
+  assert.equal(eq.current(q), 'bassboost');
+  assert.equal(eq.current({}), 'off');
+  q.currentTrack = {};
+  await select('karaoke');
+  assert.equal(eq.current(q), 'bassboost');
+  assert.match(replies.at(-1).content, /chưa sẵn sàng/);
 });
 
 test('favorites are stable, unique, bounded and isolated by member and guild', async () => {

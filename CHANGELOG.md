@@ -4,6 +4,12 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.25 — 2026-12-15 · Đổi EQ khi đang phát nhạc
+
+- **Lỗi.** Khi đổi EQ, discord-player 7.2 mở lại nguồn để phát tiếp tại vị trí cũ. Nếu lần mở thứ hai thất bại, trình phát có thể bỏ bài hoặc kết thúc hàng chờ dù thao tác đổi hiệu ứng trả về thành công.
+- **Sửa.** Lệnh `/equalizer`, bảng nhạc và Dashboard dùng chung bộ xử lý trên luồng đang phát. Bass Boost điều chỉnh ba dải thấp, Nightcore và Slowed đổi tốc độ, Karaoke giảm âm trung tâm của bản stereo. Âm gốc trả về tốc độ chuẩn và tắt EQ. Mỗi hàng chờ có lựa chọn riêng.
+- **Kiểm chứng.** Chạy `npm test`. Đổi liên tiếp các chế độ, kiểm tra gói âm thanh Opus sau mỗi lần đổi, giữ nguyên bài và hàng chờ, sang bài tiếp theo rồi tắt hiệu ứng. Kiểm tra thêm khi tạm dừng, chuyển bài, chọn lại cùng hiệu ứng hoặc khi bộ lọc gặp lỗi.
+
 ## 1.0.24 — 2026-12-15 · Làm mới trang chủ và Dashboard
 
 - **Giao diện.** Trang chủ có năm cảnh Tokyo và gaming. Dashboard gom điều hướng vào một thanh trên điện thoại, thêm tám lối tắt và tìm kiếm tiếng Việt không dấu bằng Ctrl/⌘ + K. Giữ 19 danh mục và 18 bản xem trước.

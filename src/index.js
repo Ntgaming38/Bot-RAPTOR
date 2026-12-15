@@ -8,7 +8,7 @@ installConsoleRedaction();
 const fs = require('node:fs');
 const path = require('node:path');
 const { Client, Collection, GatewayIntentBits, Partials } = require('discord.js');
-const { Player, GuildQueueEvent, onBeforeCreateStream } = require('discord-player');
+const { Player, GuildQueueEvent, onBeforeCreateStream, onAfterCreateStream } = require('discord-player');
 const { DefaultExtractors } = require('@discord-player/extractor');
 const { YoutubeExtractor } = require('discord-player-youtubei');
 const ffmpegPath = require('./music/ffmpeg');
@@ -153,6 +153,7 @@ async function main() {
     skipFFmpeg: false,
     ffmpegPath,
   });
+  onAfterCreateStream(require('./music/equalizer').afterCreateStream);
   client.player = player;
 
   // ExtractorExecutionContext (player.extractors) và Player đều khai 'error'

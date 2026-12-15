@@ -26,12 +26,11 @@ async function fixture(t) {
   add('2'); add('3');
   const track = { id:'song', title:'Song', url:'https://youtu.be/0909mbJpvGY', requestedBy:me.user };
   const tracks = [{...track,id:'a'},{...track,id:'b'}];
-  let selected = [];
   const q = { guild, channel,currentTrack:track,
     tracks:{get size(){return tracks.length;},toArray:()=>tracks, shuffle:()=>tracks.reverse(), clear:()=>{tracks.length=0;}},
     node:{ volume:30,totalDuration:120000, isPaused:()=>false, getTimestamp:()=>({ current:{value:9000,label:'00:09'} }),
       seek:ms => {q.ms=ms; return true;}, skip:()=>{ skipped++;return true; },remove:n=>tracks.splice(n,1)[0] },
-    filters:{ffmpeg:{getFiltersEnabled:()=>selected,setFilters:v=>{selected=v;return true;}}},
+    filters:{}, isPlaying:()=>true,
     setRepeatMode:mode=>{q.repeatMode=mode;} };
   const client = { guilds:{cache:new Map([['g',guild]])},player:{nodes:{get:()=>q},
     search:async()=>({tracks:[track]}),lyrics:{search:async()=>[{syncedLyrics:'[00:01.00]first\n[00:10.00]last'}]}},
@@ -83,8 +82,29 @@ test('web controls validate minutes, EQ, seek, autoplay, queue changes and maint
   assert.equal(f.saves(),2);
   await f.send('seek',{time:'01:30'});
   assert.equal(f.q.ms,90000);
+  const pcm = new (require('node:stream').PassThrough)();
+  t.after(()=>pcm.end());
+  const eq = require('../src/music/equalizer');
+  await eq.afterCreateStream(pcm,f.q,f.q.currentTrack);
+  const resampler = {sampleRate:48000,setSampleRate(rate){this.sampleRate=rate;}};
+  const bands = {setEQ(values){this.gain=values[0].gain;}};
+  f.q.filters={resampler,equalizer:bands};
+  await f.send('equalizer',{preset:'invalid'},400);
   await f.send('equalizer',{preset:'bassboost'});
   assert.equal((await f.state()).preset,'bassboost');
+  assert.equal(bands.gain,0.25);
+  await f.send('equalizer',{preset:'nightcore'});
+  assert.equal(resampler.sampleRate,60000);
+  assert.equal(bands.gain,0);
+  const update=bands.setEQ;
+  bands.setEQ=()=>{throw Error('unavailable');};
+  await f.send('equalizer',{preset:'off'},409);
+  assert.equal((await f.state()).preset,'nightcore');
+  assert.equal(resampler.sampleRate,60000);
+  bands.setEQ=update;
+  await f.send('equalizer',{preset:'off'});
+  assert.equal((await f.state()).preset,'off');
+  assert.equal(resampler.sampleRate,48000);
   await f.send('loop',{mode:'queue'});
   assert.equal((await f.state()).loop,'queue');
   await f.send('autoplay',{enabled:true});

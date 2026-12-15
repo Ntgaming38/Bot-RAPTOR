@@ -12,7 +12,7 @@ const catalog = require('./musicCatalog');
 const { UserError, check, input, voiceOf, textChannel } = catalog;
 const dj = require('../commands/music/aidj');
 const loops = { off:QueueRepeatMode.OFF, track:QueueRepeatMode.TRACK, queue:QueueRepeatMode.QUEUE, autoplay:QueueRepeatMode.AUTOPLAY };
-const equalizers = require('../commands/music/equalizer').data.toJSON().options[0].choices;
+const equalizer = require('../music/equalizer');
 const needVersion = new Set(['save','play','sleep','voteskip','seek','loop','equalizer','radio','shuffle','clearqueue','remove','lyrics']);
 const needQueue = new Set(['sleep','voteskip','seek','loop','equalizer','shuffle','clearqueue','remove','lyrics']);
 const supported = ['board','aidj','stats','lyrics','musiccheck','browse','save','drop','play','search',
@@ -26,7 +26,7 @@ function details(q, gid, uid, st) {
     trackId:current?.id || null, positionMs:seconds, requester:name || null,
     ballot:room.ballot(q,uid), deadline:room.deadline(q), station:radio.selected(gid),
     loop:Object.keys(loops).find(k => loops[k] === q?.repeatMode) || 'off',
-    preset:q?.filters?.ffmpeg?.getFiltersEnabled?.()[0] || 'off',
+    preset:equalizer.current(q),
     autoplay:!!st.musicAutoplay, boardChannel:st.musicBoardChannelId || null,
     boardMessage:st.musicBoardMessageId || null, boardActive:board.enabled(gid),
     boardLink:st.musicBoardChannelId && st.musicBoardMessageId ?
@@ -108,14 +108,9 @@ async function audio(ctx, action, body) {
       await q.setRepeatMode(loops[body.mode]);
       return { message:'Đã cập nhật chế độ lặp.' };
     case 'equalizer': {
-      if (!equalizers.some(x => x.value === body.preset)) throw new UserError('Hiệu ứng không hợp lệ.');
-      if (q.node.isPaused()) throw new UserError('Hãy tiếp tục phát trước khi đổi hiệu ứng.');
-      const ff = q.filters.ffmpeg;
-      const filters = body.preset === 'off' ? [] : [body.preset];
-      if (ff.getFiltersEnabled().join() !== filters.join() && !await changeStream(q,() => ff.setFilters(filters))) {
-        throw new UserError('Chưa áp dụng được hiệu ứng.',409);
-      }
-      return { message:'Đã chọn hiệu ứng.' };
+      const result = equalizer.apply(q, body.preset);
+      if (result.error) throw new UserError(result.error, result.status || 409);
+      return result;
     }
     case 'radio': {
       if (body.genre === 'off') {

@@ -20,7 +20,7 @@ diag.__setFileForTest(path.join(tmp, 'events.json'));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 // Dùng hàng chờ của discord-player thật, thay kết nối Discord bằng bộ phát giả.
-async function connectedQueue(storage = { clear: async () => {} }) {
+async function connectedQueue(storage = { clear: async () => {} }, connect) {
   const guild = { id: 'guild' };
   const channel = { guild, id: 'voice', type: 2, isVoiceBased: () => true };
   const dispatcher = Object.assign(new EventEmitter(), {
@@ -33,7 +33,7 @@ async function connectedQueue(storage = { clear: async () => {} }) {
       guilds: { resolve: g => g, resolveId: g => g.id || g },
       channels: { resolve: ch => ch },
     },
-    voiceUtils: { connect: async () => dispatcher },
+    voiceUtils: { connect: connect || (async () => dispatcher) },
     scanDeps: () => '', options: {}, events: new EventEmitter(),
     play: Player.prototype.play,
   };
@@ -478,4 +478,98 @@ test('discord-player 7.2 applies room limits and reorders tracks using the real 
   assert.deepEqual(q.tracks.toArray().map(x => x.id), [b.id, a.id]);
   assert.equal(move(q, { from: 0, to: 1, version }), false);
   q.delete();
+});
+
+
+test('v7 keeps encoding Opus across EQ changes without reopening or skipping the source', {timeout: 10000}, async t => {
+  const { StreamDispatcher } = require('discord-player');
+  const eq = require('../src/music/equalizer');
+  const connection = Object.assign(new EventEmitter(), { state: { status: 'ready' }, subscribe() {} });
+  const audioPlayer = Object.assign(new EventEmitter(), { state: { status: 'playing' }, play() {} });
+  const q = await connectedQueue(undefined, (channel, { queue }) =>
+    new StreamDispatcher(connection, channel, queue, 1000, audioPlayer));
+  const events = [];
+  for (const name of [GuildQueueEvent.PlayerSkip, GuildQueueEvent.PlayerError, GuildQueueEvent.PlayerFinish]) {
+    q.player.events.on(name, () => events.push(name));
+  }
+  const sources = [];
+  q.onBeforeCreateStream = async () => {
+    const src = new PassThrough();
+    sources.push(src);
+    return src;
+  };
+  q.onAfterCreateStream = eq.afterCreateStream;
+  // Đưa PCM đã giải mã qua DSP, bộ đổi tốc độ và bộ mã hóa Opus thật của v7.
+  t.mock.method(q.filters.ffmpeg, 'createStream', src => src);
+  t.after(() => { for (const src of sources) src.destroy(); });
+  const tone = Buffer.alloc(3840 * 5);
+  for (let i = 0; i < tone.length / 2; i++) tone.writeInt16LE(Math.round(10000 * Math.sin(i * 0.1)), i * 2);
+
+  const first = new Track(q.player, song);
+  const second = new Track(q.player, { ...song, title: 'Bài tiếp theo' });
+  await q.node.play(first);
+  const resource = q.dispatcher.audioResource;
+  const output = resource.playStream;
+  output.resume();
+  q.addTrack(second);
+  for (const [effect, rate] of [['bassboost',48000],['nightcore',60000],['vaporwave',38400],
+    ['karaoke',48000],['off',48000],['nightcore',60000]]) {
+    assert.ok(eq.apply(q, effect).message, effect);
+    assert.equal(q.filters.resampler.sampleRate, rate);
+    assert.equal(q.filters.equalizer.getEQ()[0].gain, effect === 'bassboost' ? 0.25 : 0);
+    assert.equal(q.dispatcher.audioResource, resource);
+    assert.equal(q.currentTrack, first);
+    assert.equal(q.tracks.size, 1);
+    assert.equal(sources.length, 1);
+    const packet = once(output, 'data');
+    sources[0].write(Buffer.from(tone));
+    const [frame] = await packet;
+    assert.ok(frame.length > 3, 'phải có âm thanh sau khi đổi ' + effect);
+    assert.deepEqual(events, []);
+  }
+  const end = once(output, 'end');
+  sources[0].end();
+  await end;
+  await new Promise(resolve => setImmediate(resolve));
+  await q.node.play(q.tracks.dispatch(), { queue: false });
+  assert.equal(q.currentTrack, second);
+  assert.equal(sources.length, 2);
+  assert.equal(q.filters.resampler.sampleRate, 60000);
+  assert.equal(eq.current(q), 'nightcore');
+  assert.ok(eq.apply(q, 'off').message);
+  assert.equal(q.filters.resampler.sampleRate, 48000);
+  const next = q.dispatcher.audioResource.playStream;
+  const packet = once(next, 'data'), ended = once(next, 'end');
+  sources[1].end(tone);
+  assert.ok((await packet)[0].length > 3);
+  await ended;
+  assert.deepEqual(events, []);
+});
+
+test('Karaoke handles split stereo frames and leaves mono audible, off preserves PCM', async () => {
+  const eq = require('../src/music/equalizer');
+  const q = {
+    currentTrack: {}, node: { isPaused: () => false }, isPlaying: () => true,
+    filters: { equalizer: { setEQ() {} }, resampler: { sampleRate: 48000 } },
+  };
+  const input = new PassThrough();
+  const { stream } = await eq.afterCreateStream(input, q, q.currentTrack);
+  const chunks = [];
+  stream.on('data', buf => chunks.push(buf));
+  const stereo = Buffer.alloc(12);
+  [12000,12000,8000,-8000,32767,-32768].forEach((n,i) => stereo.writeInt16LE(n,2*i));
+  assert.ok(eq.apply(q,'karaoke').message);
+  const copy = Buffer.from(stereo);
+  input.write(copy.subarray(0,3));
+  input.write(copy.subarray(3,6));
+  input.write(copy.subarray(6));
+  assert.ok(eq.apply(q,'off').message);
+  const end = once(stream,'end');
+  input.end(stereo);
+  await end;
+  const result = Buffer.concat(chunks);
+  assert.equal(result.readInt16LE(0),3000);
+  assert.equal(result.readInt16LE(2),3000);
+  assert.deepEqual(result.subarray(4,12),stereo.subarray(4));
+  assert.deepEqual(result.subarray(12),stereo);
 });

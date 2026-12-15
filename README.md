@@ -78,7 +78,7 @@ Bảng riêng chỉ người mở điều khiển được. Nếu bot không có
 | Mục | Cách sử dụng |
 | --- | --- |
 | Bảng Nhạc | `/nowplaying` hoặc **Phòng nhạc**. Bảng gần nhất tự cập nhật mỗi 15 giây trong 10 phút. Mở lại bảng để tiếp tục. |
-| Tua và hiệu ứng | `/seek` nhận giây, MM:SS hoặc HH:MM:SS. `/equalizer` có Bass Boost, Nightcore, Slowed, Karaoke và Âm gốc. Đổi hiệu ứng có thể cần tải lại bài. |
+| Tua và hiệu ứng | `/seek` nhận giây, MM:SS hoặc HH:MM:SS. `/equalizer` có Bass Boost, Nightcore, Slowed, Karaoke và Âm gốc. Đổi EQ ngay trong lúc phát trên Discord hoặc Dashboard. Chọn Âm gốc để tắt hiệu ứng. Karaoke giảm âm ở giữa hai kênh, nên mức giảm giọng hát tùy bản thu. |
 | Tủ nhạc | `/favorite add` lưu bài hiện tại. `/favorite list` phát lại, `/favorite remove` bỏ một bài. Tối đa 25 bài cho mỗi người trong mỗi server. |
 | Radio | `/radio` chọn 1 trong 8 thể loại SoundCloud. Radio ưu tiên hàng chờ, tắt lặp và chỉ hoạt động khi còn người nghe. Tắt bằng lựa chọn **Tắt radio** hoặc ngắt voice. Cài đặt `/autoplay` độc lập. |
 | Thống kê | `/musicstats` đếm lượt, thời gian phát và ước tính thời gian nghe theo mẫu 10 giây từ 1.0.15. Lưu tối đa 500 bài và 2.000 người trong bảng xếp hạng mỗi server. |
