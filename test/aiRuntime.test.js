@@ -324,3 +324,100 @@ test('After idle, retry only temporarily blocked models and keep the previous wo
   assert.deepEqual(opts.stopped,[medium,large,small]);
   await m.stop();
 });
+
+test('4B migration is restricted to the managed RAPTOR host with local AI already enabled',()=>{
+  const {migrateTo4B}=require('../src/utils/aiModels');
+  const target={host:'bot-raptor',managed:true,enabled:true,env:{}};
+  assert.equal(migrateTo4B(target),true);
+  for(const opt of [{host:'elsewhere'},{managed:false},{enabled:false},{env:{AI_LOCAL_MODEL:'off'}},
+    {env:{AI_LOCAL_AUTO:'false'}},{env:{AI_LOCAL_PRESET:medium}},{env:{AI_LOCAL_PRESET:'compare'}}])
+    assert.equal(migrateTo4B({...target,...opt}),false);
+});
+
+async function legacyCache(t,invalid){
+  const opts=await fixtures(t,invalid);
+  const item=name=>path.join(opts.dir,runtime.models[name].name);
+  const file=path.join(opts.dir,'selection.json');
+  const previous=JSON.stringify({selected:medium,checks:{[medium]:{phase:'passed',ms:290},[large]:{phase:'passed',ms:633}}});
+  await fs.writeFile(file,previous);
+  for(const name of [small,medium,large])await fs.writeFile(item(name),'mock');
+  t.mock.method(runtime,'verified',async(file,asset)=>{
+    assert.equal(path.basename(file),asset.name);
+    return (await fs.readFile(file,'utf8'))==='mock';
+  });
+  return {...opts,file,item,previous,compare:true,only4b:true};
+}
+
+test('4B-only deployment saves a successful probe before pruning and never reinstalls old models',async t=>{
+  const opts=await legacyCache(t);
+  const local=localEnv(t,{AI_LOCAL_PRESET:'',AI_LOCAL_MODEL:medium});
+  runtime.enabled.mock.mockImplementation(()=>true);
+  const models=require('../src/utils/aiModels');
+  t.mock.method(models,'migrateTo4B',()=>true);
+  t.mock.method(models,'createManager',cfg=>createManager({...cfg,dir:opts.dir,factory:opts.factory}));
+  t.mock.method(global,'fetch',async()=>{throw Error('offline');});
+  const other=path.join(opts.dir,'custom.gguf');
+  await fs.writeFile(other,'personal');
+  const original=fs.unlink;
+  t.mock.method(fs,'unlink',async file=>{
+    const saved=JSON.parse(await fs.readFile(opts.file,'utf8'));
+    assert.equal(saved.only4b,true);
+    assert.equal(saved.selected,large);
+    assert.equal(saved.checks[large].phase,'passed');
+    return original(file);
+  });
+  await local.start();
+  assert.equal(local.canChangeModels(),false);
+  assert.equal(local.compareModels(),false);
+  assert.equal(local.selectModel(medium),false);
+  assert.deepEqual(local.health().storage,{mode:'4b-only',phase:'clean',removedBytes:8,remaining:0});
+  assert.equal(local.health().model,large);
+  assert.equal(await fs.readFile(other,'utf8'),'personal');
+  for(const name of [small,medium])await assert.rejects(fs.stat(opts.item(name)),{code:'ENOENT'});
+  const next=createManager({...opts,only4b:false});
+  assert.equal((await next.start()).storage.removedBytes,0);
+  assert.deepEqual(opts.started,[large,large]);
+  assert.deepEqual(next.status().choices,[large]);
+  assert.equal(next.select(small),false);
+  assert.equal(next.compareModels(),false);
+  await next.stop();
+});
+
+test('4B-only refuses to delete an unexpected file or a symbolic link',async t=>{
+  const opts=await legacyCache(t);
+  await fs.writeFile(opts.item(medium),'mine');
+  await fs.unlink(opts.item(small));
+  await fs.symlink(opts.item(large),opts.item(small));
+  const m=createManager(opts);
+  const s=await m.start();
+  assert.equal(s.storage.phase,'incomplete');
+  assert.equal(s.storage.remaining,2);
+  assert.equal(s.storage.removedBytes,0);
+  assert.ok((await fs.lstat(opts.item(small))).isSymbolicLink());
+  assert.equal(await fs.readFile(opts.item(medium),'utf8'),'mine');
+  await m.stop();
+});
+
+test('A failed 4B probe keeps the previously working local files and selection',async t=>{
+  const opts=await legacyCache(t,large);
+  const m=createManager(opts);
+  const s=await m.start();
+  assert.equal(s.storage.phase,'kept');
+  assert.equal(s.checks[large].phase,'invalid_reply');
+  assert.equal(s.model,medium);
+  assert.equal(await fs.readFile(opts.file,'utf8'),opts.previous);
+  for(const name of [small,medium])assert.equal(await fs.readFile(opts.item(name),'utf8'),'mock');
+  await m.stop();
+});
+
+test('4B does not remove working files if the new selection cannot be persisted',async t=>{
+  const opts=await legacyCache(t);
+  t.mock.method(fs,'rename',async()=>{throw Error('readonly');});
+  const m=createManager(opts);
+  const s=await m.start();
+  assert.equal(s.storage.phase,'save_error');
+  assert.equal(s.model,large);
+  assert.equal(await fs.readFile(opts.file,'utf8'),opts.previous);
+  for(const name of [small,medium])assert.equal(await fs.readFile(opts.item(name),'utf8'),'mock');
+  await m.stop();
+});

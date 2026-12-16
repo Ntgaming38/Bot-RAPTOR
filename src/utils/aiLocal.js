@@ -46,8 +46,9 @@ function model(){return runtime?.status().model || configuredModel();}
 function health(){
   if(!configuredModel())return {status:'off'};
   const state=runtime?.status();
-  if(!state?.threads)return {status:state?.phase || phase};
-  return {status:state.phase,model:state.model,threads:state.threads,checks:state.checks,pending:state.pending};
+  if(!state?.threads && !state?.storage)return {status:state?.phase || phase};
+  return {status:state.phase,model:state.model,threads:state.threads,checks:state.checks,pending:state.pending,
+    ...(state.storage?{storage:state.storage}:{})};
 }
 async function status(){
   if(runtime){
@@ -74,10 +75,10 @@ function canInstall(){
 }
 function startRuntime(){
   if(!runtime){
-    const {createManager,automatic}=require('./aiModels');
+    const {createManager,automatic,migrateTo4B}=require('./aiModels');
     const preset=process.env.AI_LOCAL_PRESET || '';
     const compare=automatic() && (require('./aiRuntime').enabled() || preset==='compare');
-    runtime=createManager({preset,compare,report:(name,state)=>console.log('[ai-local]',name,state)});
+    runtime=createManager({preset,compare,only4b:migrateTo4B(),report:(name,state)=>console.log('[ai-local]',name,state)});
   }
   return runtime.start();
 }
@@ -92,7 +93,7 @@ function start(){
   return startup;
 }
 function canChangeModels(){
-  return !!runtime && !response.isQwen(process.env.AI_LOCAL_PRESET) && process.env.AI_LOCAL_AUTO!=='false';
+  return !!runtime && !runtime.status().storage && !response.isQwen(process.env.AI_LOCAL_PRESET) && process.env.AI_LOCAL_AUTO!=='false';
 }
 function compareModels(){
   return canChangeModels() && runtime.compareModels();

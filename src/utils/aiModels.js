@@ -2,6 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const engine = require('./aiRuntime');
+const os = require('node:os');
 const BASE = engine.MODEL, MEDIUM = 'qwen3:1.7b', LARGE = 'qwen3:4b-instruct';
 const options = [BASE, MEDIUM, LARGE];
 const probe = [{role:'user',content:'Chỉ ghi số 42 bằng chữ số, không viết gì thêm.'}];
@@ -17,13 +18,49 @@ function automatic(env=process.env, managed=managedInstall()) {
   return managed;
 }
 
-function createManager({dir=engine.CACHE, factory=engine.createRuntime, compare=false, preset='', report=()=>{}}={}) {
+// Chỉ chuyển bản đã cài trên VPS bot-raptor do trình cập nhật của dự án quản lý.
+// Các máy khác giữ nguyên lựa chọn. Cấu hình ghim của chủ máy luôn được ưu tiên.
+function migrateTo4B({host=os.hostname(), managed=managedInstall(), enabled=engine.enabled(), env=process.env}={}){
+  return host==='bot-raptor' && managed && enabled && env.AI_LOCAL_AUTO!=='false' &&
+    env.AI_LOCAL_MODEL!=='off' && (!env.AI_LOCAL_PRESET || env.AI_LOCAL_PRESET===LARGE);
+}
+
+async function pruneSmaller(dir, ready){
+  let removedBytes=0, remaining=0;
+  for(const name of [BASE,MEDIUM]){
+    const asset=engine.models[name];
+    const file=path.join(dir,asset.name);
+    try {
+      const stat=await fs.promises.lstat(file);
+      // Chỉ xóa tệp thường đúng kích thước, đúng SHA và không bị đổi trong lúc đọc.
+      if(!stat.isFile() || !await engine.verified(file,asset)){
+        remaining++;
+        continue;
+      }
+      const current=await fs.promises.lstat(file);
+      if(!current.isFile() || current.dev!==stat.dev || current.ino!==stat.ino ||
+        current.ctimeMs!==stat.ctimeMs || !ready()){
+        remaining++;
+        continue;
+      }
+      await fs.promises.unlink(file);
+      removedBytes+=stat.size;
+    } catch(e) {
+      if(e.code!=='ENOENT')remaining++;
+    }
+  }
+  return {mode:'4b-only',phase:remaining?'incomplete':'clean',removedBytes,remaining};
+}
+
+function createManager({dir=engine.CACHE, factory=engine.createRuntime, compare=false, preset='', only4b=false, report=()=>{}}={}) {
   let active, pending, task, retry, closed=false;
   const checks={}, running=new Map();
   const file=path.join(dir,'selection.json');
-  let selected=BASE;
+  let selected=BASE, storage, committed=false;
   try {
     const data=JSON.parse(fs.readFileSync(file,'utf8'));
+    committed=data.only4b===true && data.selected===LARGE;
+    if(committed && !preset)only4b=true;
     if(options.includes(data.selected)) selected=data.selected;
     for(const name of [MEDIUM,LARGE]){
       const v=data.checks?.[name];
@@ -31,14 +68,20 @@ function createManager({dir=engine.CACHE, factory=engine.createRuntime, compare=
         checks[name]={phase:'passed',ms:v.ms};
     }
   } catch { /* Chưa từng nâng cấp hoặc chưa có bộ nhớ đệm. */ }
+  if(only4b){
+    delete checks[MEDIUM];
+    delete checks[LARGE];
+    storage={mode:'4b-only',phase:'checking'};
+  }
   async function save(){
     const tmp=file+'.'+process.pid+'.tmp';
-    await fs.promises.writeFile(tmp,JSON.stringify({selected,checks}),{mode:0o600});
+    await fs.promises.writeFile(tmp,JSON.stringify({selected,checks,...(only4b?{only4b:true}:{})}),{mode:0o600});
     await fs.promises.rename(tmp,file);
   }
   const usable = name => name===BASE || checks[name]?.phase==='passed';
   function status(){
-    const state=active?.status() || {ready:false,phase:'checking',engine:'llama.cpp',model:BASE};
+    const state=active?.status() || {ready:false,phase:checks[LARGE]?.phase || 'checking',engine:'llama.cpp',model:only4b?LARGE:BASE};
+    if(only4b)return {...state,checks:{...checks},pending:pending?{...pending}:null,choices:state.ready?[state.model]:[],storage:{...storage}};
     return {...state,checks:{...checks},pending:pending?{...pending}:null,choices:options.filter(usable)};
   }
   function make(name) {
@@ -90,11 +133,35 @@ function createManager({dir=engine.CACHE, factory=engine.createRuntime, compare=
       return false;
     } finally {
       await candidate?.stop();
-      await save().catch(()=>report(name,'save_error'));
+      if(!only4b)await save().catch(()=>report(name,'save_error'));
       pending=null;
     }
   }
+  async function boot4B(){
+    // Chỉ ghi lựa chọn cố định sau khi bản 4B thật sự sinh đúng đáp án.
+    if(!await attempt(LARGE,true)){
+      storage.phase='kept';
+      // Lần chuyển đầu thất bại: chỉ dùng lại tệp cũ đã xác minh, không tải thêm.
+      if(!committed && !closed && selected!==LARGE){
+        const old=engine.models[selected];
+        if(await engine.verified(path.join(dir,old.name),old).catch(()=>false))
+          await attempt(selected,true);
+      }
+      return;
+    }
+    const ready=()=>!closed && active?.status().ready && active.status().model===LARGE;
+    try {
+      await save();
+      storage.phase='cleaning';
+      storage=await pruneSmaller(dir,ready);
+      report(LARGE,storage.phase);
+    } catch {
+      storage.phase='save_error';
+      report(LARGE,'save_error');
+    }
+  }
   async function boot(){
+    if(only4b)return boot4B();
     const target=options.includes(preset)?preset:selected;
     // Khôi phục trực tiếp mô hình đã chọn. Chỉ tải thêm theo cấu hình rõ ràng hoặc lần nâng cấp đầu.
     if(target!==BASE && (usable(target) || target===preset)) await attempt(target,true);
@@ -124,13 +191,13 @@ function createManager({dir=engine.CACHE, factory=engine.createRuntime, compare=
     return task || Promise.resolve(status());
   }
   function select(name){
-    if(closed || task || !options.includes(name) || !usable(name) || name===active?.status().model)return false;
+    if(only4b || closed || task || !options.includes(name) || !usable(name) || name===active?.status().model)return false;
     clearTimeout(retry);
     task=attempt(name,true).then(status).finally(()=>{task=null;});
     return true;
   }
   function compareModels(){
-    if(closed || task || !active?.status().ready || (usable(MEDIUM) && usable(LARGE))) return false;
+    if(only4b || closed || task || !active?.status().ready || (usable(MEDIUM) && usable(LARGE))) return false;
     clearTimeout(retry);
     task=runChecks().then(status).finally(()=>{task=null;});
     return true;
@@ -144,4 +211,4 @@ function createManager({dir=engine.CACHE, factory=engine.createRuntime, compare=
   }
   return {status,start,select,chat,stop,compareModels};
 }
-module.exports={createManager,automatic,managedInstall};
+module.exports={createManager,automatic,managedInstall,migrateTo4B};

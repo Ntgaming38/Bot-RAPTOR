@@ -471,6 +471,10 @@ async function api(m,url,body){
       $('ai-keystate').textContent=local?
         (aic.local?.ready?(aic.local.engine||'Ollama')+' · '+aic.local.model+' đang sẵn sàng trên VPS.':aic.local?.note||'Chế độ cơ bản · Dùng được lệnh, hội thoại ngắn và tra cứu server.'):
         (aic.keySet?'Gemini đã có khóa.':'Gemini chưa có khóa.')+' Dịch vụ ngoài có thể tính phí chủ bot.';
+      if(local && info.storage?.mode==='4b-only'){
+        const cleanup={clean:'Chỉ giữ Qwen3 4B Instruct.',cleaning:'Đang dọn các bản cũ.',incomplete:'Còn tệp cũ chưa thể xóa an toàn.',save_error:'Chưa lưu được lựa chọn. Giữ nguyên các tệp cũ.',kept:'4B chưa sẵn sàng. Không xóa tệp cũ.'};
+        if(cleanup[info.storage.phase])$('ai-keystate').textContent+=' '+cleanup[info.storage.phase];
+      }
       if(bridge)$('ai-bridgestate').textContent=aic.bridge?.secretSet?'Đang chờ '+aic.bridge.pending+' tin. Sau 4 phút, Gemini dự phòng nếu có khóa.':'Chưa bật cầu nối. RAPTOR sẽ dùng chế độ trên VPS.';
     }
     provider.addEventListener('change',updateSource);updateSource();

@@ -4,6 +4,12 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.57 — 2026-12-17 · Chỉ giữ Qwen3 4B Instruct trên bot-raptor
+
+- Hai tệp 0.6B và 1.7B vẫn chiếm khoảng 1,88 GB sau khi thử. Trên VPS bot-raptor đã cài Qwen và bật tự cập nhật, khởi động thẳng 4B Instruct, kiểm tra câu trả lời và lưu lựa chọn trước khi xóa riêng hai tệp đã xác minh. Không đụng tới Ollama, dữ liệu bot hay tệp lạ.
+- Ngừng tự tải lại mô hình cũ và khóa thao tác đổi bản trong chế độ này. Hiển thị kết quả dọn tệp trên Dashboard và trong `ai.storage`.
+- Kiểm chứng bằng `npm test`, thử tình huống 4B lỗi, lưu thất bại, tệp lạ, khởi động lại và cập nhật từ 1.0.56.
+
 ## 1.0.56 — 2026-12-17 · Kiểm tra bộ nhớ khi nâng Qwen
 
 - Cả hai mô hình cùng báo thiếu bộ nhớ khi khởi động. Phân biệt tổng RAM Ubuntu nhận được, RAM khả dụng và lỗi đọc bộ nhớ. Hiện lý do trên Dashboard. Khi chỉ thiếu RAM khả dụng, thử lại một lần sau 150 giây nếu bot rảnh, không hạ ngưỡng an toàn.
