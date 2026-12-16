@@ -188,7 +188,7 @@ async function getRulesContext(guild) {
 }
 
 // ── Bảng xếp hạng + hoạt động gần đây ──────────────────────────────────────
-// Hỏi kiểu "ai top level / ai giàu nhất" → kèm BXH thật từ levels/social.
+// Hỏi kiểu "ai top level / ai giàu nhất" → kèm thứ hạng, không gửi số dư ví cho AI.
 // Hỏi kiểu "hôm nay có gì hot" → kèm nhật ký hoạt động (activity) 24h qua +
 // thành viên mới nhất. Toàn là dữ liệu thật đã lưu — không có thì thôi, AI
 // không được bịa số liệu.
@@ -220,7 +220,7 @@ async function buildStatsContext(guild) {
     const label = await currency.getCurrency(guild.id);
     const rich = await currency.getTopCoins(guild.id, 10);
     if (rich?.length) {
-      lines.push('Bảng xếp hạng ' + label + ' (giàu nhất): ' + rich.map((e) => `${e.rank}. ${memberName(guild, e.userId) || 'một thành viên'} — ${currency.format(e.coins, label)}`).join('; ') + '.');
+      lines.push('Bảng xếp hạng ' + label + ' (giàu nhất): ' + rich.map((e) => `${e.rank}. ${memberName(guild, e.userId) || 'một thành viên'}`).join('; ') + '.');
     }
   } catch {}
   try {

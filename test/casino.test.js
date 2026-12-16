@@ -511,23 +511,38 @@ test('dashboard reads only settings and budget, checks membership and admin perm
   assert.equal((await db.read('1')).config.base,1250);
   assert.equal(d.sent.length,0);
 });
+// Không đọc hay sửa tiến độ nhiệm vụ của bot khi kiểm thử.
+function isolatedQuests(t) {
+  const jsonStore=require('../src/utils/jsonStore');
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'raptor-quests-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const route=file=>path.basename(file)==='quests.json'?path.join(dir,'quests.json'):file;
+  for(const key of ['readJson','writeJsonAtomic']) {
+    const original=jsonStore[key];
+    t.mock.method(jsonStore,key,(file,...args)=>original(route(file),...args));
+  }
+  return dir;
+}
 test('claim command and wallet button share the same blocking timer and keep replies private',async t=>{
   const db=json(t)();
+  isolatedQuests(t);
   t.mock.method(store,'update',db.update);
   t.mock.method(require('../src/utils/quests'),'listFor',async()=>[]);
   const i={guildId:'1',user:{id:'7'},deferReply:async body=>assert.equal(body.flags,MessageFlags.Ephemeral),editReply:async body=>body};
   const first=await require('../src/commands/fun/diemdanh').execute(i);
-  assert.match(first.embeds[0].description,/5\.100 Coin/);
+  assert.match(first.embeds[0].description,/5\.130 Coin/);
   assert.match(first.embeds[0].description,/mỗi 15 phút/);
+  assert.match(first.embeds[0].description,/\+30 Coin/);
   const second=await ui.handle({...i,customId:'coin:daily'});
   assert.match(second.content,/điểm danh lại/);
-  assert.equal((await db.read('1')).users[7].balance,5100);
+  assert.equal((await db.read('1')).users[7].balance,5130);
 });
 
 test('public green check-in works in all phases and shares the private 15-minute cooldown with /diemdanh',async t=>{
   const db=json(t)(),command=require('../src/commands/fun/diemdanh');
   let now=t0;
   t.mock.method(Date,'now',()=>now);
+  isolatedQuests(t);
   t.mock.method(store,'update',db.update);
   t.mock.method(require('../src/utils/quests'),'listFor',async()=>[]);
   t.mock.method(require('../src/casino/art'),'render',async()=>Buffer.from('sample'));
@@ -543,8 +558,8 @@ test('public green check-in works in all phases and shares the private 15-minute
     if(phase==='open') {
       i.customId=buttons[0].custom_id;
       const receipt=await ui.handle(i);
-      assert.match(receipt.embeds[0].description,/\+100 Coin.*5\.100 Coin/s);
-      assert.doesNotMatch(b.content,/5\.100 Coin/);
+      assert.match(receipt.embeds[0].description,/\+100 Coin.*5\.130 Coin/s);
+      assert.doesNotMatch(b.content,/5\.130 Coin/);
       assert.match((await command.execute(i)).content,/điểm danh lại/);
     }
     now=phase==='open'?s.round.endAt:s.round.revealAt;
@@ -553,13 +568,13 @@ test('public green check-in works in all phases and shares the private 15-minute
   now=t0+15*60*1000-1;
   assert.match((await ui.handle(i)).content,/điểm danh lại/);
   now++;
-  assert.match((await ui.handle(i)).embeds[0].description,/5\.200 Coin/);
-  assert.equal((await db.read('1')).users[7].balance,5200);
+  assert.match((await ui.handle(i)).embeds[0].description,/5\.230 Coin/);
+  assert.equal((await db.read('1')).users[7].balance,5230);
   await db.update('1',state=>{state.config.checkInMinutes=3;state.config.base=400;});
   now+=179999;
   assert.match((await command.execute(i)).content,/điểm danh lại/);
   now++;
-  assert.match((await command.execute(i)).embeds[0].description,/\+400 Coin.*5\.600 Coin.*mỗi 3 phút/s);
+  assert.match((await command.execute(i)).embeds[0].description,/\+400 Coin.*5\.630 Coin.*mỗi 3 phút/s);
   assert.match((await ui.handle(i)).content,/điểm danh lại/);
 });
 
@@ -1889,8 +1904,9 @@ test('public table starts before music and recovers a missing channel on the nex
   assert.equal(d.sent.length,1);
 });
 
-async function panelFixture(t) {
+async function panelFixture(t,currency) {
   const db=json(t)(),d=discord();
+  if (currency) await db.update('1',s=>{s.config.currency=currency;});
   let now=t0;
   t.mock.timers.enable({apis:['setTimeout']});
   t.mock.method(Date,'now',()=>now);
@@ -2156,19 +2172,8 @@ test('1.0.47 currency: ví Coin cộng/trừ qua currency, sàn 0, BXH đọc t�
 });
 test('1.0.47 quests: nhiệm vụ checkin thay daily, thưởng Coin qua ví',async t=>{
   const db=json(t)();
-  // quests lưu tiến độ vào data/quests.json thật — dùng guild/user riêng
-  // (991) để không chạm dữ liệu thật, và dọn lại sau test.
+  isolatedQuests(t);
   const gid='991',uid='991';
-  const questsFile=path.join(__dirname,'..','data','quests.json');
-  const today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Ho_Chi_Minh'});
-  const key=`${gid}:${uid}:${today}`;
-  t.after(()=>{
-    try {
-      const data=JSON.parse(fs.readFileSync(questsFile,'utf8'));
-      delete data[key];
-      fs.writeFileSync(questsFile,JSON.stringify(data,null,2)+'\n');
-    } catch {}
-  });
   // currency dùng store mặc định — trỏ nó sang store test của test này.
   const {store:realStore}=require('../src/casino/store');
   const origRead=realStore.read,origUpdate=realStore.update;
@@ -2202,7 +2207,7 @@ test('1.0.47 migration: dry-run không ghi gì, chạy thật cộng 1:1 rồi v
   }));
   const run=(args)=>new Promise((resolve,reject)=>{
     execFile(process.execPath,[path.join(__dirname,'../scripts/migrate-credits-to-coin.js'),...args],
-      {cwd:path.join(__dirname,'..')},(e,stdout,stderr)=>e?reject(new Error(stderr||e.message)):resolve(stdout));
+      {cwd:path.join(__dirname,'..'),env:{...process.env,MONGODB_URI:'invalid-uri-for-json-test'}},(e,stdout,stderr)=>e?reject(new Error(stderr||e.message)):resolve(stdout));
   });
   const dry=await run(['--dry-run','--data-dir',dir]);
   assert.match(dry,/Tìm thấy 2 người có credits, tổng 1\.550 credits/);
@@ -2220,4 +2225,122 @@ test('1.0.47 migration: dry-run không ghi gì, chạy thật cộng 1:1 rồi v
   const again=await run(['--data-dir',dir]);
   assert.match(again,/Không còn credits nào > 0/);
   assert.equal(JSON.parse(fs.readFileSync(path.join(dir,'casino','1.json'),'utf8')).users['7'].balance,5350);
+});
+
+test('Coin transfer resumes after interruption, preserves existing wallets and rejects changed credits', async t=>{
+  const {transfer}=require('../scripts/migrate-credits-to-coin');
+  const open=json(t),db=open();
+  await db.update('1',s=>{game.wallet(s,'7',day).balance=40;});
+  const entry={guildId:'1',userId:'7',credits:350},entries=[entry];
+  const opts={store:db,entries,log:()=>{},clear:async()=>{throw Error('interrupted');}};
+  await assert.rejects(transfer(opts),/interrupted/);
+  assert.equal((await open().read('1')).users[7].balance,390);
+  let cleared=0;
+  const resume={...opts,store:open(),clear:async()=>{cleared++;}};
+  await transfer({...resume,dry:true});
+  assert.equal(cleared,0);
+  await transfer(resume);
+  assert.equal(cleared,1);
+  assert.equal((await open().read('1')).users[7].balance,390);
+  await assert.rejects(transfer({...resume,entries:[{...entry,credits:351}]}),/Biên nhận/);
+  assert.equal(cleared,1);
+  assert.equal((await db.read('2')).users[7],undefined);
+});
+
+test('Coin debit rechecks available funds on each write, including simultaneous purchases',async t=>{
+  const db=json(t)();
+  t.mock.method(store,'update',db.update);
+  const results=await Promise.all([1,2].map(()=>currency.spendCoins('1','7',4000)));
+  assert.deepEqual(results,[{paid:true,balance:1000},{paid:false,balance:1000}]);
+  for(const invalid of [-1,0,0.2,Infinity]) await assert.rejects(currency.spendCoins('1','7',invalid));
+  assert.equal((await db.read('1')).users['7'].balance,1000);
+});
+
+test('quest rewards survive interrupted progress writes and concurrent requests without double payment',async t=>{
+  const db=json(t)();
+  isolatedQuests(t);
+  t.mock.method(store,'update',db.update);
+  const jsonStore=require('../src/utils/jsonStore');
+  jsonStore.writeJsonAtomic.mock.mockImplementationOnce(()=>{throw Error('interrupted');});
+  await assert.rejects(quests.onCheckIn('1','7'),/interrupted/);
+  assert.equal((await db.read('1')).users[7].balance,5030);
+  await quests.onCheckIn('1','7');
+  assert.equal((await db.read('1')).users[7].balance,5030);
+  assert.equal((await quests.getProgress('1','7')).rewarded.checkin,true);
+  await Promise.all(Array.from({length:21},()=>quests.bumpChat('1','7')));
+  assert.equal((await db.read('1')).users[7].balance,5080);
+});
+
+test('Mongo migration retries a version conflict and recovers a missing clear without double credit',async()=>{
+  const {transfer}=require('../scripts/migrate-credits-to-coin');
+  let doc, writes=0, cleared=0;
+  const collection={
+    findOne:async()=>structuredClone(doc),
+    async replaceOne(filter,s) {
+      writes++;
+      if(!doc) {
+        doc=game.initial();
+        game.wallet(doc,'7',day).balance=100;
+        doc.version++;
+        throw Object.assign(new Error('duplicate'),{code:11000});
+      }
+      assert.equal(filter.version,doc.version);
+      doc=structuredClone(s);
+      return {matchedCount:1};
+    }
+  };
+  const mongo={isMongo:()=>true,mongoose:{connection:{collection:()=>collection}}};
+  const opts={entries:[{guildId:'1',userId:'7',credits:350}],store:createStore('',mongo),
+    log:()=>{},clear:async()=>{cleared++;}};
+  await transfer({...opts,dry:true});
+  assert.equal(writes,0);
+  assert.equal(cleared,0);
+  await assert.rejects(transfer({...opts,clear:async()=>{throw Error('stopped');}}),/stopped/);
+  assert.equal(doc.users[7].balance,450);
+  await transfer({...opts,store:createStore('',mongo)});
+  assert.equal(doc.users[7].balance,450);
+  assert.equal(writes,2);
+  assert.equal(cleared,1);
+});
+
+test('one private Coin wallet for check-in, shop, gacha and quests even without a game board',async t=>{
+  const db=json(t)();
+  isolatedQuests(t);
+  t.mock.method(store,'update',db.update);
+  t.mock.method(store,'read',db.read);
+  t.mock.method(require('../src/utils/activity'),'record',async()=>{});
+  t.mock.method(require('../src/utils/guildSettings'),'getGuildSettings',async()=>({
+    shopItems:[{id:'item',name:'Thẻ',price:500}],
+    gachaCfg:{cost:100,prizes:[{name:'Vé',weight:1}]}
+  }));
+  await db.update('1',s=>{s.config.enabled=false;s.config.currency='Xu';});
+  const replies=[];
+  const i={guildId:'1',user:{id:'7'},guild:{members:{fetch:async()=>({})}},
+    deferReply:async p=>assert.equal(p.flags,MessageFlags.Ephemeral),editReply:async p=>p,
+    reply:async p=>{assert.equal(p.flags,MessageFlags.Ephemeral);replies.push(p);}};
+  assert.match((await ui.handle(i,'diemdanh')).embeds[0].description,/5\.130 Xu/);
+  for(const [cmd,sub] of [['economy/shop','list'],['economy/shop','buy'],['economy/gacha','info'],['economy/gacha','open'],['fun/quests','']]){
+    i.options={getSubcommand:()=>sub,getString:()=>'item'};
+    await require('../src/commands/'+cmd).execute(i);
+    const bal=await currency.getBalance('1','7');
+    assert.ok(replies.at(-1).embeds[0].data.description.includes(game.coins(bal,'Xu')));
+  }
+  assert.equal(await currency.getBalance('1','7'),4530);
+  assert.equal(await currency.getBalance('2','7'),5000);
+});
+
+test('chosen currency survives the first countdown edit and a bet, including the dashboard preview',async t=>{
+  const {db,d,ref,svc,step}=await panelFixture(t,'¥');
+  await step(1000);
+  expectText(d.edited.at(-1).body,58);
+  assert.match(d.edited.at(-1).body.content,/Tài · 0 ¥/);
+  const state=await db.update('1',s=>game.choose(s,ref,'7','tai',100,Date.now()));
+  svc.betsChanged('1',state);
+  await step(1000);
+  expectText(d.edited.at(-1).body,57);
+  assert.match(d.edited.at(-1).body.content,/Tài · 100 ¥/);
+  const art=require('../src/casino/art');
+  art.render.mock.mockImplementation(async s=>s.config.currency);
+  assert.equal(await routes.preview('result',59,'VND'),'VND');
+  await assert.rejects(routes.preview('open',59,'invalid'),/không hợp lệ/);
 });

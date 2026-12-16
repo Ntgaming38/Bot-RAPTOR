@@ -1,8 +1,7 @@
 // Nhiệm vụ hằng ngày (/quests): chat 20 tin, voice 15 phút, điểm danh /diemdanh.
 // Hoàn thành là tự cộng Coin qua utils/currency.js. Lưu Mongo (QuestProgress) hoặc JSON.
-const fs = require('node:fs');
 const path = require('node:path');
-const { writeJsonAtomic, readJson } = require('./jsonStore');
+const jsonStore = require('./jsonStore');
 
 const FILE = path.join(__dirname, '..', '..', 'data', 'quests.json');
 const DEFS = [
@@ -17,16 +16,10 @@ function dayKey() {
 function useMongo() {
   try { return require('../db').isMongo(); } catch { return false; }
 }
-function loadAll() {
-  try {
-    if (!fs.existsSync(FILE)) return {};
-    return readJson(FILE, {});
-  } catch { return {}; }
-}
+function loadAll() { return jsonStore.readJson(FILE, {}); }
 const blank = () => ({ chat: 0, voice: 0, checkin: false, rewarded: {} });
 
-async function getProgress(guildId, userId) {
-  const day = dayKey();
+async function getProgress(guildId, userId, day=dayKey()) {
   if (useMongo()) {
     const { QuestProgress } = require('../db');
     const doc = await QuestProgress.findOne({ guildId, userId, day }).lean().catch(() => null);
@@ -37,45 +30,26 @@ async function getProgress(guildId, userId) {
   return db[`${guildId}:${userId}:${day}`] || blank();
 }
 
-async function saveProgress(guildId, userId, row) {
-  const day = dayKey();
-  if (useMongo()) {
-    const { QuestProgress } = require('../db');
-    await QuestProgress.updateOne({ guildId, userId, day }, { $set: { chat: row.chat, voice: row.voice, checkin: row.checkin, rewarded: row.rewarded } }, { upsert: true });
-    return;
+// Tách việc ghi tiến độ và chi thưởng. Ví giữ biên nhận trước khi đánh dấu đã nhận.
+async function pay(guildId,userId,day,row,mark) {
+  let completed=null;
+  for (const def of DEFS) {
+    if (Number(row[def.id] || 0)<def.target || row.rewarded[def.id]) continue;
+    const {paid,balance}=await require('./currency').rewardQuest(guildId,userId,day,def);
+    row.rewarded[def.id]=true;
+    if (mark) await mark(def.id);
+    if (paid) completed={...def,balance};
   }
-  const db = loadAll();
-  db[`${guildId}:${userId}:${day}`] = row;
-  writeJsonAtomic(FILE, db);
+  return {row,completed};
 }
 
-// GĐ1 — đường Mongo nguyên tử: cộng tiến độ bằng $inc/$set trong một thao tác,
-// nhận thưởng bằng update CÓ ĐIỀU KIỆN (chỉ ai lật được rewarded.<id> từ
-// chưa-có sang true mới được cộng Coin) -> 2 bump song song không trả
-// thưởng 2 lần, không mất lượt cộng.
-async function bumpMongo(guildId, userId, field, amount) {
+async function bumpMongo(guildId, userId, field, amount, day) {
   const { QuestProgress } = require('../db');
-  const day = dayKey();
   const key = { guildId, userId, day };
   const update = field === 'checkin' ? { $set: { checkin: true } } : { $inc: { [field]: amount } };
   const doc = await QuestProgress.findOneAndUpdate(key, update, { upsert: true, new: true });
   const row = { chat: doc?.chat || 0, voice: doc?.voice || 0, checkin: !!doc?.checkin, rewarded: doc?.rewarded || {} };
-  let completed = null;
-  for (const def of DEFS) {
-    const cur = def.id === 'checkin' ? (row.checkin ? 1 : 0) : (row[def.id] || 0);
-    if (cur >= def.target && !row.rewarded[def.id]) {
-      const claim = await QuestProgress.updateOne(
-        { ...key, [`rewarded.${def.id}`]: { $ne: true } },
-        { $set: { [`rewarded.${def.id}`]: true } },
-      );
-      if (claim?.modifiedCount) {
-        row.rewarded[def.id] = true;
-        const balance = await require('./currency').addCoins(guildId, userId, def.reward);
-        completed = { ...def, balance };
-      }
-    }
-  }
-  return { row, completed };
+  return pay(guildId,userId,day,row,id=>QuestProgress.updateOne(key,{$set:{['rewarded.'+id]:true}}));
 }
 
 // Đường JSON: khóa theo (guild,user,ngày) để các bump song song xếp hàng,
@@ -84,35 +58,29 @@ const bumpLocks = new Map();
 function withBumpLock(lockKey, fn) {
   const prev = bumpLocks.get(lockKey) || Promise.resolve();
   const run = prev.then(fn, fn);
-  bumpLocks.set(lockKey, run.catch(() => {}));
-  return run;
+  bumpLocks.set(lockKey,run);
+  return run.finally(()=>{if(bumpLocks.get(lockKey)===run) bumpLocks.delete(lockKey);});
 }
 
-async function bumpJson(guildId, userId, field, amount) {
-  const row = await getProgress(guildId, userId);
-  if (field === 'checkin') row.checkin = true;
-  else row[field] = Math.min(9999, (row[field] || 0) + amount);
-  let completed = null;
-  for (const def of DEFS) {
-    const cur = def.id === 'checkin' ? (row.checkin ? 1 : 0) : (row[def.id] || 0);
-    if (cur >= def.target && !row.rewarded[def.id]) {
-      row.rewarded[def.id] = true;
-      const balance = await require('./currency').addCoins(guildId, userId, def.reward);
-      completed = { ...def, balance };
-    }
-  }
-  await saveProgress(guildId, userId, row);
-  return { row, completed };
+async function bumpJson(guildId,userId,field,amount,day) {
+  const row=await getProgress(guildId,userId,day);
+  if(field==='checkin') row.checkin=true;
+  else row[field]=Math.min(9999,(row[field]||0)+amount);
+  const result=await pay(guildId,userId,day,row);
+  const data=loadAll();
+  data[guildId+':'+userId+':'+day]=row;
+  jsonStore.writeJsonAtomic(FILE,data);
+  return result;
 }
 
-async function bump(guildId, userId, field, amount = 1) {
-  if (useMongo()) return bumpMongo(guildId, userId, field, amount);
-  return withBumpLock(`${guildId}:${userId}:${dayKey()}`, () => bumpJson(guildId, userId, field, amount));
+async function bump(guildId,userId,field,amount=1,day=dayKey()) {
+  if(useMongo()) return bumpMongo(guildId,userId,field,amount,day);
+  return withBumpLock(guildId+':'+userId+':'+day,()=>bumpJson(guildId,userId,field,amount,day));
 }
 
 const bumpChat = (g, u) => bump(g, u, 'chat', 1);
 const bumpVoice = (g, u) => bump(g, u, 'voice', 1);
-const onCheckIn = (g, u) => bump(g, u, 'checkin', 0);
+const onCheckIn = (g, u, day) => bump(g, u, 'checkin', 0, day);
 
 async function listFor(guildId, userId) {
   const row = await getProgress(guildId, userId);

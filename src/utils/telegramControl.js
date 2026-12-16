@@ -31,7 +31,7 @@ function writeBeat() {
 }
 
 const TOGGLES = [
-  { key: 'leveling', label: 'Leveling — XP khi chat' },
+  // Chỉ quản trị viên Discord của server được bật hệ thống cấp độ trên Dashboard.
   { key: 'voicexp', label: 'XP thoại — khi ở kênh voice' },
   { key: 'aichat', label: 'AI Chat' },
   { key: 'starboard', label: 'Starboard — tin nổi bật' },
@@ -40,7 +40,6 @@ const TOGGLES = [
 
 function toggleState(key, st) {
   if (!st) return false;
-  if (key === 'leveling') return st.levelEnabled !== false;
   if (key === 'voicexp') return st.voiceXpEnabled !== false;
   if (key === 'aichat') return !!st.aiChatCfg?.enabled;
   if (key === 'starboard') return !!st.starboard?.enabled;
@@ -50,7 +49,6 @@ function toggleState(key, st) {
 
 // Patch đúng ngữ nghĩa như dashboard /overview/toggles và lệnh /ai.
 function togglePatch(key, st, v) {
-  if (key === 'leveling') return { levelEnabled: v };
   if (key === 'voicexp') return { voiceXpEnabled: v };
   if (key === 'aichat') return { aiChatCfg: { ...(st.aiChatCfg || {}), enabled: v } };
   if (key === 'starboard') return { starboard: { ...(st.starboard || {}), enabled: v } };

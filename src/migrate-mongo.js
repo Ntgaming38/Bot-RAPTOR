@@ -124,7 +124,7 @@ async function main() {
         if (parts.length < 3) continue;
         const [guildId, userId, day] = parts;
         await upsert(QuestProgress, { guildId, userId, day }, {
-          chat: row.chat || 0, voice: row.voice || 0, daily: !!row.daily, rewarded: row.rewarded || {},
+          chat: row.chat || 0, voice: row.voice || 0, checkin: !!row.checkin, rewarded: row.rewarded || {},
         });
         n++;
       }

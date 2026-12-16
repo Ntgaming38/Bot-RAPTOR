@@ -134,9 +134,11 @@ function guild(gid, user) {
 <div class="grid"><div><label>Kênh đăng BXH</label><select id="l-channel"></select></div><div><label>Top mấy</label><input id="l-limit" type="number" min="3" max="25" value="10"></div></div>
 <button id="l-save">Lưu và cập nhật BXH</button><button class="ghost" id="l-refresh">Cập nhật ngay</button><p class="mut">Bot tự sửa tin BXH mỗi 10 phút.</p></div>
 <div id="p-x" class="card" style="display:none"><h2>Level / XP</h2>
-<div><label>Hệ thống level</label><select id="x-on"><option value="1">Bật</option><option value="0">Tắt cả XP</option></select></div>
+<div class="grid"><div><label for="x-on">Hệ thống cấp độ</label><select id="x-on"><option value="0">Tắt</option><option value="1">Bật</option></select></div>
+<div><label for="x-channel">Kênh thông báo lên cấp</label><select id="x-channel"><option value="">Không gửi thông báo</option></select></div></div>
+<p class="mut">Mặc định tắt cả XP chat và XP thoại. Khi bật, bot chỉ báo lên cấp trong kênh đã chọn.</p>
 <div class="grid"><div><label>XP mỗi tin (tối thiểu)</label><input id="x-min" type="number" min="1" max="100" value="15"></div><div><label>XP mỗi tin (tối đa)</label><input id="x-max" type="number" min="1" max="100" value="25"></div>
-<div><label>Chống spam: mỗi bao nhiêu giây mới tính XP</label><input id="x-cd" type="number" min="0" max="3600" value="60"></div><div><label>Thông báo khi lên level</label><select id="x-msg"><option value="1">Bật</option><option value="0">Tắt</option></select></div>
+<div><label>Chống spam: mỗi bao nhiêu giây mới tính XP</label><input id="x-cd" type="number" min="0" max="3600" value="60"></div><div><label for="x-msg">Thông báo khi lên cấp</label><select id="x-msg"><option value="1">Bật</option><option value="0">Tắt</option></select></div>
 <div><label>XP thoại</label><select id="x-vc-on"><option value="1">Bật</option><option value="0">Tắt</option></select></div><div><label>XP mỗi phút ở kênh voice</label><input id="x-vc-xp" type="number" min="0" max="1000" value="10"></div></div>
 <h3>Role thưởng theo cấp</h3><p class="mut">Đạt mốc level thì tự nhận role. Tối đa 25 mốc.</p><div id="x-roles"></div>
 <div class="row"><input id="x-role-lv" type="number" min="1" max="999" placeholder="Cấp" aria-label="Cấp nhận thưởng" style="max-width:105px"><select id="x-role-role" aria-label="Vai trò thưởng"></select><button class="ghost" id="x-role-add" style="margin:0">Thêm mốc</button></div>
@@ -371,7 +373,9 @@ async function api(m,url,body){
     opt('l-channel',txt,l.channelId,true);$('l-limit').value=l.limit||10;
     studio.saved('w');studio.saved('l');
     const st=await api('GET','/dashboard/api/guilds/'+G+'/settings');
-    $('x-min').value=st.xpMin??15;$('x-max').value=st.xpMax??25;$('x-cd').value=st.xpCooldownSec??60;$('x-msg').value=st.levelUpMessage===false?'0':'1';$('x-on').value=st.levelEnabled===false?'0':'1';
+    $('x-min').value=st.xpMin??15;$('x-max').value=st.xpMax??25;$('x-cd').value=st.xpCooldownSec??60;$('x-msg').value=st.levelUpMessage===false?'0':'1';$('x-on').value=st.levelEnabled===true?'1':'0';
+    const levelChannels=chs.filter(c=>(c.type===0||c.type===5)&&!c.lock);
+    opt('x-channel',[{id:'',name:'Không gửi thông báo'},...levelChannels],st.levelUpChannelId||'');
     $('x-vc-on').value=st.voiceXpEnabled===false?'0':'1';$('x-vc-xp').value=st.voiceXpPerMin??10;LROLES=(st.levelRoles||[]).map(r=>({level:r.level,roleId:r.roleId}));opt('x-role-role',META.roles);renderLroles();
     $('m-words').value=(st.bannedWords||'');opt('m-log',txt,st.logChannelId,true);
     opt('k-cat',[{id:'',name:'— tạo ở đầu server —'}].concat(META.categories||[]),st.ticketCategoryId,true);
@@ -433,10 +437,10 @@ async function api(m,url,body){
 })();
 $('w-save').onclick=async()=>{try{const snapshot=studio.snapshot('w');await api('PUT','/dashboard/api/guilds/'+G+'/welcome',{channelId:$('w-channel').value||null,title:$('w-title').value||null,roleChannelId:$('w-role').value||null,rulesChannelId:$('w-rules').value||null,announceChannelId:$('w-ann').value||null,chatChannelId:$('w-chat').value||null,imageUrl:$('w-image').value||null,color:$('w-color').value||null,reactions:$('w-reactions').value,autoRoleId:$('w-autorole').value||null,bannerUrl:$('w-banner').value||null,bannerRainbow:$('w-rainbow').value==='1',welcomeText:$('w-desc').value||null,cardEnabled:$('w-card').value==='1',dmEnabled:$('w-dm').value==='1',acceptRoleId:$('w-accept').value||null,welcomeButtons:WBTS});studio.saved('w',snapshot);toast('Đã lưu lời chào.')}catch(e){toast('Lỗi: '+e.message)}};
 $('w-test').onclick=async()=>{if(!studio.checkSaved('w'))return;try{const d=await api('POST','/dashboard/api/guilds/'+G+'/welcome/test');toast('Đã gửi thử! Mở Discord xem');if(d.url)window.open(d.url,'_blank')}catch(e){toast('Lỗi: '+e.message+' (cần setup kênh trước)')}};
-$('l-save').onclick=async()=>{try{const snapshot=studio.snapshot('l');const result=await api('PUT','/dashboard/api/guilds/'+G+'/leaderboard',{channelId:$('l-channel').value||null,limit:parseInt($('l-limit').value||'10',10)});studio.saved('l',snapshot);toast(result.posted?'Đã cập nhật bảng xếp hạng.':result.settings?.channelId?'Đã lưu. Chưa đăng được, hãy kiểm tra quyền của bot.':'Đã lưu, chưa chọn kênh đăng.')}catch(e){toast('Lỗi: '+e.message)}};
+$('l-save').onclick=async()=>{try{const snapshot=studio.snapshot('l');const result=await api('PUT','/dashboard/api/guilds/'+G+'/leaderboard',{channelId:$('l-channel').value||null,limit:parseInt($('l-limit').value||'10',10)});studio.saved('l',snapshot);toast(result.posted?'Đã cập nhật bảng xếp hạng.':result.settings?.channelId?'Đã lưu. Kiểm tra hệ thống cấp độ đã bật và bot có quyền gửi tin.':'Đã lưu, chưa chọn kênh đăng.')}catch(e){toast('Lỗi: '+e.message)}};
 $('l-refresh').onclick=async()=>{if(!studio.checkSaved('l'))return;try{await api('POST','/dashboard/api/guilds/'+G+'/leaderboard/refresh');toast('Đã cập nhật BXH')}catch(e){toast('Lỗi: '+e.message+' (cần setup kênh trước)')}};
 const sectionSettings={
-x:()=>({xpMin:parseInt($('x-min').value||'15',10),xpMax:parseInt($('x-max').value||'25',10),xpCooldownSec:parseInt($('x-cd').value||'60',10),levelUpMessage:$('x-msg').value==='1',levelEnabled:$('x-on').value==='1',voiceXpEnabled:$('x-vc-on').value==='1',voiceXpPerMin:parseInt($('x-vc-xp').value||'10',10),levelRoles:LROLES}),
+x:()=>({xpMin:parseInt($('x-min').value||'15',10),xpMax:parseInt($('x-max').value||'25',10),xpCooldownSec:parseInt($('x-cd').value||'60',10),levelUpMessage:$('x-msg').value==='1',levelUpChannelId:$('x-channel').value||null,levelEnabled:$('x-on').value==='1',voiceXpEnabled:$('x-vc-on').value==='1',voiceXpPerMin:parseInt($('x-vc-xp').value||'10',10),levelRoles:LROLES}),
 m:()=>({bannedWords:$('m-words').value,logChannelId:$('m-log').value||null}),
 k:()=>({ticketCategoryId:$('k-cat').value||null,ticketStaffRoleId:$('k-staff').value||null,ticketPanelImageUrl:$('k-img').value||null,panelTitle:$('k-title').value||null,panelDescription:$('k-desc').value||null,showClaim:$('k-claim').value==='1',showTranscript:$('k-trans').value==='1',showRating:$('k-rate').value==='1',closeDelaySec:parseInt($('k-delay').value||'5',10),closeMode:$('k-mode').value,archiveCategoryId:$('k-arch').value||null,autoCloseHours:parseInt($('k-auto').value||'0',10),defaultPriority:$('k-prio').value,ticketTypes:KTYPES}),
 v:()=>({giveawayChannelId:$('v-channel').value||null,giveawayWinners:parseInt($('v-winners').value||'1',10),giveawayDuration:$('v-duration').value||null})

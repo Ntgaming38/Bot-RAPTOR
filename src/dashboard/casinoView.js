@@ -60,7 +60,7 @@ function mount($,G,api,toast,checkInValue) {
   }
   function preview() {
     const phase=val('phase'),large=phase==='large',priv=phase==='personal'||large;
-    const url=base+'/preview?phase='+phase+'&seconds='+num('seconds');
+    const url=base+'/preview?phase='+phase+'&seconds='+num('seconds')+'&currency='+encodeURIComponent(cur());
     el('image').hidden=large;
     if(!large && el('image').getAttribute('src')!==url) el('image').src=url;
     const waiting=phase==='waiting',rolling=phase==='rolling',result=phase==='result';
@@ -99,6 +99,9 @@ function mount($,G,api,toast,checkInValue) {
         :'Lượt 1–4 nhận '+fmt(b)+', lượt 5–8 nhận '+fmt(checkInValue(b,4))+', từ lượt 9 nhận '+fmt(checkInValue(b,8))+
           '. Lượt đầu ngày được cộng tối đa 60 '+cur()+' theo chuỗi.');
     el('save').textContent=val('enabled')==='true'?'Lưu và đăng bảng':'Tắt và gỡ bảng';
+    for(const [key,name] of [['base','Số '+cur()+' mỗi lần'],['checkInMode','Cách tính '+cur()],['amount',cur()+' mỗi người']]){
+      document.querySelector('label[for="tx-'+key+'"]').textContent=name;
+    }
     el('starting').textContent='Ví ban đầu · 5.000 '+cur();
     el('coin-note').textContent='/taixiu mở bảng cá nhân. /coin nhận thưởng từ 20 tin nhắn và 15 phút voice có bật XP thoại. '+cur()+' chỉ dùng trong server.';
     el('budget-note').textContent='Chỉ Quản trị viên được phát '+cur()+'. Ngân sách chung 10.000 '+cur()+' mỗi ngày, không giới hạn mỗi người. Quà không cộng vào bảng xếp hạng.';

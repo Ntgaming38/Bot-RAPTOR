@@ -3,6 +3,11 @@ const path = require('node:path');
 const { writeJsonAtomic, readJson } = require('./jsonStore');
 const config = require('../config');
 
+async function levelEnabled(guildId) {
+  const st=await require('./guildSettings').getGuildSettings(guildId,{strict:true}).catch(()=>null);
+  return st?.levelEnabled === true;
+}
+
 const FILE = path.join(__dirname, '..', '..', 'data', 'levels.json');
 
 function load() {
@@ -62,6 +67,7 @@ async function normalizeLevels(Level, guildId, userId) {
 // Cộng XP khi nhắn tin. Trả về { leveled, level, xp } hoặc null nếu đang cooldown
 async function addXp(guildId, userId) {
   const st = await require('./guildSettings').getGuildSettings(guildId).catch(() => null);
+  if (st?.levelEnabled !== true) return null;
   const xpMin = st?.xpMin ?? config.xpMin;
   const xpMax = st?.xpMax ?? config.xpMax;
   const cooldownMs = (st?.xpCooldownSec ?? config.xpCooldownSec) * 1000;
@@ -204,6 +210,7 @@ async function applyLevelRewards(guild, member, level) {
   try {
     if (!guild || !member || member.user?.bot) return;
     const st = await require('./guildSettings').getGuildSettings(guild.id).catch(() => null);
+    if (st?.levelEnabled !== true) return;
     const roles = Array.isArray(st?.levelRoles) ? st.levelRoles : [];
     for (const r of roles) {
       if (!r?.roleId || !Number.isFinite(r.level)) continue;
@@ -214,4 +221,4 @@ async function applyLevelRewards(guild, member, level) {
   } catch {}
 }
 
-module.exports = { addXp, getRank, getLeaderboard, xpNeeded, addXpAmount, setUserXp, applyLevelRewards };
+module.exports = { levelEnabled, addXp, getRank, getLeaderboard, xpNeeded, addXpAmount, setUserXp, applyLevelRewards };

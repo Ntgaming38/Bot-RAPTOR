@@ -71,17 +71,14 @@ module.exports = {
     } catch {}
 
     // 2) Cộng XP level (tắt được: dashboard tab Level → hệ thống level)
-    if (st?.levelEnabled === false) return;
+    if (st?.levelEnabled !== true) return;
     try {
       const res = await addXp(message.guild.id, message.author.id);
       if (res?.leveled) {
         const { applyLevelRewards } = require('../utils/levels');
         if (message.member) await applyLevelRewards(message.guild, message.member, res.level);
         require('../utils/activity').record(message.guild.id, 'level', `@${message.author.tag} lên cấp ${res.level}`).catch(() => {});
-        const lvlMsg = st?.levelUpMessage ?? config.levelUpMessage;
-        if (lvlMsg) {
-          await message.channel.send(require('../utils/messageStyle').content(`🎉 ${message.author} đã lên **level ${res.level}**!`,st?.levelLook)).catch(() => {});
-        }
+        await require('../utils/levelNotifications').announceLevel(message.guild, message.author.id, res.level);
       }
     } catch {}
   },

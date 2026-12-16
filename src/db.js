@@ -158,6 +158,7 @@ const guildSettingsSchema = new mongoose.Schema({
   xpMax: Number,
   xpCooldownSec: Number,
   levelUpMessage: Boolean,
+  levelUpChannelId: { type: String, default: null },
   bannedWords: { type: [String], default: undefined },
   logChannelId: { type: String, default: null },
   ticketCategoryId: { type: String, default: null },

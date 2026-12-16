@@ -9,6 +9,13 @@ function html(user) {
     <div class="chooser-banner"><small>RAPTOR　 /　 DASHBOARD</small>
       <h1>Chọn server</h1><p>Đây là các server bạn có quyền quản lý trên Discord.</p>
     </div>
+    <details id="bot-guilds" class="card" hidden>
+      <summary>${icon('server')} Server RAPTOR đang tham gia <span id="bot-guilds-count"></span></summary>
+      <p class="mut">Chỉ chủ bot xem được danh sách này. Quyền quản lý từng server do Discord cấp.</p>
+      <div class="row"><div class="search">${icon('search')}<input type="search" id="bot-guild-search" placeholder="Tên hoặc ID" aria-label="Tìm server RAPTOR đang tham gia"></div>
+      <button class="ghost" id="bot-guild-refresh">${icon('refresh')} Làm mới</button></div>
+      <ul id="bot-guild-list" aria-live="polite"></ul>
+    </details>
     <div class="filters">
       <div class="filter-group" aria-label="Trạng thái bot" role="group">
       ${[['all','Tất cả'],['in','Đã có bot'],['out','Chưa mời']].map(([id,label])=>`<button data-filter="${id}" aria-pressed="${id==='all'}">${label}<small></small></button>`).join('')}
@@ -21,7 +28,44 @@ function html(user) {
 function mount(normalize,icons) {
   const list=document.getElementById('list'), search=document.getElementById('guild-search');
   const filters=[...document.querySelectorAll('[data-filter]')];
-  let guilds=[], selected='all';
+  const owner=document.getElementById('bot-guilds'), rows=document.getElementById('bot-guild-list');
+  const find=document.getElementById('bot-guild-search'),refresh=document.getElementById('bot-guild-refresh');
+  const total=document.getElementById('bot-guilds-count');
+  let guilds=[], selected='all', joined=[];
+  function drawJoined(){
+    const q=normalize(find.value.trim());
+    const matched=joined.filter(g=>normalize(g.name).includes(q)||g.id.includes(q));
+    rows.replaceChildren();
+    for(const g of matched) {
+      const li=document.createElement('li'), name=document.createElement('b'), id=document.createElement('code');
+      name.textContent=g.name;
+      id.textContent=g.id;
+      li.append(name,id);
+      rows.append(li);
+    }
+    if(!matched.length) rows.textContent=joined.length?'Không có kết quả phù hợp.':'RAPTOR chưa tham gia server nào.';
+  }
+  async function loadJoined(){
+    refresh.disabled=true;
+    find.disabled=true;
+    total.textContent='…';
+    rows.textContent='Đang tải…';
+    joined=[];
+    try {
+      const r=await fetch('/dashboard/api/owner/guilds',{cache:'no-store'});
+      if(r.status===401||r.status===403){owner.hidden=true;total.textContent='';rows.replaceChildren();return;}
+      if(!r.ok)throw Error();
+      joined=(await r.json()).guilds;
+      total.textContent=String(joined.length);
+      find.disabled=false;
+      drawJoined();
+    }catch{
+      total.textContent='—';
+      rows.textContent='Chưa lấy được danh sách. Bấm Làm mới khi bot online.';
+    }finally{refresh.disabled=false;}
+  }
+  refresh.onclick=loadJoined;
+  find.oninput=drawJoined;
   function draw() {
     list.replaceChildren();
     const query=normalize(search.value);
@@ -63,7 +107,10 @@ function mount(normalize,icons) {
       const res=await fetch('/dashboard/api/me');
       if(res.status===401) {location.assign('/dashboard');return;}
       if(!res.ok) throw Error();
-      guilds=(await res.json()).guilds;
+      const data=await res.json();
+      guilds=data.guilds;
+      owner.hidden=!data.bot?.canListGuilds;
+      if(!owner.hidden) loadJoined();
       draw();
       search.oninput=draw;
       filters.forEach(btn=>btn.onclick=()=>{selected=btn.dataset.filter;draw();});

@@ -7,7 +7,7 @@ async function tickVoiceXp(client) {
   for (const guild of client.guilds.cache.values()) {
     try {
       const st = await require('./guildSettings').getGuildSettings(guild.id).catch(() => null);
-      if (!st || st.levelEnabled === false || st.voiceXpEnabled === false) continue;
+      if (st?.levelEnabled !== true || st.voiceXpEnabled === false) continue;
       const perMin = Math.min(1000, Math.max(0, parseInt(st.voiceXpPerMin, 10) || 0));
       if (perMin <= 0) continue;
       for (const channel of guild.channels.cache.values()) {
@@ -27,6 +27,7 @@ async function tickVoiceXp(client) {
           } catch {}
           if (res?.leveled) {
             await applyLevelRewards(guild, member, res.level);
+            await require('./levelNotifications').announceLevel(guild, member.id, res.level);
             require('./activity').record(guild.id, 'level', `@${member.user.tag} lên cấp ${res.level} (XP thoại)`).catch(() => {});
           }
         }

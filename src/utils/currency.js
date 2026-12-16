@@ -39,9 +39,41 @@ async function addCoins(guildId, userId, amount) {
   const day = game.periods(Date.now()).day;
   const s = await store.update(guildId, (state) => {
     const u = game.wallet(state, userId, day);
+    game.check(Number.isSafeInteger(amount),'Số Coin phải là số nguyên.');
+    const pending=state.round?.phase==='result'?0:(state.round?.bets?.[userId]?.amount??0);
+    game.check(Number.isSafeInteger(u.balance+amount+2*pending),'Số dư vượt giới hạn lưu trữ.');
     u.balance = Math.max(0, u.balance + amount);
   });
   return s.users[userId].balance;
+}
+
+// Chốt cả kiểm tra và trừ tiền trong cùng lần ghi, kể cả khi Mongo phải thử lại.
+async function spendCoins(guildId,userId,cost) {
+  game.check(Number.isSafeInteger(cost) && cost>0,'Giá không hợp lệ.');
+  let paid=false;
+  const state=await store.update(guildId,s=>{
+    const u=game.wallet(s,userId,game.periods(Date.now()).day);
+    paid=u.balance>=cost;
+    if(!paid) return false;
+    u.balance-=cost;
+  });
+  return {paid,balance:state.users[userId].balance};
+}
+
+// Biên nhận theo nhiệm vụ nằm cùng ví. Nếu cập nhật tiến độ bị ngắt, thử lại không cộng trùng.
+async function rewardQuest(guildId,userId,day,def) {
+  let paid=false;
+  const s=await store.update(guildId,state=>{
+    const u=game.wallet(state,userId,game.periods(Date.now()).day);
+    const receipts=u.questPaid??={};
+    paid=!(receipts[def.id]>=day);
+    if(!paid) return false;
+    const pending=state.round?.phase==='result'?0:(state.round?.bets?.[userId]?.amount??0);
+    game.check(Number.isSafeInteger(u.balance+def.reward+2*pending),'Số dư vượt giới hạn lưu trữ.');
+    u.balance+=def.reward;
+    receipts[def.id]=day;
+  });
+  return {paid,balance:s.users[userId].balance};
 }
 
 // BXH Coin giàu nhất server (cho AI Chat). Đọc từ ví Coin, không dùng credits.
@@ -55,4 +87,4 @@ async function getTopCoins(guildId, limit = 10) {
     .map((x, i) => ({ rank: i + 1, ...x }));
 }
 
-module.exports = { CURRENCIES, DEFAULT_CURRENCY, startingBalance, currencyOf, getCurrency, format, getBalance, addCoins, getTopCoins };
+module.exports = { CURRENCIES, DEFAULT_CURRENCY, startingBalance, currencyOf, getCurrency, format, getBalance, addCoins, spendCoins, rewardQuest, getTopCoins };

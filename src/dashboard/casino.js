@@ -7,9 +7,11 @@ const board=require('../casino/board');
 const art=require('../casino/art');
 const {check,coins}=game;
 
-async function preview(phase,seconds) {
+async function preview(phase,seconds,currency=game.DEFAULT_CURRENCY) {
+  check(game.CURRENCIES.includes(currency),'Tiền tệ không hợp lệ.');
   const s=game.initial(),now=Date.now();
   s.config.seconds=seconds;
+  s.config.currency=currency;
   s.seq=41;
   s.history=['tai','xiu','xiu','draw','tai','xiu'].map(result=>({result}));
   const r=game.next(s,'1','2',now);
@@ -64,7 +66,7 @@ function mount(app,guard,getClient) {
   app.get(path+'/preview',guard,route(async(req,res)=>{
     const {phase,seconds}=req.query;
     check(['waiting','open','rolling','result','personal'].includes(phase) && game.durations.includes(Number(seconds)),'Mẫu không hợp lệ.');
-    res.type(phase==='result'?'webp':'gif').send(await preview(phase,Number(seconds)));
+    res.type(phase==='result'?'webp':'gif').send(await preview(phase,Number(seconds),req.query.currency));
   }));
   app.post(path,guard,protect,route(async(req,res,guild)=>{
     const member=await manager(req,guild);

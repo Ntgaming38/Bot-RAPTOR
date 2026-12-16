@@ -1,6 +1,6 @@
-const { SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
+const { SlashCommandBuilder, PermissionFlagsBits, MessageFlags } = require('discord.js');
 const { embed } = require('../../utils/embeds');
-const { setUserXp, getRank, applyLevelRewards } = require('../../utils/levels');
+const { levelEnabled, setUserXp, getRank, applyLevelRewards } = require('../../utils/levels');
 
 module.exports = {
   group: 'level',
@@ -11,6 +11,7 @@ module.exports = {
     .addUserOption(o => o.setName('user').setDescription('Thành viên').setRequired(true))
     .addIntegerOption(o => o.setName('level').setDescription('Level muốn đặt').setRequired(true).setMinValue(0).setMaxValue(1000)),
   async execute(interaction) {
+    if (!await levelEnabled(interaction.guildId)) return interaction.reply({content:'Hệ thống cấp độ đang tắt trên server này.',flags:MessageFlags.Ephemeral});
     const user = interaction.options.getUser('user');
     const level = interaction.options.getInteger('level');
     const before = await getRank(interaction.guildId, user.id);
@@ -22,7 +23,7 @@ module.exports = {
         title: '✅ Đã đặt level',
         description: `${user} — Level **${before.level}** → Level **${after.level}** (XP trong level: ${after.xp})`,
       })],
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
   },
 };

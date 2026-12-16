@@ -3,7 +3,7 @@ const metrics=[['members','w','Thành viên'],['channels','hash','Kênh'],['role
 const shortcuts={u:'Phòng nhạc',w:'Chào mừng',r:'Vai trò',embed:'Soạn tin',t:'Hỗ trợ',mod:'Kiểm duyệt',v:'Giveaway',o:'Nhật ký'};
 const toggles=[
   ['leveling','Hệ thống XP','x-on','Tính điểm và cấp độ thành viên'],
-  ['voicexp','XP phòng thoại','x-vc-on','Cộng điểm khi ở kênh thoại'],
+  ['voicexp','XP phòng thoại','x-vc-on','Chỉ cộng khi đã bật Hệ thống XP'],
   ['starboard','Tin nổi bật','sb-on','Đưa tin đủ sao lên Starboard'],
   ['antiraid','Anti-Raid','ar-on','Chặn tài khoản mới vào ồ ạt'],
 ];

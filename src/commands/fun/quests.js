@@ -1,4 +1,4 @@
-const { SlashCommandBuilder } = require('discord.js');
+const { MessageFlags, SlashCommandBuilder } = require('discord.js');
 const { embed } = require('../../utils/embeds');
 const quests = require('../../utils/quests');
 const currency = require('../../utils/currency');
@@ -19,6 +19,7 @@ module.exports = {
     const lines = list.map((q) => `${q.done ? '✅' : '🎯'} **${q.name}** — ${q.desc}\n${bar(q.cur, q.target)} ${q.cur}/${q.target}${q.done ? ' · đã nhận thưởng' : ` · thưởng **${currency.format(q.reward, label)}**`}`);
     const earned = list.filter((q) => q.done).reduce((a, q) => a + q.reward, 0);
     await interaction.reply({
+      flags: MessageFlags.Ephemeral,
       embeds: [embed({
         title: '🗓️ Nhiệm vụ hôm nay',
         description: `${lines.join('\n\n')}\n\n🏆 Đã kiếm hôm nay: **${currency.format(earned, label)}** · 💰 Số dư: **${currency.format(bal, label)}**\nNhiệm vụ tự làm mới mỗi ngày (giờ Việt Nam).`,

@@ -18,7 +18,7 @@ function mountStudio($,templates,describe,ordinal,validImage,appearance,previews
     mod:['Kiểm duyệt','Kiểm tra đúng người trước khi thực hiện. Cấu hình từ cấm và kênh ghi log ở mục bên cạnh.'],
     am:['AutoMod','Chọn bộ lọc, hình phạt và ngoại lệ. Anti-Raid xử lý nhiều tài khoản mới vào cùng lúc.'],
     o:['Nhật ký','Chọn sự kiện cần theo dõi và một kênh riêng cho đội ngũ quản trị.'],
-    x:['Cấp độ','Đặt cách tính XP, mốc thưởng và kênh công bố bảng xếp hạng.'],
+    x:['Cấp độ','Đặt cách tính XP, mốc thưởng, kênh báo lên cấp và bảng xếp hạng.'],
     v:['Giveaway','Đặt giá trị mặc định cho lần tổ chức tiếp theo bằng /giveaway start.'],
     voice:['Phòng thoại tạm','Thành viên vào kênh tạo phòng sẽ nhận một phòng riêng với bảng điều khiển.'],
     casino:['Tài Xỉu','Thiết lập bảng chơi chung, mức thưởng điểm danh và quà tặng trong server.'],

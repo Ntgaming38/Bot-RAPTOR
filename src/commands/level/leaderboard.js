@@ -1,10 +1,11 @@
-const { SlashCommandBuilder, PermissionFlagsBits, ChannelType } = require('discord.js');
+const { SlashCommandBuilder, PermissionFlagsBits, ChannelType, MessageFlags } = require('discord.js');
 const { embed, successEmbed, errorEmbed } = require('../../utils/embeds');
+const { levelEnabled } = require('../../utils/levels');
 const { buildLeaderboardEmbed, getLeaderboardSettings, saveLeaderboardSettings, clearLeaderboardSettings, updateLeaderboardChannel } = require('../../utils/leaderboardSettings');
 
 function needAdmin(interaction) {
   if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
-    interaction.reply({ embeds: [errorEmbed('Chỉ Admin (Manage Server) mới dùng được lệnh này.')], ephemeral: true }).catch(() => {});
+    interaction.reply({ embeds: [errorEmbed('Chỉ Admin (Manage Server) mới dùng được lệnh này.')], flags: MessageFlags.Ephemeral }).catch(() => {});
     return false;
   }
   return true;
@@ -27,15 +28,18 @@ module.exports = {
     const sub = interaction.options.getSubcommand();
     const guildId = interaction.guildId;
 
+    if (sub === 'show' || sub === 'setup') {
+      if (!await levelEnabled(guildId)) return interaction.reply({content:'Hệ thống cấp độ đang tắt trên server này.',flags:MessageFlags.Ephemeral});
+    }
     if (sub === 'show') {
-      if (!interaction.deferred && !interaction.replied) await interaction.deferReply().catch(() => {});
+      if (!interaction.deferred && !interaction.replied) await interaction.deferReply({flags:MessageFlags.Ephemeral}).catch(() => {});
       const em = await buildLeaderboardEmbed(interaction.client, guildId, 10);
       return interaction.editReply({ embeds: [em] });
     }
 
     if (sub === 'setup') {
       if (!needAdmin(interaction)) return;
-      if (!interaction.deferred && !interaction.replied) await interaction.deferReply({ ephemeral: true }).catch(() => {});
+      if (!interaction.deferred && !interaction.replied) await interaction.deferReply({ flags: MessageFlags.Ephemeral }).catch(() => {});
       const channel = interaction.options.getChannel('channel');
       const top = interaction.options.getInteger('top') || 10;
       await saveLeaderboardSettings(guildId, { channelId: channel.id, limit: top });
@@ -54,14 +58,14 @@ module.exports = {
             ? `Kênh: <#${s.channelId}>\nTop: **${s.limit || 10}**\nTin nhắn: ${s.messageId ? `[mở](https://discord.com/channels/${guildId}/${s.channelId}/${s.messageId})` : 'chưa có'}\nTự cập nhật mỗi 10 phút.`
             : 'Chưa setup. Chạy `/leaderboard setup` để ghim.',
         })],
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
       });
     }
 
     if (sub === 'disable') {
       if (!needAdmin(interaction)) return;
       await clearLeaderboardSettings(guildId);
-      return interaction.reply({ embeds: [successEmbed('Đã gỡ BXH khỏi kênh riêng. Lệnh `/leaderboard show` vẫn xem được.')], ephemeral: true });
+      return interaction.reply({ embeds: [successEmbed('Đã gỡ BXH khỏi kênh riêng. Lệnh `/leaderboard show` vẫn xem được.')], flags: MessageFlags.Ephemeral });
     }
   },
 };

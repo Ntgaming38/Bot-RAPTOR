@@ -4,6 +4,16 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.48 — 2026-12-16 · Danh sách server, thông báo cấp độ và ví Coin
+
+- Chủ bot xem tổng số, tên và ID các server RAPTOR đang tham gia trên Dashboard, kể cả khi chưa tham gia server đó. Tách quyền xem khỏi quyền quản lý, kiểm tra tại API và không lưu danh sách vào phiên đăng nhập.
+- Cấp độ mặc định tắt. Chỉ người quản lý server bật trên Dashboard. Cả chat và thoại chỉ báo lên cấp trong kênh đã chọn, bỏ qua khi thiếu kênh hoặc mất quyền. Dừng bảng xếp hạng tự động khi tắt cấp độ, trả kết quả tra cứu cá nhân riêng tư.
+- Bản 1.0.47 hiển thị số dư trước khi cộng 30 Coin của nhiệm vụ điểm danh. Đã sửa số dư trả về và tách dữ liệu kiểm thử khỏi tiến độ thật. Giữ ví và điểm danh hoạt động khi tắt bàn Tài Xỉu.
+- Kiểm tra và trừ Coin trong một lần ghi khi mua hàng hoặc mở gacha. Hoàn Coin khi cửa hàng không gán được vai trò. Ghi biên nhận thưởng nhiệm vụ trong ví để tránh cộng lại. Ẩn số dư cá nhân khỏi kênh chung và chỉ cung cấp thứ hạng cho AI.
+- Script chuyển credits ghi biên nhận cùng lần cộng Coin rồi mới xóa số nguồn tương ứng. Tùy chọn `--data-dir` chỉ dùng JSON. Không tự chuyển sang JSON khi MongoDB lỗi. Nếu script 1.0.47 đã bị ngắt, đối chiếu bản sao lưu trước khi tiếp tục.
+- Đồng bộ nhãn tiền tệ đã chọn với ảnh xem trước trên Dashboard và xác nhận đồng hồ vẫn hiển thị đúng nhãn sau khi nhận cược.
+- Kiểm chứng bằng `npm test` với 189/189 bài đạt trên dữ liệu tách biệt, gồm kiểm tra quyền, giao diện, hai lần mua đồng thời, ngắt giữa chừng và thử lại trên JSON và MongoDB mô phỏng.
+
 ## 1.0.47 — 2026-12-16 · Gộp credits thành Coin, bỏ lệnh `/credits` và daily
 
 - Chỉ còn một tiền tệ duy nhất là **Coin**. Hệ credits cũ (SocialProfile `credits`, `/credits daily` 100/ngày, nhiệm vụ chat +50 / voice +50 / daily +30) đã bỏ. Mọi cộng/trừ tiền đều qua ví Coin trong bản ghi casino của server (`casino_tables` / `data/casino/<gid>.json`, số dư khởi điểm 5.000) qua module mới `src/utils/currency.js` (`getBalance`, `addCoins` kẹp sàn 0, `getTopCoins`, `format`, `getCurrency`).

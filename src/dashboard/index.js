@@ -6,6 +6,7 @@ const views = require('./views');
 const renameGrants = require('../utils/renameGrants');
 const messageStyle = require('../utils/messageStyle');
 const musicDiag = require('../music/diag');
+const {levelChannel} = require('../utils/levelNotifications');
 
 const API = 'https://discord.com/api/v10';
 const MANAGE_GUILD = 0x20n;
@@ -115,6 +116,16 @@ async function isBotOwner(u) {
   return ids.includes(String(u.id));
 }
 
+// Danh sách toàn bot không dùng quyền của chủ một server hay quyền sửa hồ sơ.
+async function canListBotGuilds(user) {
+  const configured = String(process.env.BOT_OWNER_ID || '').trim();
+  if (configured) return user.id === configured;
+  const app = client?.application;
+  if (!app?.owner && app?.fetch) await app.fetch().catch(()=>null);
+  const owner = app?.owner;
+  return !!user.id && user.id === (owner?.ownerId || owner?.id);
+}
+
 function canEditBotProfile(u, ownerId) {
   if (!u) return false;
   const ids = Array.isArray(ownerId) ? ownerId.map(String) : (ownerId ? [String(ownerId)] : []);
@@ -160,7 +171,7 @@ function friendlyDiscordError(e) {
 
 function overviewToggles(st) {
   return {
-    leveling: st.levelEnabled !== false,
+    leveling: st.levelEnabled === true,
     voicexp: st.voiceXpEnabled !== false,
     starboard: !!st.starboard?.enabled,
     antiraid: !!st.antiraid?.enabled,
@@ -298,7 +309,20 @@ function mount(app) {
   });
 
   // --- API ---
+  app.get('/dashboard/api/owner/guilds', async (req,res)=>{
+    res.set('Cache-Control','private, no-store');
+    const user=req.session?.user;
+    if (!user) return res.status(401).json({error:'login'});
+    if (!await canListBotGuilds(user)) return res.status(403).json({error:'forbidden'});
+    if (!client?.isReady?.()) return res.status(503).json({error:'bot-offline'});
+    // Không đưa danh sách này vào session.guilds. Quyền quản lý vẫn xét theo Discord.
+    const guilds=Array.from(client.guilds.cache.values(), g=>({id:g.id,name:g.name || 'Chưa tải được tên'}));
+    guilds.sort((a,b)=>a.name.localeCompare(b.name,'vi') || a.id.localeCompare(b.id));
+    res.json({guilds});
+  });
+
   app.get('/dashboard/api/me', async (req, res) => {
+    res.set('Cache-Control','private, no-store');
     const u = req.session?.user;
     if (!u) return res.status(401).json({ error: 'login' });
     const guilds = [];
@@ -315,6 +339,7 @@ function mount(app) {
         avatarUrl: client.user.displayAvatarURL({ size: 128 }),
         canEdit: canEditBotProfile(u, await botOwnerIds()),
         isOwner: await isBotOwner(u),
+        canListGuilds: await canListBotGuilds(u),
       } : null,
     });
   });
@@ -565,7 +590,17 @@ function mount(app) {
     }
     const cd = num(b.xpCooldownSec, 0, 3600);
     if (cd !== undefined) patch.xpCooldownSec = cd;
-    if (b.levelUpMessage !== undefined) patch.levelUpMessage = !!b.levelUpMessage;
+    for (const key of ['levelEnabled','levelUpMessage']) {
+      if (b[key] === undefined) continue;
+      if (typeof b[key] !== 'boolean') return res.status(400).json({error:'Chọn bật hoặc tắt cấp độ.'});
+      patch[key]=b[key];
+    }
+    if (b.levelUpChannelId !== undefined) {
+      const id=b.levelUpChannelId;
+      if (id !== null && id !== '' && !levelChannel(client?.guilds.cache.get(req.params.gid),id))
+        return res.status(400).json({error:'Hãy chọn kênh văn bản trong server mà RAPTOR có quyền xem và gửi tin.'});
+      patch.levelUpChannelId=id || null;
+    }
     if (b.bannedWords !== undefined) {
       patch.bannedWords = String(b.bannedWords || '').split(/[,\n]/).map((w) => w.trim().toLowerCase()).filter(Boolean);
     }
@@ -615,7 +650,6 @@ function mount(app) {
     if (b.giveawayDuration !== undefined) patch.giveawayDuration = String(b.giveawayDuration || '').slice(0, 20) || null;
     if (b.language !== undefined) patch.language = b.language === 'en' ? 'en' : 'vi';
     if (b.prefix !== undefined) patch.prefix = String(b.prefix || '').slice(0, 5) || '!';
-    if (b.levelEnabled !== undefined) patch.levelEnabled = !!b.levelEnabled;
     if (b.voiceXpEnabled !== undefined) patch.voiceXpEnabled = !!b.voiceXpEnabled;
     if (b.voiceXpPerMin !== undefined) {
       const n = parseInt(b.voiceXpPerMin, 10);
@@ -1385,7 +1419,11 @@ function mount(app) {
     try {
       if (d.settings) {
         const keys = ['levelLook','ticketLook','automodLook','giveawayLook','starboardLook','musicLook','xpMin', 'xpMax', 'xpCooldownSec', 'levelUpMessage', 'bannedWords', 'logChannelId', 'ticketCategoryId', 'ticketStaffRoleId', 'ticketPanelImageUrl', 'ticketTypes', 'panelTitle', 'panelDescription', 'showClaim', 'showTranscript', 'showRating', 'closeDelaySec', 'archiveCategoryId', 'closeMode', 'autoCloseHours', 'defaultPriority', 'musicDefaultVolume', 'giveawayChannelId', 'giveawayWinners', 'giveawayDuration', 'language', 'timezone', 'prefix', 'levelEnabled', 'voiceXpEnabled', 'voiceXpPerMin', 'levelRoles', 'automod', 'antiraid', 'starboard', 'disabledCommands', 'shopItems', 'inviteCfg', 'embedTemplates'];
-        await require('../utils/guildSettings').saveGuildSettings(gid, pick(d.settings, keys));
+        const patch=pick(d.settings, keys);
+        for (const key of ['levelEnabled','levelUpMessage']) if (typeof patch[key]!=='boolean') delete patch[key];
+        const id=d.settings.levelUpChannelId;
+        if (id !== undefined) patch.levelUpChannelId=levelChannel(client?.guilds.cache.get(gid),id)?.id || null;
+        await require('../utils/guildSettings').saveGuildSettings(gid, patch);
         done.push('cài đặt chung');
       }
     } catch {}

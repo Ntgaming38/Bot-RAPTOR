@@ -376,3 +376,64 @@ test('Tài Xỉu shows the private wallet, previews giveaway totals and waits fo
   assert.equal(writes[1].body.amount,500);
   check();
 });
+
+test('Level settings start off, preview the selected channel, and let an admin clear it',async t=>{
+  const {$,click,input,writes,check}=await dashboard(t);
+  await click('t-x');
+  assert.equal($('x-on').value,'0');
+  assert.equal($('x-channel').value,'');
+  await input('x-on','1');
+  await input('x-channel','99');
+  assert.match($('x-pv').textContent,/welcome/);
+  await click('x-save');
+  assert.equal(writes.at(-1).body.levelEnabled,true);
+  assert.equal(writes.at(-1).body.levelUpChannelId,'99');
+  await input('x-channel','');
+  await click('x-save');
+  assert.equal(writes.at(-1).body.levelUpChannelId,null);
+  check();
+});
+
+test('Bot owner can filter joined guilds by name or ID and refresh without management links',async t=>{
+  let joined=[{id:'100',name:'Đêm <i>Hội</i>'},{id:'200',name:'Gaming'}];
+  const dom=new JSDOM(views.home({username:'Minh'}),{
+    url:'http://localhost/dashboard',runScripts:'dangerously',
+    beforeParse(w){
+      w.fetch=async path=>{
+        if(path.endsWith('/me'))return Response.json({guilds:[],bot:{canListGuilds:true}});
+        if(path.endsWith('/owner/guilds'))return Response.json({guilds:joined});
+        return Response.json({},{status:403});
+      };
+    },
+  });
+  const w=dom.window,$=id=>w.document.getElementById(id);
+  t.after(()=>w.close());
+  await flush();
+  assert.equal($('bot-guilds').hidden,false);
+  assert.equal($('bot-guilds-count').textContent,'2');
+  const rows=$('bot-guild-list'),search=$('bot-guild-search');
+  assert.equal(rows.querySelector('i, a'),null);
+  assert.equal($('list').querySelector('a'),null);
+  search.value='hoi';
+  search.dispatchEvent(new w.Event('input'));
+  assert.equal(rows.querySelector('code').textContent,'100');
+  assert.equal(rows.childElementCount,1);
+  search.value='200';
+  search.dispatchEvent(new w.Event('input'));
+  assert.equal(rows.querySelector('b').textContent,'Gaming');
+  joined=joined.slice(0,1);
+  $('bot-guild-refresh').click();
+  await flush();
+  assert.equal($('bot-guilds-count').textContent,'1');
+  assert.equal(rows.childElementCount,0);
+});
+
+test('currency label in the check-in settings matches the live preview and its image',async t=>{
+  const {$,doc,click,input,check}=await dashboard(t);
+  await click('t-casino');
+  await input('tx-currency','¥');
+  assert.equal(new URL($('tx-image').src).searchParams.get('currency'),'¥');
+  assert.equal(doc.querySelector('label[for="tx-base"]').textContent,'Số ¥ mỗi lần');
+  assert.match($('tx-starting').textContent,/5\.000 ¥/);
+  check();
+});

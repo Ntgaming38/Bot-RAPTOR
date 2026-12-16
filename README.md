@@ -2,7 +2,11 @@
 
 Bot hoàn chỉnh, chạy 24/24, lệnh slash `/`, dễ thêm chức năng mới.
 
-## RAPTOR 1.0.46 · Tài Xỉu – Đỏ son & Ngà
+## RAPTOR 1.0.48 · Danh sách server, cấp độ và ví Coin
+
+Trên **Dashboard → Chọn server**, mở **Server RAPTOR đang tham gia** để xem tổng số, tên và ID của các server hiện có bot. Tìm theo tên hoặc ID và bấm **Làm mới** để cập nhật. Danh sách chỉ hiện với chủ ứng dụng Discord hoặc chủ nhóm sở hữu ứng dụng. Nếu đặt `BOT_OWNER_ID`, chỉ tài khoản Discord có ID đó xem được. Quyền quản lý vẫn xét riêng theo từng server.
+
+### Tài Xỉu – Đỏ son & Ngà
 
 Mẫu A1.1 dùng nền sơn mài đỏ son, cành mai vàng và hai thẻ màu ngà. Hai bên bảng hiện **TÀI** màu xanh ngọc và **XỈU** màu đỏ son. Bấm **Luật** trên Discord hoặc **Luật chơi** trên bàn web để xem khoảng điểm. Trên bảng chung, vòng vàng đánh dấu kết quả mới nhất, ở cuối hàng lịch sử bên phải.
 
@@ -41,15 +45,22 @@ Trong **Dashboard → Tài Xỉu**, chọn một kênh văn bản, xem thử cá
 - **Bám cuối kênh** chuyển bảng sau khi có tin nhắn của thành viên, tối đa một lần mỗi 30 giây. Bot chỉ dọn tin bảng cũ của chính nó. **Ghim** cần quyền Ghim tin nhắn. **Giữ nguyên vị trí** chỉ sửa tin đã đăng.
 - **`/taixiu` hoặc Ví của tôi** mở bảng cá nhân. Chọn **Làm mới** để cập nhật. Kênh chung chỉ hiện số người và tổng xu hai bên. Số dư trong ví đã trừ số xu đang chờ kết quả.
 - **Cách chơi**. Chọn số xu rồi xác nhận Tài hoặc Xỉu, hoặc chọn cửa trước. Nhập số nguyên từ 1 đến toàn bộ số dư, không có mức trần cố định. **Tất tay** yêu cầu xác nhận lại nếu số dư thay đổi. Mặc định 20 lượt/ngày. Các phiên tự chạy liên tục. Mặc định mỗi phiên có **59 giây chọn**, 4 giây lắc và 6 giây xem kết quả. Bàn cũ đang dùng 30 giây tự chuyển sang 59 giây từ phiên tiếp theo. Có thể đổi lại trong **Dashboard → Tài Xỉu → Thời gian chọn**. Phiên trống chỉ ghi lịch sử. Mỗi người chỉ được chọn một lần mỗi phiên. Nếu ba viên cùng mặt, bot hoàn xu. Các kết quả khác từ 4–10 là Xỉu, 11–17 là Tài. Thắng nhận lại gốc cộng lãi bằng số đã chọn. Thua mất số đã chọn.
-- **`/diemdanh`** mặc định nhận xu mỗi 15 phút. Thời gian chờ tính từ lần nhận gần nhất, độc lập theo người và server, không đặt lại khi sang ngày hay khởi động lại bot.
-- Trong **Dashboard → Tài Xỉu → Điểm danh**, nhập số xu và số phút nguyên dương rồi bấm **Lưu điểm danh**. Có thể nhập trên 150 xu. Cài đặt áp dụng ngay cho nút và lệnh, không đăng lại bảng hay thay đổi phiên đang chơi.
-- **Giảm dần và thưởng chuỗi** là chế độ mặc định. Lượt 1–4 nhận đủ mức cơ sở, lượt 5–8 nhận một nửa, từ lượt 9 nhận một phần mười. Làm tròn xuống, tối thiểu 1 xu. Lượt đầu ngày cộng thêm 10 xu cho mỗi ngày liên tiếp sau ngày đầu tiên, tối đa 60 xu. **Cố định mỗi lần** trả đúng số xu đã nhập ở mọi lượt, không cộng thưởng chuỗi.
-- **`/coin` → Kiếm xu** nhận 100 xu cho nhiệm vụ 20 tin nhắn và 150 xu cho 15 phút thoại theo tiến độ `/quests`. Voice cần bật cấp độ, XP thoại và đặt XP/phút lớn hơn 0. Kênh AFK và tự tắt nghe không được tính. Mỗi nhiệm vụ trả xu một lần mỗi ngày. Mốc ngày là 00 giờ Việt Nam, tuần bắt đầu thứ Hai.
-- **`/tangcoin nguoi_nhan:@Minh so_xu:500`** và **`/giveaway coin so_xu:500 winners:3 duration:10m`** dành cho người có quyền Quản trị viên. Ngân sách toàn server 10.000 xu/ngày, tối đa 2.000 xu/giải, tối đa 5 giveaway xu đang chạy. Trừ ngân sách khi đăng và trả lại phần chưa phát nếu kết thúc cùng ngày. Mỗi người tham gia miễn phí một lần, trừ người tổ chức. Dùng `/giveaway end` kèm ID tin để kết thúc sớm. Không thể quay lại giải xu. Giveaway thường vẫn dùng `/giveaway start`.
+- **`/coin`** mở ví riêng của mỗi người trong từng server. Số dư khởi điểm là 5.000 Coin, dùng chung cho Tài Xỉu, nhiệm vụ, cửa hàng, gacha và quà tặng. Khi gỡ bàn chơi, ví và điểm danh vẫn hoạt động. Quản trị viên có thể tắt từng lệnh trong **Quản lý lệnh**.
+- **`/diemdanh`** và nút Điểm Danh dùng chung thời gian chờ, mặc định 15 phút. Mỗi lượt nhận cố định 100 Coin. Nhiệm vụ điểm danh tự thưởng thêm 30 Coin ở lượt đầu mỗi ngày. Mốc ngày là 0 giờ Việt Nam, thời gian chờ không đặt lại khi sang ngày hoặc khởi động lại.
+- Trong **Dashboard → Tài Xỉu**, chọn **Tiền tệ** để đổi nhãn Coin, Xu, ¥ hoặc VND. Số dư giữ nguyên. Phần **Điểm danh** cho nhập số Coin và số phút nguyên dương, kể cả trên 150 Coin. Bấm **Lưu điểm danh** để áp dụng riêng phần này ngay giữa phiên. Server đã lưu chế độ giảm dần vẫn giữ cấu hình cũ.
+- Với **Giảm dần và thưởng chuỗi**, lượt 1–4 nhận đủ mức cơ sở, lượt 5–8 nhận một nửa, từ lượt 9 nhận một phần mười. Làm tròn xuống, tối thiểu 1 Coin. Lượt đầu ngày cộng thêm 10 Coin cho mỗi ngày liên tiếp sau ngày đầu tiên, tối đa 60 Coin.
+- **`/quests`** tự thưởng 50 Coin khi đủ 20 tin nhắn và 50 Coin khi đủ 15 phút thoại. **`/coin` → Kiếm Coin** cho nhận thêm một lần mỗi ngày 100 và 150 Coin tương ứng. Nhiệm vụ thoại cần bật cấp độ, XP thoại và đặt XP/phút lớn hơn 0. Kênh AFK và tự tắt nghe không được tính.
+- **`/tangcoin nguoi_nhan:@Minh so_coin:500`** và **`/giveaway coin so_coin:500 winners:3 duration:10m`** dành cho Quản trị viên. Ngân sách chung 10.000 Coin/ngày, không có trần riêng cho mỗi người. Mỗi server có tối đa 5 giveaway Coin đang chạy. Phần chưa phát được trả lại nếu kết thúc cùng ngày.
 
 ![Bản mẫu bảng cá nhân có số dư ở cạnh dưới](docs/taixiu-vi.webp)
 
-**Cân bằng xu ảo**. Ví khởi đầu 5.000 xu. Theo mặc định, điểm danh 4 lần và làm đủ hai nhiệm vụ được 650 xu/ngày trước thưởng chuỗi. Với mức cơ sở 100 xu và khoảng chờ 15 phút, nếu nhận đủ 96 lượt, hai nhiệm vụ và thưởng chuỗi tối đa, tổng là 1.790 xu/ngày. Xếp hạng chỉ tính lãi lỗ của trò chơi. Xu không chuyển nhượng, mua bán, đổi sang credits hay tiền thật.
+### Chuyển credits cũ sang Coin
+
+Lệnh `/credits` đã gỡ. Việc cập nhật mã nguồn không tự chuyển số dư. Script chuyển credits sang Coin theo tỉ lệ 1:1 trong từng server rồi đặt số dư credits cũ về 0. Ví chưa từng mở được tạo với 5.000 Coin trước khi cộng. Coin là điểm ảo trong server, không quy đổi thành tiền thật.
+
+1. Nếu bản 1.0.47 từng bị ngắt giữa lúc chuyển, đối chiếu số dư với bản sao lưu trước khi chạy lại. Bản cũ không có biên nhận khi đã cộng Coin nhưng chưa xóa credits. Nếu đã chuyển xong, không cần chạy lại.
+2. Kiểm tra nguồn dữ liệu bot đang dùng. Từ thư mục dự án, chạy `node scripts/migrate-credits-to-coin.js --dry-run` để xem số người và số Coin dự kiến. Khi có `MONGODB_URI`, script dùng MongoDB và dừng nếu kết nối lỗi. Thêm `--data-dir /duong-dan/ban-sao` để chỉ dùng JSON trong bản sao có `social.json` và thư mục `casino`.
+3. Dừng bot và sao lưu cả nguồn credits lẫn ví trước khi ghi thật. Đối chiếu lại bản chạy thử rồi chạy cùng lệnh với cùng nguồn dữ liệu, bỏ `--dry-run`. Kiểm tra lại bằng `--dry-run`, xác nhận không còn credits chờ chuyển rồi khởi động bot. Từ 1.0.48, biên nhận lưu cùng ví giúp tiếp tục khi bị gián đoạn mà không cộng lại.
 
 **Chuỗi Tài và Xỉu** tính theo các phiên liên tiếp cùng cửa trong từng server, kể cả phiên trống. Đổi cửa hoặc ra Bộ ba sẽ ngắt chuỗi. Xác suất ra Bộ ba luôn là 6/216 (khoảng 2,78%). Phiên đầu tiên và phiên ngay sau Bộ ba có xác suất ra Tài và Xỉu bằng nhau, mỗi cửa 105/216.
 
@@ -191,10 +202,11 @@ Vào voice rồi dùng:
 - Dữ liệu lưu ở `data/giveaways.json`, restart bot vẫn tự quay đúng giờ.
 
 ### 🏆 Level / XP
-- Chat để nhận XP (15–25 XP / 60s, chỉnh trong `.env`: `XP_MIN/MAX/COOLDOWN`)
-- Lên level tự báo tin nhắn (tắt bằng `LEVEL_UP_MESSAGE=false`)
-- `/rank [user]`, `/leaderboard`
-- Dữ liệu lưu ở `data/levels.json`.
+
+- Cấp độ mặc định **tắt** cho cả chat và thoại. Server đã lưu lựa chọn bật vẫn giữ nguyên. Tắt hệ thống không xóa XP cũ và tạm dừng cập nhật bảng xếp hạng.
+- Người có quyền **Quản lý server** vào **Dashboard → Cấp độ**, bật **Hệ thống cấp độ**, bật **Thông báo khi lên cấp**, chọn **Kênh thông báo lên cấp** rồi lưu. Để tính XP mà không gửi tin, chọn **Không gửi thông báo**.
+- Bot chỉ báo lên cấp trong kênh đã chọn của chính server đó. Nếu bỏ chọn, kênh bị xóa hoặc bot mất quyền xem hay gửi tin, bot im lặng. Không gửi sang kênh chat hoặc DM.
+- `/rank` và `/leaderboard show` chỉ hiện kết quả cho người dùng lệnh. Bảng xếp hạng tự cập nhật có kênh riêng do quản trị viên đặt qua Dashboard hoặc `/leaderboard setup`.
 
 ### 🎫 Ticket
 1. Set (tùy chọn) trong `.env`: `TICKET_CATEGORY_ID` (category chứa ticket), `TICKET_STAFF_ROLE_ID` (role staff)

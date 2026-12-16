@@ -81,12 +81,13 @@ async function buildLeaderboardEmbed(client, guildId, limit = 10) {
 
 // Gửi mới hoặc sửa tin nhắn BXH trong kênh đã setup
 async function updateLeaderboardChannel(client, guildId) {
+  if (!await require('./levels').levelEnabled(guildId)) return null;
   const s = await getLeaderboardSettings(guildId);
   if (!s.channelId) return null;
   const guild = await client.guilds.fetch(guildId).catch(() => null);
   if (!guild) return null;
   const ch = await guild.channels.fetch(s.channelId).catch(() => null);
-  if (!ch?.isTextBased()) {
+  if (!ch?.isTextBased() || ch.guildId !== guildId) {
     console.warn('[leaderboard] không tìm thấy kênh', s.channelId);
     return null;
   }

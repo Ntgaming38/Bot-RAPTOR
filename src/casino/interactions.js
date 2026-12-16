@@ -45,7 +45,7 @@ async function wallet(i,action) {
   const list=await quests.listFor(gid,uid);
   let notice='';
   const s=await store.update(gid,state=>{
-    check(state.config.enabled,'Tài Xỉu đang tắt.');
+    // Ví dùng chung với Shop và nhiệm vụ, kể cả khi quản trị viên đã gỡ bàn chơi.
     const now=Date.now();
     if(action==='diemdanh') notice='✅ Điểm danh thành công · **+'+coins(game.claim(state,uid,now),state.config?.currency)+'**';
     else if(action==='earn') {
@@ -55,8 +55,9 @@ async function wallet(i,action) {
   });
   if(action==='diemdanh') {
     try {
-      const q=await quests.onCheckIn(gid,uid);
+      const q=await quests.onCheckIn(gid,uid,s.users[uid].claim);
       if(q?.completed) {
+        s.users[uid].balance=q.completed.balance;
         const label=s.config?.currency || game.DEFAULT_CURRENCY;
         notice+='\n🎯 Hoàn thành nhiệm vụ **'+q.completed.name+'**: thưởng thêm **+'+coins(q.completed.reward,label)+'**!';
       }
@@ -196,8 +197,8 @@ async function run(i,name) {
   if(name) return wallet(i,name);
   if(i.customId==='coin:view') return wallet(i,'coin');
   if(i.customId==='coin:join') {
-    await store.update(i.guildId,s=>prizes.join(s,i.message.id,i.channelId,i.user.id,Date.now()));
-    return {content:'🎉 Đã tham gia. Nếu trúng, Coin sẽ được cộng tự động vào /coin.'};
+    const state=await store.update(i.guildId,s=>prizes.join(s,i.message.id,i.channelId,i.user.id,Date.now()));
+    return {content:'🎉 Đã tham gia. Nếu trúng, '+(state.config?.currency || game.DEFAULT_CURRENCY)+' sẽ được cộng tự động vào /coin.'};
   }
   if(i.customId==='coin:daily'||i.customId==='coin:earn') return wallet(i,i.customId==='coin:daily'?'diemdanh':'earn');
   return play(i);
