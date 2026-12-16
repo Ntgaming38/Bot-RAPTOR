@@ -83,10 +83,19 @@ test('Empty replies and corrupt downloads cannot signal model readiness',async t
   corrupt.stop();
 });
 
-function localEnv(t, env={}){
+async function localEnv(t, env={}){
+  // Trên VPS chạy bằng root, thư mục mặc định được dùng chung giữa bản thử và bản đang chạy.
+  // Tách cả selection.json lẫn cờ enabled. Không đọc hoặc ghi lựa chọn thật khi chạy npm test.
+  const originalCache=runtime.CACHE;
+  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'raptor-ai-test-'));
+  runtime.CACHE=dir;
+  t.after(async()=>{
+    runtime.CACHE=originalCache;
+    await fs.rm(dir,{recursive:true,force:true});
+  });
   const filename=require.resolve('../src/utils/aiLocal');
   const original=process.env;
-  process.env={...original,AI_LOCAL_MODEL:'qwen3:1.7b',AI_LOCAL_AUTO:'',...env};
+  process.env={...original,AI_LOCAL_MODEL:'qwen3:1.7b',AI_LOCAL_AUTO:'',AI_LOCAL_PRESET:'',...env};
   delete require.cache[filename];
   t.after(()=>{delete require.cache[filename]; process.env=original;});
   t.mock.method(runtime,'enabled',()=>false);
@@ -94,7 +103,7 @@ function localEnv(t, env={}){
 }
 
 test('Dashboard reads and messages never install a model, owner activation only uses pinned local Qwen',async t=>{
-  const local=localEnv(t);
+  const local=await localEnv(t);
   t.mock.method(global,'fetch',async()=>{throw Error('offline');});
   const probe=t.mock.method(runtime,'createRuntime',()=>{
     const status=()=>({phase:'ready',ready:true,model:'qwen3:0.6b',engine:'llama.cpp'});
@@ -119,7 +128,7 @@ test('Dashboard reads and messages never install a model, owner activation only 
 });
 
 test('Ollama, explicit disable and custom models are respected',async t=>{
-  const local=localEnv(t,{AI_LOCAL_AUTO:'true'});
+  const local=await localEnv(t,{AI_LOCAL_AUTO:'true'});
   t.mock.method(global,'fetch',async()=>Response.json({details:{format:'gguf'}}));
   t.mock.method(runtime,'createRuntime',()=>assert.fail('unexpected installation'));
   assert.equal((await local.start()).engine,'Ollama');
@@ -133,7 +142,7 @@ test('Ollama, explicit disable and custom models are respected',async t=>{
 });
 
 test('Enabled Qwen starts once across reconnects, with useful feedback during startup',async t=>{
-  const local=localEnv(t,{AI_LOCAL_AUTO:'true'});
+  const local=await localEnv(t,{AI_LOCAL_AUTO:'true'});
   t.mock.method(global,'fetch',async()=>{throw Error('offline');});
   const probe=t.mock.method(runtime,'createRuntime',()=>{
     const status=()=>({ready:false,phase:'downloading',model:'qwen3:0.6b',engine:'llama.cpp'});
@@ -207,7 +216,7 @@ test('Managed updates recognize saved state without an invocation ID and respect
 });
 
 test('Ordinary managed host upgrades when legacy Ollama names 0.6B but is offline',async t=>{
-  const local=localEnv(t,{AI_LOCAL_MODEL:small,AI_LOCAL_PRESET:'',INVOCATION_ID:''});
+  const local=await localEnv(t,{AI_LOCAL_MODEL:small,AI_LOCAL_PRESET:'',INVOCATION_ID:''});
   t.mock.method(global,'fetch',async()=>{throw Error('offline');});
   runtime.enabled.mock.mockImplementation(()=>true);
   const opts=await fixtures(t);
@@ -352,7 +361,7 @@ async function legacyCache(t,invalid){
 
 test('4B-only deployment saves a successful probe before pruning and never reinstalls old models',async t=>{
   const opts=await legacyCache(t);
-  const local=localEnv(t,{AI_LOCAL_PRESET:'',AI_LOCAL_MODEL:medium});
+  const local=await localEnv(t,{AI_LOCAL_PRESET:'',AI_LOCAL_MODEL:medium});
   runtime.enabled.mock.mockImplementation(()=>true);
   const models=require('../src/utils/aiModels');
   const policy=models.migrateTo4B;
@@ -443,4 +452,34 @@ test('A host already using 4B still rechecks it before cleanup, then never falls
   assert.deepEqual(opts.started,[large,large]);
   for(const name of [small,medium])await assert.rejects(fs.stat(opts.item(name)),{code:'ENOENT'});
   await next.stop();
+});
+
+test('A first-install test cannot inherit or overwrite an existing 4B-only deployment',async t=>{
+  const live=await fs.mkdtemp(path.join(os.tmpdir(),'raptor-prior-cache-'));
+  const original=runtime.CACHE;
+  const file=path.join(live,'selection.json');
+  const saved=JSON.stringify({selected:large,only4b:true,checks:{[large]:{phase:'passed',ms:630}}});
+  await fs.writeFile(file,saved);
+  await fs.writeFile(path.join(live,runtime.models[large].name),'existing-model');
+  await fs.writeFile(path.join(live,'enabled'),small);
+  runtime.CACHE=live;
+  let local;
+  try {
+    local=await localEnv(t,{AI_LOCAL_AUTO:'true'});
+    assert.notEqual(runtime.CACHE,live);
+    t.mock.method(global,'fetch',async()=>{throw Error('offline');});
+    const started=[];
+    t.mock.method(runtime,'createRuntime',({model,dir})=>{
+      started.push({model,dir});
+      const status=()=>({ready:true,phase:'ready',model,threads:1});
+      return {status,start:async()=>status(),stop:async()=>{},chat:async()=>'42'};
+    });
+    assert.equal((await local.start()).model,small);
+    assert.deepEqual(started,[{model:small,dir:runtime.CACHE}]);
+    assert.equal(await fs.readFile(file,'utf8'),saved);
+    assert.equal(await fs.readFile(path.join(live,runtime.models[large].name),'utf8'),'existing-model');
+  } finally {
+    t.after(()=>{runtime.CACHE=original;});
+    await fs.rm(live,{recursive:true,force:true});
+  }
 });

@@ -4,6 +4,11 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.59 — 2026-12-17 · Cách ly kiểm thử Qwen khi cập nhật VPS
+
+- Khi VPS đã lưu lựa chọn 4B, hai bài kiểm thử cài mới có thể đọc nhầm `selection.json` của bot đang chạy và làm bản cập nhật bị chặn. Dùng thư mục tạm riêng cho từng bài kiểm tra khởi động, bỏ ảnh hưởng của cấu hình ghim mô hình từ môi trường.
+- Kiểm chứng bằng cách mô phỏng kho mô hình sẵn có, kiểm tra tệp cũ không bị sửa, chạy `npm test` và thử nâng từ 1.0.56 khi bản 1.0.58 đã bị đánh dấu lỗi.
+
 ## 1.0.58 — 2026-12-17 · Tách kiểm thử theo cấu hình máy
 
 - Khi chạy kiểm thử trực tiếp trong thư mục đã cài bộ cập nhật trên máy bot-raptor, trường hợp nâng cấp thông thường nhận nhầm chính sách chỉ dùng 4B. Mô phỏng rõ từng loại máy cho hai bài kiểm tra và giữ nguyên các điều kiện kiểm tra an toàn.
