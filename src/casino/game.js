@@ -64,18 +64,24 @@ function nextClaimAt(config, user) {
 function checkInValue(base, count) {
   return count < 4 ? base : Math.max(1,Math.floor(base/(count < 8 ? 2 : 10)));
 }
-function claim(s, uid, now) {
-  const day = periods(now).day;
-  const u = wallet(s,uid,day);
-  const nextAt = nextClaimAt(s.config,u);
-  check(now >= nextAt, 'Bạn có thể điểm danh lại <t:' + Math.ceil(nextAt/1000) + ':R>.');
+// Dự báo trên /help dùng cùng quy tắc với giao dịch, không khởi tạo hay sửa ví.
+function checkInQuote(config, u, day) {
+  const claims = u.day === day ? u.claims : 0;
   let bonus = 0, streak = u.streak;
   if (u.claim !== day) {
     const yesterday = new Date(Date.parse(day) - 86400000).toISOString().slice(0,10);
     streak = u.claim === yesterday ? u.streak + 1 : 1;
     bonus = Math.min(maxStreakBonus,(streak-1)*10);
   }
-  const reward = s.config.checkInMode==='fixed' ? s.config.base : checkInValue(s.config.base,u.claims) + bonus;
+  const reward = config.checkInMode==='fixed' ? config.base : checkInValue(config.base,claims) + bonus;
+  return {reward, streak};
+}
+function claim(s, uid, now) {
+  const day = periods(now).day;
+  const u = wallet(s,uid,day);
+  const nextAt = nextClaimAt(s.config,u);
+  check(now >= nextAt, 'Bạn có thể điểm danh lại <t:' + Math.ceil(nextAt/1000) + ':R>.');
+  const {reward, streak} = checkInQuote(s.config, u, day);
   // Chừa chỗ cho cả gốc và lãi nếu người chơi đang chờ kết quả.
   const pending = s.round?.phase==='result' ? 0 : (s.round?.bets[uid]?.amount ?? 0);
   check(Number.isSafeInteger(u.balance+reward+2*pending),'Số dư vượt độ chính xác lưu trữ.');
@@ -233,5 +239,5 @@ function ranking(s, key, period) {
     .map(([id,u]) => ({ id, net:u[key].net })).sort((a,b) => b.net-a.net).slice(0,5);
 }
 module.exports = { defaults, durations, amounts, label, coins, initial, GameError, check, config, periods, wallet,
-  confirmChoice, checkInConfig, nextClaimAt, checkInValue, claim, collect, rewards, next, verify, canChoose, choose, outcome, tally, advance, statistics, ranking,
+  confirmChoice, checkInConfig, nextClaimAt, checkInValue, checkInQuote, claim, collect, rewards, next, verify, canChoose, choose, outcome, tally, advance, statistics, ranking,
   CURRENCIES, DEFAULT_CURRENCY, startingBalance };

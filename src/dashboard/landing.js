@@ -4,7 +4,7 @@ const scenes=[
   ['arcade','Tokyo Arcade'],['rain','Tokyo Rain'],['tokyo','Shibuya'],['sakura','Anime Sakura'],['gaming','RAPTOR Gaming']
 ];
 const features=[
-  ['u','Phòng nhạc','Gửi tên bài hát hoặc đường dẫn vào kênh nhạc. Cả phòng có thể xem hàng chờ, bỏ phiếu qua bài và lưu bài yêu thích.','/play','/queue','/panel'],
+  ['u','Phòng nhạc','Gửi tên bài hát hoặc đường dẫn vào kênh nhạc. Cả phòng có thể xem hàng chờ, bỏ phiếu qua bài và lưu bài yêu thích.','/play','/queue','/help'],
   ['w','Chào mừng','Chọn kênh đón thành viên, chèn tên và số thứ tự tự động, thêm logo, ảnh lớn và các nút liên kết.','/welcome','/goodbye'],
   ['r','Chọn vai trò','Tạo bảng tự chọn theo trò chơi, sở thích hoặc nhóm nhận tin. Đặt giới hạn và ghi chú cho từng vai trò.','/rolepanel create','/rolepanel add'],
   ['t','Hỗ trợ','Mở kênh riêng giữa thành viên và nhóm hỗ trợ. Phân loại yêu cầu, nhận xử lý và xem đánh giá sau khi đóng.','/ticket setup'],

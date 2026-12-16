@@ -1,8 +1,9 @@
 const { EmbedBuilder, ButtonBuilder, ButtonStyle, ActionRowBuilder, StringSelectMenuBuilder,
   MessageFlags, PermissionFlagsBits, escapeMarkdown } = require('discord.js');
 const { version } = require('../../package.json');
-const { groupOf } = require('./commandPolicy');
-const { banner } = require('./panelBanner');
+const { groupOf, reason, allowed } = require('./commandPolicy');
+const settings = require('./guildSettings');
+const game = require('../casino/game');
 const radio = require('../music/radio');
 
 const categories = [
@@ -27,14 +28,63 @@ const { Primary, Success, Danger } = ButtonStyle;
 const footer = 'RAPTOR  /  v' + version;
 const privateFlag = MessageFlags.Ephemeral;
 
-function commandsFor(client, key) {
-  return [...client.commands.values()].filter(c => (c.menuGroup || groupOf(c)) === key).sort((a, b) => a.data.name.localeCompare(b.data.name));
+const managerOnly = new Set(['ai', 'announce', 'goodbye', 'rolepanel', 'logs']);
+function visible(i, cmd) {
+  if (!cmd) return false;
+  if (!i) return true;
+  const { name, default_member_permissions: perms } = cmd.data;
+  if (perms != null && !i.memberPermissions?.has(BigInt(perms))) return false;
+  if (managerOnly.has(name) && !i.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) return false;
+  const st = settings.lastKnown(i.guildId);
+  return !reason(st, cmd) && !require('../music/room').restriction(i, name, st);
 }
-function categoryMenu(owner, page) {
-  return menu(owner, 'nav', 'Chọn nhóm chức năng', [
-    { label: 'Trang chủ', emoji: '🏠', value: 'home', default: page === 'home' },
-    ...categories.map(c => ({ label: c.label, value: c.key, emoji: c.emoji, description: c.description, default: c.key === page })),
+
+function commandsFor(client, key, i) {
+  return [...client.commands.values()]
+    .filter(c => (c.menuGroup || groupOf(c)) === key && visible(i, c))
+    .sort((a, b) => a.data.name.localeCompare(b.data.name));
+}
+
+function categoryMenu(i, client, page) {
+  const options = categories.filter(c => commandsFor(client, c.key, i).length)
+    .map(c => ({ label: c.label, value: c.key, emoji: c.emoji, description: c.description, default: c.key === page }));
+  return options.length ? menu(i.user.id, 'nav', 'Chọn nhóm lệnh', options) : null;
+}
+
+async function profileFor(i, client) {
+  const can = key => visible(i, client.commands.get(key));
+  const uid = i.user.id;
+  const name = String(i.member?.displayName || i.user.globalName || i.user.username || 'bạn')
+    .replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu, '').trim() || 'bạn';
+  const examples = [['play', 'Phát nhạc'], ['coin', 'Xem ví'], ['quests', 'Nhiệm vụ'],
+    ['rank', 'Hồ sơ'], ['ping', 'Độ trễ'], ['help', 'Trợ giúp']].filter(([key]) => can(key)).slice(0, 3);
+  const profile = { name, examples, balance: can('coin') ? 'Ví chưa tải được' : 'Ví đang tắt',
+    checkin: can('diemdanh') ? 'Chưa rõ thưởng' : 'Điểm danh tắt',
+    quests: can('quests') ? 'Nhiệm vụ —' : 'Nhiệm vụ tắt' };
+  const [wallet, tasks] = await Promise.allSettled([
+    can('coin') || can('diemdanh') ? require('../casino/store').store.read(i.guildId) : null,
+    can('quests') ? require('./quests').listFor(i.guildId, uid) : null,
   ]);
+  if (tasks.value) profile.quests = 'Nhiệm vụ ' + tasks.value.filter(q => q.done).length + '/' + tasks.value.length;
+  if (wallet.value) {
+    const { config, users } = wallet.value;
+    const u = users[uid] || {};
+    const now = Date.now();
+    if (can('coin')) profile.balance = game.coins(u.balance ?? game.startingBalance, config.currency);
+    if (can('diemdanh')) {
+      const next = game.nextClaimAt(config, u);
+      if (next > now) {
+        profile.next = Math.ceil(next / 1000);
+        // Discord cập nhật thời gian tương đối bên ngoài ảnh. Ghi giờ cố định để ảnh không đếm sai.
+        const clock = new Date(next).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' });
+        profile.checkin = 'Lúc ' + clock + ' (VN)';
+      } else {
+        const { reward } = game.checkInQuote(config, u, game.periods(now).day);
+        profile.checkin = 'Nhận ' + game.coins(reward, config.currency);
+      }
+    }
+  }
+  return profile;
 }
 
 function progress(node) {
@@ -67,45 +117,70 @@ function musicCard(i, client, card) {
   card.setFooter({ text: footer + '   •   Tự cập nhật 15 giây/lần trong 10 phút' });
 }
 
-function render(i, client, key) {
+function render(i, client, key, profile, image) {
   const owner = i.user.id;
-  const cat = categories.find(c => c.key === key);
-  const card = new EmbedBuilder().setColor(cat?.color || 0x876aff).setFooter({ text: footer + '   •   Chỉ bạn điều khiển bảng này' });
-  const rows = [categoryMenu(owner, cat?.key || 'home')];
+  const group = key === 'songs' ? 'music' : key;
+  const cat = categories.find(c => c.key === group);
+  const card = new EmbedBuilder().setColor(cat?.color || 0x876aff).setFooter({ text: footer });
+  const rows = [];
   const b = (...args) => button(owner, ...args);
-  if (!cat) {
-    card.setTitle('Chọn chức năng').setDescription('Mở một nhóm trong menu hoặc dùng các nút nhanh bên dưới.')
-      .addFields({ name: '🧭 Danh mục', value: client.commands.size + ' lệnh · ' + categories.length + ' nhóm', inline: true },
-        { name: '📡 Discord', value: client.ws?.ping >= 0 ? client.ws.ping + ' ms' : 'Đang kết nối', inline: true });
-    rows.push(row(b('view:music', 'Phòng nhạc', '🎧', Primary), b('do:play', 'Phát nhạc', '▶️', Success),
-      b('do:favorite:list', 'Yêu thích', '💜')),
-      row(b('do:rank', 'Hồ sơ', '🏆'), b('view:ai', 'AI', '✨'), b('view:system', 'Hệ thống', '📡')));
-  } else {
-    const cmds = commandsFor(client, key);
-    card.setTitle(cat.emoji + '  ' + cat.label).setDescription(cat.description);
-    if (cmds.length) rows.push(menu(owner, 'pick:' + key, 'Chọn lệnh · ' + cmds.length + ' lựa chọn', cmds.map(({ data }) => ({
-      label: '/' + data.name, description: data.description.slice(0, 100), value: data.name,
-    }))));
-    if (key === 'music') musicCard(i, client, card);
+  const add = (...items) => {
+    const buttons = items.filter(Boolean);
+    if (buttons.length) rows.push(row(...buttons));
+  };
+  function action(name, label, emoji, style, event = 'do:' + name) {
+    return visible(i, client.commands.get(name.split(':')[0])) && b(event, label, emoji, style);
+  }
+  const home = b('view:home', 'Trang chủ', '🏠');
+  const lookup = b('view:commands', 'Tra cứu lệnh', '📖');
+  const play = b('view:entertainment', 'Mở giải trí', '🎮');
+  const daily = () => action('diemdanh', 'Điểm danh', '✅', Success, 'daily:' + key);
+  if (key === 'home') {
+    if (image) card.setImage('attachment://raptor.png');
     else {
-      const lines = cmds.map(({ data }) => '`/' + data.name + '`  ' + data.description);
-      for (let n = 0; n < lines.length; n += 7) {
-        card.addFields({ name: n ? 'Các lệnh khác' : 'Lệnh trong nhóm', value: lines.slice(n, n + 7).join('\n') });
+      card.setTitle('RAPTOR · ' + (profile ? 'Chào, ' + escapeMarkdown(profile.name) + '!' : 'Trang chủ'));
+      if (profile) card.addFields(
+        { name: 'Lệnh của bot', value: profile.examples.map(([n, l]) => '`/' + n + '`  ' + l).join('\n') || '/help', inline: true },
+        { name: 'Panel giải trí', value: [profile.balance, profile.quests, profile.checkin].join('\n'), inline: true });
+    }
+    add(lookup, play);
+    add(action('play', 'Phát nhạc', '🎧'), daily(), action('taixiu', 'Tài Xỉu', '🎲'));
+  } else if (key === 'entertainment') {
+    card.setTitle('🎮  Panel giải trí').setDescription('Chọn hoạt động bạn muốn mở.');
+    add(action('nowplaying', 'Phòng nhạc', '🎧', Primary, 'view:music'), action('favorite:list', 'Yêu thích', '💜'));
+    add(action('coin', 'Xem ví', '🪙'), daily(), action('taixiu', 'Tài Xỉu', '🎲'));
+    add(action('quests', 'Nhiệm vụ', '🎯'), action('shop:list', 'Cửa hàng', '🛒'));
+    add(action('rank', 'Hồ sơ', '🏅'), action('leaderboard:show', 'Xếp hạng', '🏆'));
+    add(home, lookup);
+  } else if (key === 'music') {
+    musicCard(i, client, card);
+  } else {
+    const nav = categoryMenu(i, client, group);
+    if (nav) rows.push(nav);
+    const cmds = cat ? commandsFor(client, group, i) : [];
+    if (!cat || !cmds.length) {
+      card.setTitle('📖  Tra cứu lệnh').setDescription(cat ? 'Nhóm này hiện không có lệnh khả dụng.' :
+        'Chọn một nhóm để xem mô tả và cách dùng từng lệnh.');
+      add(home, play);
+    } else {
+      card.setTitle(cat.emoji + '  ' + cat.label).setDescription(cat.description);
+      rows.push(menu(owner, 'pick:' + group, 'Chọn lệnh · ' + cmds.length + ' lựa chọn', cmds.map(({ data }) => ({
+        label: '/' + data.name, description: data.description.slice(0, 100), value: data.name,
+      }))));
+      card.addFields({ name: 'Lệnh trong nhóm', value: cmds.map(({ data }) => '`/' + data.name + '`').join('  ') });
+      if (group === 'music') add(action('nowplaying', 'Phòng nhạc', '🎧', Primary, 'view:music'), action('play', 'Phát nhạc', '▶️'));
+      if (group === 'system') {
+        add(action('botstatus', 'Trạng thái', '📡'), action('changelog', 'Bản vá', '📦'), action('musiccheck', 'Kiểm tra nhạc', '🎧'));
+        add(action('diagnose', 'Chẩn đoán', '🩺'), action('errorlog', 'Nhật ký', '📋'), action('maintenance', 'Bảo trì', '🚧'));
       }
-      const buttons = [];
-      const admin = i.memberPermissions?.has(PermissionFlagsBits.ManageGuild);
-      if (key === 'system') {
-        buttons.push(b('do:botstatus', 'Trạng thái', '📡', Primary), b('do:changelog', 'Bản vá', '📦'), b('do:musiccheck', 'Kiểm tra nhạc', '🎧'));
-        if (admin) rows.push(row(b('do:diagnose', 'Chẩn đoán', '🩺'), b('do:errorlog', 'Nhật ký', '📋'), b('do:maintenance', 'Bảo trì', '🚧')));
-      }
-      if (key === 'ai' && admin) buttons.push(b('do:ai:status', 'Trạng thái', '📡'), b('do:ai:on', 'Bật AI', '✨', Success), b('do:ai:off', 'Tắt AI', '🔇', Danger));
-      if (key === 'fun') buttons.push(b('do:roll', 'Xúc xắc', '🎲'), b('do:quests', 'Nhiệm vụ', '🎯'));
-      if (key === 'level') buttons.push(b('do:rank', 'Hồ sơ', '🏆', Primary), b('do:leaderboard:show', 'Xếp hạng', '📊'));
-      if (key === 'utility') buttons.push(b('do:serverinfo', 'Server', '🏠'), b('do:ping', 'Độ trễ', '📡'));
-      rows.push(row(...buttons, b('view:home', 'Trang chủ', '🏠')));
+      if (group === 'ai') add(action('ai:status', 'Trạng thái', '📡'), action('ai:on', 'Bật AI', '✨', Success), action('ai:off', 'Tắt AI', '🔇', Danger));
+      if (group === 'fun') add(action('roll', 'Xúc xắc', '🎲'), action('quests', 'Nhiệm vụ', '🎯'));
+      if (group === 'level') add(action('rank', 'Hồ sơ', '🏆'), action('leaderboard:show', 'Xếp hạng', '📊'));
+      if (group === 'utility') add(action('serverinfo', 'Server', '🏠'), action('ping', 'Độ trễ', '📡'));
+      add(home, play);
     }
   }
-  return { embeds: [card], components: rows };
+  return { embeds: [card], components: rows, allowedMentions: { parse: [] } };
 }
 
 function stopLive(id) {
@@ -114,19 +189,30 @@ function stopLive(id) {
   live.delete(id);
 }
 
-async function open(i, client, key = 'home', update = false) {
+async function open(i, client, key = 'home', update = false, notice = '') {
   const id = i.guildId + ':' + i.user.id;
   stopLive(id);
-  const payload = key === 'music' ? await require('../music/board').musicView(i, client) : render(i, client, key);
-  if (update) payload.attachments = [];
-  if (key === 'home' && i.appPermissions?.has(PermissionFlagsBits.AttachFiles)) {
-    const image = await banner();
-    if (image) {
-      payload.files = [{ attachment: image, name: 'raptor.png' }];
-      payload.embeds[0].setImage('attachment://raptor.png');
-    }
+  // Bảng cũ có thể công khai. Luôn mở hồ sơ cá nhân trong phản hồi riêng.
+  if (update && !i.message?.flags?.has(privateFlag)) update = false;
+  if (key === 'music' && i.commandName !== 'nowplaying' && !await allowed(i, client, 'nowplaying')) return;
+  if (key === 'home' && !i.deferred) {
+    if (update) await i.deferUpdate();
+    else await i.deferReply({ flags: privateFlag });
   }
-  if (update) await i.update(payload);
+  const profile = key === 'home' ? await profileFor(i, client) : null;
+  let image;
+  if (profile && i.appPermissions?.has(PermissionFlagsBits.AttachFiles)) {
+    try { image = await require('./panelBanner').banner(profile); }
+    catch (error) { console.warn('[help] Không vẽ được bảng:', error.message); }
+  }
+  const payload = key === 'music' ? await require('../music/board').musicView(i, client) : render(i, client, key, profile, image);
+  if (image) payload.files = [{ attachment: image, name: 'raptor.png',
+    description: ['RAPTOR', profile.balance, profile.quests, profile.checkin].join(' · ') }];
+  if (update) payload.attachments = [];
+  if (profile?.next && !notice.includes('<t:')) notice += (notice ? '\n' : '') + 'Điểm danh tiếp <t:' + profile.next + ':R>.';
+  if (update || notice) payload.content = notice || null;
+  if (i.deferred || key === 'home') await i.editReply(payload);
+  else if (update) await i.update(payload);
   else await i.reply({ ...payload, flags: privateFlag });
   if (key !== 'music') return;
   const view = { until: Date.now() + 600_000 };
@@ -147,7 +233,7 @@ async function open(i, client, key = 'home', update = false) {
 
 // Các menu /help gửi trước khi nâng cấp chỉ được mở thành bảng riêng mới.
 async function handleSelect(i) {
-  if (i.customId.split(':')[2] !== i.user.id) return i.reply({ content: 'Mở /panel để dùng bảng riêng.', flags: privateFlag });
-  return open(i, i.client, i.values[0]);
+  if (i.customId.split(':')[2] !== i.user.id) return i.reply({ content: 'Mở /help để dùng bảng riêng.', flags: privateFlag });
+  if (await allowed(i, i.client, 'help')) return open(i, i.client, i.values[0]);
 }
 module.exports = { categories, commandsFor, row, button, menu, render, open, progress, handleSelect, stopLive };

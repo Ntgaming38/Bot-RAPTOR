@@ -33,7 +33,7 @@ function controls(q, owner = 'board', theme) {
     musiccheck: 'Kiểm tra nguồn nhạc, công cụ âm thanh và quyền voice.',
   };
   const more = [
-    ['panel','Bảng tất cả lệnh'], ['commands','Tất cả lệnh nhạc'], ['library','Thư viện và cài đặt'], ['seek','Tua nhạc'], ['volume','Chọn âm lượng'],
+    ['panel','Trang chủ RAPTOR'], ['commands','Tất cả lệnh nhạc'], ['library','Thư viện và cài đặt'], ['seek','Tua nhạc'], ['volume','Chọn âm lượng'],
     ['favorite:list','Mở yêu thích'], ['history','Lịch sử'], ['remove','Bỏ bài chờ'], ['clearqueue','Xóa hàng chờ'],
     ['aidj','AI DJ theo tâm trạng'], ['shared','Playlist chung'], ['pin','Bài ghim'], ['musicrank','Huy hiệu và xếp hạng'], ['wrapped','Tổng kết tháng'],
     ['voteskip','Bỏ phiếu qua bài'], ['sleep','Hẹn giờ ngủ'], ['autoplay','Tự phát'], ['musicstats','Thống kê'], ['musiccheck','Kiểm tra nhạc'],
@@ -94,7 +94,7 @@ function details(q, showNext = true) {
     (user ? '\nYêu cầu bởi <@' + user.id + '>' : '') +
     (showNext && next ? '\nTiếp theo · ' + escapeMarkdown(String(next.cleanTitle || next.title).slice(0, 90)) : '');
 }
-// Dùng chung cho /panel, /nowplaying và bảng cố định của server.
+// Dùng chung cho /help, /nowplaying và bảng cố định của server.
 async function musicView(i, client, shared = false, st) {
   st ??= await policy.readPolicy(i.guildId);
   const theme = st?.musicTheme;
@@ -227,7 +227,7 @@ function register(client) {
 
 async function handle(i, client) {
   const [, owner, , key] = i.customId.split(':');
-  const reject = () => i.reply({ flags, content: 'Bảng không còn hiệu lực. Mở /panel để tiếp tục.' });
+  const reject = () => i.reply({ flags, content: 'Bảng không còn hiệu lực. Mở /help để tiếp tục.' });
   if (!i.guildId || (owner !== 'board' && owner !== i.user.id)) return reject();
   if (owner === 'board') {
     const st = await policy.readPolicy(i.guildId);
@@ -235,10 +235,14 @@ async function handle(i, client) {
   }
   const action = key === 'more' ? i.values?.[0] : i.customId.split(':').slice(3).join(':');
   if (action === 'commands') {
-    const options = ui.commandsFor(client, 'music').map(({ data }) => ({ label: '/' + data.name, value: data.name, description: data.description }));
+    const options = ui.commandsFor(client, 'music', i).map(({ data }) => ({ label: '/' + data.name, value: data.name, description: data.description }));
+    if (!options.length) return i.reply({ flags, content: 'Hiện không có lệnh nhạc khả dụng.' });
     return i.reply({ flags, components: [ui.menu(i.user.id, 'pick:music', 'Lệnh nhạc', options)] });
   }
-  if (['panel','library'].includes(action)) return ui.open(i, client, action === 'panel' ? 'home' : 'library');
+  if (['panel','library'].includes(action)) {
+    if (!await policy.allowed(i, client, 'help')) return;
+    return ui.open(i, client, action === 'panel' ? 'home' : 'library', owner !== 'board');
+  }
   const actions = require('../utils/panelActions');
   if (['up','down'].includes(action)) {
     if (!await policy.allowed(i, client, 'volume')) return;

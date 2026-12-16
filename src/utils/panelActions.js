@@ -68,7 +68,11 @@ async function usage(i, client, cmd) {
   }
   const line = (path, desc) => (id ? '</' + path + ':' + id + '>' : '`/' + path + '`') + '  ·  ' + desc;
   const lines = [];
+  const managesGuild = i.memberPermissions?.has(PermissionFlagsBits.ManageGuild);
   for (const sub of data.options || []) {
+    if (!managesGuild && ((data.name === 'custom' && sub.name !== 'list') || (data.name === 'points' && sub.name !== 'view'))) continue;
+    if (data.name === 'giveaway' && sub.name === 'coin' &&
+        !require('../casino/prizes').canGrant(i.guild, i.user.id, i.memberPermissions)) continue;
     if (sub.type === 1) lines.push(line(data.name + ' ' + sub.name, sub.description));
     if (sub.type === 2) for (const s of sub.options) lines.push(line([data.name, sub.name, s.name].join(' '), s.description));
   }
@@ -84,7 +88,7 @@ function select(i, action, prompt, options) {
 async function handle(i, client, id = i.customId) {
   const [, owner, event, target, param] = id.split(':');
   if (event === 'deck') return require('../music/board').handle(i, client);
-  const deny = () => i.reply({ flags, content: 'Thao tác không hợp lệ. Hãy mở /panel của bạn.' });
+  const deny = () => i.reply({ flags, content: 'Thao tác không hợp lệ. Hãy mở /help của bạn.' });
   if (owner !== i.user.id || !i.guildId) return deny();
   const value = i.values?.[0];
   if (event === 'ask') return require('./aiActions').open(i,client,target);
@@ -93,12 +97,26 @@ async function handle(i, client, id = i.customId) {
     if (!value || value.length > 95 || !await allowed(i, client, 'aidj') || !await allowed(i, client, 'play')) return;
     return run(i, client, 'play', null, { song: value });
   }
+  if (event === 'daily') {
+    if (!['home', 'entertainment'].includes(target) || !i.message?.flags?.has(flags)) return deny();
+    if (!await allowed(i, client, 'diemdanh')) return;
+    await i.deferUpdate();
+    let notice;
+    try { notice = await require('../casino/interactions').checkIn(i); }
+    catch (error) {
+      if (!(error instanceof require('../casino/game').GameError)) throw error;
+      notice = error.message;
+    }
+    return ui.open(i, client, 'home', true, notice);
+  }
   if (event === 'nav' || event === 'view') {
     const page = event === 'nav' ? value : target;
-    if (page !== 'home' && !ui.categories.some(c => c.key === page)) return deny();
-    return ui.open(i, client, page, true);
+    if (!['home', 'commands', 'entertainment'].includes(page) && !ui.categories.some(c => c.key === page)) return deny();
+    if (!await allowed(i, client, 'help')) return;
+    return ui.open(i, client, event === 'nav' && page === 'music' ? 'songs' : page, true);
   }
   const name = event === 'pick' ? value : target;
+  // Kiểm tra đúng nhóm trước, rồi đọc lại quyền và cấu hình hiện tại bằng allowed().
   if (event === 'pick' && !ui.commandsFor(client, target).some(c => c.data.name === name)) return deny();
   const cmd = client.commands.get(name);
   if (!cmd) return deny();
@@ -162,7 +180,8 @@ async function handle(i, client, id = i.customId) {
     return run(i, client, name, sub);
   }
   if (direct.has(name)) return run(i, client, name);
-  if (name === 'help' || name === 'panel') return ui.open(i, client, 'home', true);
+  if (event === 'do' && name === 'shop' && param === 'list') return run(i, client, name, 'list');
+  if (name === 'help') return ui.open(i, client, 'home', true);
   return usage(i, client, cmd);
 }
 

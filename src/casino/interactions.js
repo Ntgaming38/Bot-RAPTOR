@@ -39,7 +39,7 @@ function walletView(s,uid,list,now,notice='') {
     footer:{text:'Đặt lại lượt chơi và nhiệm vụ lúc 00:00 giờ Việt Nam • '+currency+' ảo, không quy đổi'}}],
     components:[row(dailyButton(),button('coin:earn','Kiếm '+currency,3))]};
 }
-async function wallet(i,action) {
+async function walletOperation(i,action) {
   const gid=i.guildId,uid=i.user.id;
   const day=quests.dayKey();
   const list=await quests.listFor(gid,uid);
@@ -63,6 +63,13 @@ async function wallet(i,action) {
       }
     } catch {}
   }
+  return {s,uid,list,notice};
+}
+async function checkIn(i) {
+  return (await walletOperation(i,'diemdanh')).notice;
+}
+async function wallet(i,action) {
+  const {s,uid,list,notice}=await walletOperation(i,action);
   return walletView(s,uid,list,Date.now(),notice);
 }
 function info(s,action) {
@@ -221,4 +228,4 @@ async function handle(i,name) {
   if(refresh && !response.files) return i.followUp({...response,flags:MessageFlags.Ephemeral});
   return i.editReply({...response,...(refresh?{attachments:[]}:{}),allowedMentions:{parse:[]}});
 }
-module.exports={handle,walletView,info,personal};
+module.exports={handle,checkIn,walletView,info,personal};

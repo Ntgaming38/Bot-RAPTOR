@@ -4,6 +4,13 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.61 — 2026-12-17 · Trang chủ RAPTOR B2.1
+
+- Hai lệnh mở bảng trùng chức năng. Gộp vào `/help`, bỏ đăng ký `/panel` và giữ tùy chọn mở thẳng từng nhóm. Đường dẫn từ AI và phòng nhạc mở đúng bảng riêng.
+- Ảnh hai cột có biểu tượng cửa sổ lệnh và tai nghe, tên người gọi, ví, tiến độ nhiệm vụ và thưởng điểm danh. Thiếu quyền đính kèm thì hiện bảng chữ. Chỉ lưu nền chung trong bộ nhớ.
+- Tra cứu theo nhóm và mở giải trí ngay trên bảng. Nút điểm danh dùng cùng giao dịch với `/diemdanh`, cập nhật ví và thời gian chờ. Khi thao tác, bot kiểm tra lại quyền và cấu hình server.
+- Kiểm chứng bằng `npm test`. Thử `/help` bằng hai tài khoản, chuyển trang, quay về, điểm danh hai lần và so sánh với `/coin`.
+
 ## 1.0.60 — 2026-12-17 · Vận hành RAPTOR và hội thoại Qwen
 
 - Sửa tình trạng 4B ngừng thử khi thiếu RAM lúc khởi động. Tự thử lại với khoảng chờ tăng dần và giữ nguyên chế độ chỉ dùng 4B.

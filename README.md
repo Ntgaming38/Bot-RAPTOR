@@ -210,7 +210,7 @@ Dữ liệu được ghi theo server vào collection `casino_tables` hoặc `dat
 
 ![Mèo DJ giữa phố Tokyo](assets/music/arcade.webp)
 
-Quản trị viên chọn `/theme` → **05 · Tokyo Arcade**, hoặc vào **Dashboard → Phòng nhạc → Thiết lập → Giao diện** để xem trước rồi bấm **Lưu cài đặt nhạc**. Mở `/panel` → **Phòng nhạc**, `/nowplaying` hoặc xem bảng chung đã tạo bằng `/musicboard setup`.
+Quản trị viên chọn `/theme` → **05 · Tokyo Arcade**, hoặc vào **Dashboard → Phòng nhạc → Thiết lập → Giao diện** để xem trước rồi bấm **Lưu cài đặt nhạc**. Mở `/help` → **Mở giải trí** → **Phòng nhạc**, `/nowplaying` hoặc xem bảng chung đã tạo bằng `/musicboard setup`.
 
 - Khi chờ, dùng **Tìm bài**, **Radio** hoặc **Playlist**. Khi phát, ba nút chuyển thành **Tạm dừng** (hoặc **Phát tiếp**), **Tiếp** và **Thêm bài**.
 - Menu dưới thẻ có chú thích từng thao tác. Khi đang phát, mở menu để xem hàng chờ, chỉnh âm lượng, lưu bài, mở EQ hoặc dừng và rời voice.
@@ -248,11 +248,12 @@ Xem [ghi chú từng bản](CHANGELOG.md). Khi bot khởi động, cơ chế đ�
 
 ## Bảng điều khiển RAPTOR
 
-Gõ `/panel` hoặc `/help` trong server. Chọn nhóm ở menu đầu, chọn lệnh ở
-menu thứ hai. Các nút nhanh thao tác trực tiếp. Với các lệnh cần chọn
-thành viên, role hoặc kênh, bấm liên kết lệnh rồi điền trong Discord.
-Bảng riêng chỉ người mở điều khiển được. Nếu bot không có quyền đính kèm
-ảnh, các nút và menu vẫn dùng được.
+Gõ `/help` để mở bảng riêng. Bên trái là các lệnh thường dùng. Bên phải hiển thị
+số dư, tiến độ nhiệm vụ và thưởng điểm danh theo cài đặt của server khi mở bảng.
+Chọn **Tra cứu lệnh** để xem từng nhóm, hoặc **Mở giải trí** để vào phòng nhạc,
+ví, trò chơi và hồ sơ. Tùy chọn `group` mở thẳng một nhóm.
+Với lệnh cần chọn thành viên, role hoặc kênh, bấm liên kết rồi điền trong Discord.
+Các nút vẫn dùng được khi bot thiếu quyền đính kèm ảnh.
 
 | Mục | Cách sử dụng |
 | --- | --- |

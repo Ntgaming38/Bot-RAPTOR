@@ -13,7 +13,7 @@ const advice = {
   db: 'Kiểm tra Atlas và kết nối mạng.',
   storage: 'Kiểm tra kết nối dữ liệu và quyền ghi thư mục data.',
   ai: 'Kiểm tra nhà cung cấp và trạng thái bằng /ai status.',
-  component: 'Mở lại /panel và kiểm tra quyền gửi, sửa tin nhắn.',
+  component: 'Mở lại /help và kiểm tra quyền gửi, sửa tin nhắn.',
   service: 'Xem tác vụ đang thử lại trong /diagnose.',
 };
 function history(gid) {

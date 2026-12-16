@@ -124,7 +124,7 @@ async function open(i,client,key){
   if(!Object.hasOwn(buttons,key) || !canUse(await policy.readPolicy(i.guildId),i.channelId))
     return deny('Thao tác này không còn khả dụng.');
   const section=Object.hasOwn(sections,key);
-  const name=section?'panel':commands[key] || key;
+  const name=(section || key==='panel')?'help':commands[key] || key;
   if(!await policy.allowed(i,client,name))return;
   const panel=require('./panelActions');
   if(key==='rich'){

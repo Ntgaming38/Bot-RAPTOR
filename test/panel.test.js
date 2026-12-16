@@ -51,12 +51,14 @@ function fixture(admin = false) {
 
 test('all registered commands appear exactly once and all menus fit Discord limits', () => {
   const { client, i } = fixture(true);
+  i.memberPermissions = { has: () => true };
+  assert.ok(!commands.has('panel'));
   const shown = [];
-  for (const key of ['home', ...menu.categories.map(c => c.key)]) {
+  for (const key of ['home', 'commands', 'entertainment', ...menu.categories.map(c => c.key === 'music' ? 'songs' : c.key)]) {
     const view = menu.render(i, client, key);
     const rows = view.components.map(r => r.toJSON());
     const embed = view.embeds[0].toJSON();
-    assert.ok(embed.fields.every(f => f.value.length <= 1024));
+    assert.ok((embed.fields || []).every(f => f.value.length <= 1024));
     assert.ok(rows.length <= 5);
     const ids = new Set();
     for (const row of rows) {
@@ -78,11 +80,12 @@ test('home sends a private panel with image when available, otherwise text contr
   const { client, i, replies } = fixture();
   await menu.open(i, client);
   assert.equal(replies[0].flags, MessageFlags.Ephemeral);
-  assert.ok(!replies[0].files);
+  assert.ok(!replies[1].files);
+  assert.equal(replies[1].embeds[0].toJSON().fields.length, 2);
   i.appPermissions = { has: () => true };
   await menu.open(i, client);
-  if (replies[1].files) assert.equal(replies[1].files[0].attachment.subarray(1, 4).toString(), 'PNG');
-  assert.match(replies[1].embeds[0].toJSON().footer.text, new RegExp(require('../package.json').version.replaceAll('.', '[.]')));
+  if (replies[3].files) assert.equal(replies[3].files[0].attachment.subarray(1, 4).toString(), 'PNG');
+  assert.match(replies[3].embeds[0].toJSON().footer.text, new RegExp(require('../package.json').version.replaceAll('.', '[.]')));
 });
 
 test('music view refreshes while open, then stops on navigation', async t => {
@@ -93,6 +96,8 @@ test('music view refreshes while open, then stops on navigation', async t => {
   await flush();
   assert.equal(replies.length, 2);
   assert.match(replies[1].embeds[0].toJSON().description, /00:36/);
+  i.message = { flags: { has: flag => flag === MessageFlags.Ephemeral } };
+  i.deferUpdate = async () => { i.deferred = true; };
   await menu.open(i, client, 'home', true);
   t.mock.timers.tick(15000);
   assert.equal(replies.length, 3);
@@ -517,4 +522,147 @@ test('/taixiu replaces /casino and keeps the previous command block on buttons',
   await actions.handle({...i,customId:'rp:123:pick:fun',values:['taixiu']},client);
   assert.equal(handle.mock.callCount(),2);
   assert.equal(handle.mock.calls[1].arguments[1],'taixiu');
+});
+
+function privateClick(i, customId, values) {
+  return { ...i, customId, values, message: { flags: { has: flag => flag === MessageFlags.Ephemeral } },
+    async deferUpdate() { this.deferred = true; } };
+}
+
+test('B2.1 opens one private home, swaps pages, filters permissions and restores personal data', async t => {
+  const { client, i, replies } = fixture();
+  const state = require('../src/casino/game').initial();
+  state.config.currency = 'Xu';
+  state.config.base = 250;
+  state.users['123'] = { balance: 50000000 };
+  const original = structuredClone(state);
+  t.mock.method(require('../src/casino/store').store, 'read', async () => state);
+  t.mock.method(require('../src/utils/quests'), 'listFor', async () => [{done:true}, {done:true}, {done:false}]);
+  i.user.username = 'Thủy';
+  i.appPermissions = { has: () => true };
+  await commands.get('help').execute(i, client);
+  assert.equal(replies[0].flags, MessageFlags.Ephemeral);
+  const view = replies[1];
+  const ids = v => v.components.flatMap(r => r.toJSON().components.map(c => c.custom_id.slice(7)));
+  assert.deepEqual(ids(view), ['view:commands','view:entertainment','do:play','daily:home','do:taixiu']);
+  assert.equal(view.components[1].toJSON().components[1].style, 3);
+  if (view.files) {
+    const file = view.files[0];
+    assert.match(file.description, /50\.000\.000 Xu · Nhiệm vụ 2\/3 · Nhận 250 Xu/);
+    assert.equal(file.attachment.readUInt32BE(16), 896);
+    assert.equal(file.attachment.readUInt32BE(20), 686);
+  }
+  const click = (action, values) => actions.handle(privateClick(i, 'rp:123:' + action, values), client);
+  await click('view:commands');
+  assert.deepEqual(replies.at(-1).attachments, []);
+  assert.ok(!replies.at(-1).files);
+  assert.ok(!menu.commandsFor(client, 'fun', i).some(c => c.data.name === 'tangcoin'));
+  assert.ok(!menu.commandsFor(client, 'ai', i).length);
+  await click('nav', ['music']);
+  assert.ok(ids(replies.at(-1)).includes('pick:music'));
+  await click('view:entertainment');
+  assert.ok(ids(replies.at(-1)).includes('do:shop:list'));
+  assert.ok(ids(replies.at(-1)).includes('view:home'));
+  await click('view:home');
+  assert.deepEqual(ids(replies.at(-1)), ids(view));
+  assert.deepEqual(state, original);
+  const second = { ...i, user: { id: '456', username: 'Minh' }, appPermissions: null };
+  await menu.open(second, client);
+  const text = replies.at(-1).embeds[0].toJSON();
+  assert.match(text.title, /Minh/);
+  assert.match(text.fields[1].value, /^5\.000 Xu/);
+  assert.deepEqual(state, original);
+});
+
+test('private check-in obeys dashboard and owner, pays once, updates wallet and quest in place', async t => {
+  const { client, i, replies } = fixture();
+  const game = require('../src/casino/game');
+  const store = require('../src/casino/store').store;
+  const quests = require('../src/utils/quests');
+  const state = game.initial();
+  state.config.base = 150;
+  state.config.checkInMinutes = 25;
+  let completed = false;
+  t.mock.method(store, 'read', async () => structuredClone(state));
+  t.mock.method(store, 'update', async (gid, fn) => { fn(state); return structuredClone(state); });
+  t.mock.method(quests, 'listFor', async () => [{ done: completed }]);
+  const award = t.mock.method(quests, 'onCheckIn', async () => {
+    completed = true;
+    state.users['123'].balance += 30;
+    return { completed: { balance: state.users['123'].balance, reward: 30, name: 'Điểm danh' } };
+  });
+  const st = { disabledCommands: ['diemdanh'] };
+  t.mock.method(settings, 'getGuildSettings', async () => st);
+  const id = 'rp:123:daily:home';
+  await actions.handle(privateClick(i, id), client);
+  assert.match(replies.at(-1).content, /Dashboard/);
+  st.disabledCommands = [];
+  await actions.handle(privateClick(i, 'rp:456:daily:home'), client);
+  await actions.handle({ ...i, customId: id }, client);
+  assert.deepEqual(state.users, {});
+  await actions.handle(privateClick(i, id), client);
+  const result = replies.at(-1);
+  assert.match(result.content, /150 Coin.*\n.*30 Coin/);
+  assert.ok(result.content.includes('<t:' + Math.ceil((state.users['123'].lastClaim + 25*60000)/1000) + ':R>'));
+  assert.match(result.embeds[0].toJSON().fields[1].value, /5\.180 Coin\nNhiệm vụ 1\/1\nLúc \d{2}:\d{2} \(VN\)/);
+  await actions.handle(privateClick(i, 'rp:123:daily:entertainment'), client);
+  assert.match(replies.at(-1).content, /điểm danh lại/);
+  assert.equal(award.mock.callCount(), 1);
+  assert.equal(state.users['123'].balance, 5180);
+});
+
+test('public or legacy buttons cannot replace a public message with a private profile', async t => {
+  const { i, client, replies } = fixture();
+  t.mock.method(require('../src/casino/store').store, 'read', async () => { throw new Error('offline'); });
+  await actions.handle({ ...i, customId: 'rp:123:view:home', message: { flags: { has: () => false } } }, client);
+  assert.equal(replies[0].flags, MessageFlags.Ephemeral);
+  assert.match(replies[1].embeds[0].toJSON().fields[1].value, /Ví chưa tải được/);
+});
+
+test('tiered preview matches actual reward across Vietnamese midnight without changing claims', () => {
+  const game = require('../src/casino/game');
+  const s = game.initial();
+  s.config.checkInMode = 'tiered';
+  s.config.base = 100;
+  const u = s.users['123'] = { day: '2026-12-16', claim: '2026-12-16', streak: 3, claims: 4, balance: 5000 };
+  for (const [time, expected] of [['2026-12-16T16:40Z', 50], ['2026-12-16T17:00Z', 130]]) {
+    const now = Date.parse(time);
+    const before = structuredClone(u);
+    assert.equal(game.checkInQuote(s.config, u, game.periods(now).day).reward, expected);
+    assert.deepEqual(u, before);
+    assert.equal(game.claim(s, '123', now), expected);
+  }
+});
+
+test('legacy AI and music shortcuts open /help privately and respect disabled commands', async t => {
+  const { client, i, replies } = fixture();
+  const st = { aiChatCfg: { enabled: true }, disabledCommands: ['play', 'diemdanh', 'coin'] };
+  t.mock.method(settings, 'getGuildSettings', async () => st);
+  t.mock.method(settings, 'lastKnown', () => st);
+  const read = t.mock.method(require('../src/casino/store').store, 'read', async () => { throw Error('unexpected read'); });
+  await actions.handle({ ...i, customId: 'rp:123:ask:panel' }, client);
+  assert.equal(replies[0].flags, MessageFlags.Ephemeral);
+  const home = replies[1];
+  assert.equal(read.mock.callCount(), 0);
+  assert.equal(home.components[1].toJSON().components.length, 1);
+  assert.equal(home.components[1].toJSON().components[0].label, 'Tài Xỉu');
+  assert.doesNotMatch(home.embeds[0].toJSON().fields[0].value, /play|coin/);
+  await actions.handle(privateClick(i, 'rp:123:deck:more', ['panel']), client);
+  assert.equal(replies.length, 3);
+  assert.deepEqual(replies[2].attachments, []);
+  st.disabledCommands.push('help');
+  await actions.handle({ ...i, customId: 'rp:123:ask:panel' }, client);
+  assert.match(replies.at(-1).content, /help đang tắt/);
+});
+
+test('ManageGuild alone does not expose giveaway Coin or /tangcoin in command directory', async () => {
+  const { client, i, replies } = fixture(true);
+  assert.ok(!menu.commandsFor(client, 'fun', i).some(cmd => cmd.data.name === 'tangcoin'));
+  const click = () => actions.handle(privateClick(i, 'rp:123:pick:giveaway', ['giveaway']), client);
+  await click();
+  assert.match(replies.at(-1).embeds[0].description, /giveaway start/);
+  assert.doesNotMatch(replies.at(-1).embeds[0].description, /giveaway coin/);
+  i.guild.ownerId = i.user.id;
+  await click();
+  assert.match(replies.at(-1).embeds[0].description, /giveaway coin/);
 });

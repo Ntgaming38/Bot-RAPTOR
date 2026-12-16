@@ -35,7 +35,7 @@ async function allowed(i, client, name) {
   if (!cmd) return false;
   const perms = cmd.data.default_member_permissions;
   let why;
-  if (!i.guildId && (!i.isChatInputCommand?.() || ['system', 'music', 'ai'].includes(groupOf(cmd)) || ['panel', 'help'].includes(name))) why = 'Hãy mở bảng trong server Discord.';
+  if (!i.guildId && (!i.isChatInputCommand?.() || ['system', 'music', 'ai'].includes(groupOf(cmd)) || name === 'help')) why = 'Hãy mở bảng trong server Discord.';
   else if (!i.isChatInputCommand?.() && perms != null && !i.memberPermissions?.has(BigInt(perms))) why = 'Bạn không có quyền dùng lệnh này.';
   else if (i.guildId && name !== 'maintenance') {
     const st = await readPolicy(i.guildId);
