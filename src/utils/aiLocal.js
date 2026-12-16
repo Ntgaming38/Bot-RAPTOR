@@ -28,6 +28,8 @@ const notes={
   starting:'Đang khởi động Qwen trên VPS.',
   testing:'Đang kiểm tra câu trả lời của Qwen.',
   memory:'VPS chưa đủ RAM trống để chạy Qwen.',
+  memory_capacity:'Tổng RAM Ubuntu nhận được thấp hơn mức cần thiết cho Qwen.',
+  memory_unknown:'Không đọc được dung lượng RAM khả dụng trên VPS.',
   disk:'VPS thiếu chỗ trống để tải Qwen.',
   platform:'Bản Qwen đi kèm cần máy Linux x64.',
   runner:'Không chạy được llama.cpp trên VPS. Kiểm tra thư viện hệ thống và quyền chạy.',

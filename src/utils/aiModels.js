@@ -18,7 +18,7 @@ function automatic(env=process.env, managed=managedInstall()) {
 }
 
 function createManager({dir=engine.CACHE, factory=engine.createRuntime, compare=false, preset='', report=()=>{}}={}) {
-  let active, pending, task, closed=false;
+  let active, pending, task, retry, closed=false;
   const checks={}, running=new Map();
   const file=path.join(dir,'selection.json');
   let selected=BASE;
@@ -84,7 +84,7 @@ function createManager({dir=engine.CACHE, factory=engine.createRuntime, compare=
       }
       return true;
     } catch(e) {
-      const phase=['memory','disk','platform','directory','checksum','runner','download_error','timeout','invalid_reply'].includes(e.message)?e.message:'failed';
+      const phase=['memory','memory_unknown','memory_capacity','disk','platform','directory','checksum','runner','download_error','timeout','invalid_reply'].includes(e.message)?e.message:'failed';
       if(name!==BASE)checks[name]={phase};
       report(name,phase);
       return false;
@@ -102,11 +102,22 @@ function createManager({dir=engine.CACHE, factory=engine.createRuntime, compare=
       active=make(BASE);
       if(!(await active.start()).ready)return;
     }
-    if(!closed && compare) await runChecks();
+    if(!closed && compare){
+      await runChecks();
+      // Chỉ thử lại một lần sau khi Qwen rảnh có thể nhả bộ nhớ.
+      if(!closed && Object.values(checks).some(v=>v.phase==='memory')){
+        retry=setTimeout(()=>{
+          if(!closed && !task && !running.size && active?.status().ready)
+            task=runChecks(true).then(status).finally(()=>{task=null;});
+        },150_000);
+        retry.unref();
+      }
+    }
   }
-  async function runChecks(){
-    if(!usable(MEDIUM) && active?.status().model!==MEDIUM) await attempt(MEDIUM,active?.status().model===BASE);
-    if(!closed && !usable(LARGE) && active?.status().model!==LARGE) await attempt(LARGE,false);
+  async function runChecks(retryMemory=false){
+    const needed=name=>!usable(name) && (!retryMemory || checks[name]?.phase==='memory');
+    if(needed(MEDIUM) && active?.status().model!==MEDIUM) await attempt(MEDIUM,active?.status().model===BASE);
+    if(!closed && needed(LARGE) && active?.status().model!==LARGE) await attempt(LARGE,false);
   }
   function start(){
     if(!task && !active && !closed) task=boot().then(status).finally(()=>{task=null;});
@@ -114,16 +125,19 @@ function createManager({dir=engine.CACHE, factory=engine.createRuntime, compare=
   }
   function select(name){
     if(closed || task || !options.includes(name) || !usable(name) || name===active?.status().model)return false;
+    clearTimeout(retry);
     task=attempt(name,true).then(status).finally(()=>{task=null;});
     return true;
   }
   function compareModels(){
     if(closed || task || !active?.status().ready || (usable(MEDIUM) && usable(LARGE))) return false;
+    clearTimeout(retry);
     task=runChecks().then(status).finally(()=>{task=null;});
     return true;
   }
   async function stop(){
     closed=true;
+    clearTimeout(retry);
     await task;
     await retire(active);
     active=null;

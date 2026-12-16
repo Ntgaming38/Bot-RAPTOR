@@ -333,3 +333,10 @@ test('compound server questions cover all requested counts and exclude private v
   assert.match(body.content,/9 thành viên.*2 người đang online.*phòng thoại công khai có 1 người/s);
   assert.doesNotMatch(body.content,/Private/);
 });
+
+test('Money questions only open the wallet for direct balance requests',()=>{
+  for(const text of ['RAPTOR ơi, tôi còn bao nhiêu tiền?', 'Xem ví của tôi', 'Tôi còn bao nhiêu Coin?', 'Mình có bao nhiêu tiền trong ví?'])
+    assert.equal(actions.parse(text),'coin');
+  for(const text of ['Mình có 120.000 đồng, mua 3 quyển vở giá 15.000 đồng mỗi quyển. Mình còn bao nhiêu tiền?', 'Mua một chiếc xe máy hết bao nhiêu tiền?', 'Tiền điện tháng này bao nhiêu tiền?'])
+    assert.equal(actions.parse(text),null);
+});

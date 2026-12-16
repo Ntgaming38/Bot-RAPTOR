@@ -4,6 +4,12 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.56 — 2026-12-17 · Kiểm tra bộ nhớ khi nâng Qwen
+
+- Cả hai mô hình cùng báo thiếu bộ nhớ khi khởi động. Phân biệt tổng RAM Ubuntu nhận được, RAM khả dụng và lỗi đọc bộ nhớ. Hiện lý do trên Dashboard. Khi chỉ thiếu RAM khả dụng, thử lại một lần sau 150 giây nếu bot rảnh, không hạ ngưỡng an toàn.
+- Câu toán có cụm “bao nhiêu tiền” từng mở ví. Chỉ dùng cụm này cho câu hỏi trực tiếp về số dư, giữ thao tác xem ví riêng tư.
+- Kiểm chứng bằng `npm test`, mô phỏng RAM thấp, thử lại sau khi máy rảnh, chạy câu toán và câu hỏi tiếp theo trên hai mô hình.
+
 ## 1.0.55 — 2026-12-17 · Nâng cấp Qwen đã bật trên VPS
 
 - Trên VPS đã cập nhật, Qwen vẫn dừng ở 0.6B và chưa chạy hai bài thử. Đọc cả trạng thái của trình cập nhật, bỏ phụ thuộc vào mã phiên systemd. Tách tên Ollama cũ khỏi lựa chọn llama.cpp. Tiếp tục tôn trọng `AI_LOCAL_PRESET` và các tùy chọn tắt AI.

@@ -456,7 +456,8 @@ async function api(m,url,body){
       const info=aic.local||{};
       const pending=info.pending;
       const progress={checking:'Đang kiểm tra',downloading:'Đang tải',starting:'Đang khởi động',testing:'Đang thử trả lời với'};
-      const failures=Object.entries(info.checks||{}).filter(([,v])=>v.phase!=='passed').map(([name])=>name);
+      const reasons={memory:'RAM khả dụng chưa đủ',memory_capacity:'Ubuntu nhận ít RAM hơn mức cần thiết',memory_unknown:'không đọc được RAM khả dụng',disk:'thiếu dung lượng đĩa',download_error:'tải thất bại',checksum:'tệp không hợp lệ',invalid_reply:'sai câu thử',timeout:'quá thời gian chờ'};
+      const failures=Object.entries(info.checks||{}).filter(([,v])=>v.phase!=='passed').map(([name,v])=>name+' ('+(reasons[v.phase]||'không qua kiểm tra')+')');
       $('ai-progress').hidden=!local || (!pending && !failures.length);
       $('ai-progress').textContent=pending?(progress[pending.phase]||'Đang chuẩn bị')+' '+pending.model+'…':'Chưa chạy được '+failures.join(', ')+'.';
       $('ai-compare-box').hidden=!local || !info.canCompare || !!pending;

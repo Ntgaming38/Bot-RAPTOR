@@ -69,11 +69,19 @@ async function ensureAsset(dir, asset, progress) {
   return file;
 }
 
+function checkMemory(info, weights) {
+  const available=Number(info.match(/^MemAvailable:\s+(\d+)\s+kB/m)?.[1]);
+  const total=Number(info.match(/^MemTotal:\s+(\d+)\s+kB/m)?.[1]);
+  const required=weights.minMiB*1024;
+  if(!Number.isFinite(available))throw Error('memory_unknown');
+  if(total<required)throw Error('memory_capacity');
+  if(available<required)throw Error('memory');
+}
+
 async function prepare(dir, progress, weights) {
   if (process.platform !== 'linux' || process.arch !== 'x64') throw Error('platform');
   const info = await fsp.readFile('/proc/meminfo', 'utf8');
-  const freeKiB = Number(info.match(/MemAvailable:\s+(\d+)/)?.[1]);
-  if (!Number.isFinite(freeKiB) || freeKiB < weights.minMiB * 1024) throw Error('memory');
+  checkMemory(info,weights);
   await fsp.mkdir(dir, {recursive:true, mode:0o700});
   const stat = await fsp.lstat(dir);
   if (!stat.isDirectory() || stat.uid !== process.getuid() || (stat.mode & 0o022)) throw Error('directory');
@@ -89,7 +97,7 @@ async function prepare(dir, progress, weights) {
   const file = await ensureAsset(dir, weights, progress);
   // Kiểm tra lại RAM sau khi tải vì bot có thể vừa bắt đầu phát nhạc.
   const latest = await fsp.readFile('/proc/meminfo','utf8');
-  if (Number(latest.match(/MemAvailable:\s+(\d+)/)?.[1] || 0) < weights.minMiB*1024) throw Error('memory');
+  checkMemory(latest,weights);
   progress('starting');
   const temp = await fsp.mkdtemp(path.join(dir, 'bin-' + process.pid + '-'));
   try {
@@ -174,7 +182,7 @@ function createRuntime({dir=CACHE, model=MODEL, install=prepare, run=launch, rep
   };
   function failed(reason) {
     if (stopped || retry) return;
-    change(['memory','disk','platform','directory','checksum','download_error','runner','timeout'].includes(reason) ? reason : 'failed');
+    change(['memory','memory_unknown','memory_capacity','disk','platform','directory','checksum','download_error','runner','timeout'].includes(reason) ? reason : 'failed');
     if (failures++ < retries && !['platform','directory','checksum'].includes(phase)) {
       retry = setTimeout(() => { retry = null; start(); }, 60_000 * failures);
       retry.unref();
@@ -236,4 +244,4 @@ function createRuntime({dir=CACHE, model=MODEL, install=prepare, run=launch, rep
   }
   return {start, status, chat, stop};
 }
-module.exports = {createRuntime, verified, enabled, MODEL, models, CACHE, threadsFor};
+module.exports = {createRuntime, checkMemory, verified, enabled, MODEL, models, CACHE, threadsFor};

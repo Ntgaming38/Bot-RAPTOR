@@ -282,3 +282,45 @@ test('A switch drains an existing response before stopping the old worker',async
   assert.deepEqual(opts.stopped,[small,large]);
   await m.stop();
 });
+
+test('Preflight distinguishes insufficient guest RAM, busy memory and missing measurements',()=>{
+  const ram=(total,free)=>'MemTotal:       '+total*1024+' kB\nMemAvailable:   '+free*1024+' kB\n';
+  const check=(model,total,free)=>runtime.checkMemory(ram(total,free),runtime.models[model]);
+  assert.throws(()=>check(large,2450,1700),/memory_capacity/);
+  assert.throws(()=>check(medium,2450,1700),/^Error: memory$/);
+  assert.throws(()=>runtime.checkMemory('MemFree: 9999999 kB',runtime.models[large]),/memory_unknown/);
+  check(medium,8100,2350);
+  check(large,8100,4050);
+});
+test('After idle, retry only temporarily blocked models and keep the previous worker available',async t=>{
+  const opts=await fixtures(t);
+  let free=false, retry;
+  const m=createManager({...opts,compare:true,factory:opt=>{
+    const inst=opts.factory(opt);
+    const start=inst.start;
+    inst.start=async()=>{
+      if(opt.model===large)return {ready:false,phase:'memory_capacity'};
+      if(opt.model===medium && !free)return {ready:false,phase:'memory'};
+      return start();
+    };
+    return inst;
+  }});
+  const original=global.setTimeout;
+  const timer=t.mock.method(global,'setTimeout',(fn,ms,...args)=>{
+    if(ms!==150000)return original(fn,ms,...args);
+    retry=fn;
+    return {unref(){}};
+  });
+  const state=await m.start();
+  timer.mock.restore();
+  assert.equal(state.checks[medium].phase,'memory');
+  assert.equal(state.checks[large].phase,'memory_capacity');
+  assert.equal(state.model,small);
+  free=true;
+  retry();
+  await untilIdle(m);
+  assert.equal(m.status().model,medium);
+  assert.equal(m.status().checks[large].phase,'memory_capacity');
+  assert.deepEqual(opts.stopped,[medium,large,small]);
+  await m.stop();
+});

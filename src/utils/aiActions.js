@@ -37,7 +37,8 @@ function parse(text) {
     if(/\b(xp|cap|level)\b/.test(q)) return 'leaderboard';
     return 'top';
   }
-  if(/\b(coin|xu(?! ly| phat| huong| so)|so du|vi cua (minh|toi|to)|mo vi|xem vi|bao nhieu tien)\b/.test(q))return 'coin';
+  if(/\b(coin|xu(?! ly| phat| huong| so)|so du|vi cua (minh|toi|to)|mo vi|xem vi)\b/.test(q) ||
+    /^(?:(?:minh|toi|to|em|anh|tao|tui) )?(?:(?:dang |hien )?(?:con |co |con lai |co tat ca ))?bao nhieu tien(?: roi| trong vi)?$/.test(q))return 'coin';
   if(/\b(nhiem vu|quests?)\b/.test(q))return 'quests';
   if(/^(?:xem |mo )?(?:shop|cua hang)$/.test(q))return 'shop';
   if(/^(?:xem |mo |choi )?(?:ban )?(?:tai xiu|taixiu)$/.test(q))return 'taixiu';
