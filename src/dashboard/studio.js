@@ -31,7 +31,7 @@ function mountStudio($,templates,describe,ordinal,validImage,appearance,previews
     cmd:['Quản lý lệnh','Tắt lệnh để chặn sử dụng trong server. Discord vẫn có thể hiển thị tên lệnh.'],
     set:['Cài đặt','Tùy chỉnh server, chọn kênh nổi bật, quản lý bản sao lưu và nguồn video.'],
   };
-  const synonyms={casino:'casino xu coin điểm danh diemdanh tangcoin giveaway',w:'welcome wellcome lời chào',g:'goodbye good bye tạm biệt',r:'role phân quyền',
+  const synonyms={casino:'taixiu casino xu coin điểm danh diemdanh tangcoin giveaway',w:'welcome wellcome lời chào',g:'goodbye good bye tạm biệt',r:'role phân quyền',
     am:'anti raid antiraid bộ lọc kiểm duyệt tự động',s:'thông báo trạng thái',x:'xp level xếp hạng',set:'video tiktok sao lưu lọc link starboard',
     embed:'tin nhắn ảnh logo',u:'music âm nhạc',o:'log',t:'hỗ trợ ticket'};
   for(const [id,[name]] of Object.entries(guides)) {

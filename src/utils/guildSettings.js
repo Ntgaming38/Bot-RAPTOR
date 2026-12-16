@@ -104,6 +104,10 @@ async function getGuildSettings(guildId, { strict = false } = {}) {
   for (const [k, v] of Object.entries(over)) {
     if (v !== undefined && v !== null && v !== '' && k !== '_id' && k !== '__v' && k !== 'guildId') merged[k] = v;
   }
+  // Giữ cài đặt tắt lệnh trên các server đã dùng tên cũ, cả JSON và Mongo.
+  if (Array.isArray(merged.disabledCommands) && merged.disabledCommands.includes('casino')) {
+    merged.disabledCommands = [...new Set(merged.disabledCommands.map(name => name === 'casino' ? 'taixiu' : name))];
+  }
   cache.set(guildId, { at: Date.now(), data: merged });
   return merged;
 }

@@ -205,6 +205,11 @@
 }
 
 #tx-settings{min-width:0;padding:0;margin:0;border:0}
+#tx-checkin{margin:20px 0;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+#tx-checkin h3{margin-top:0}
+#tx-checkin .mut{line-height:1.55}
+#tx-save-checkin{margin:0 10px 6px 0}
+@media(max-width:680px){#tx-save-checkin{width:100%;margin:0 0 8px}#tx-save-checkin+.mut{display:block}}
 #casino-preview{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:center;gap:24px;border-top:1px solid var(--line);padding:22px 0}
 .tx-demo{background:#1d1b2b;border-radius:14px;padding:14px;color:#fff;font-size:16px;width:100%;max-width:620px;box-sizing:border-box;margin:auto}
 .tx-demo img{display:block;width:100%;border-radius:9px}

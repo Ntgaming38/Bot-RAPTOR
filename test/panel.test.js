@@ -497,3 +497,24 @@ test('Arcade deck routes through the command policy, validates owners and confir
   await click('volume');
   assert.match(replies.at(-1).content,/Dashboard/);
 });
+
+test('/taixiu replaces /casino and keeps the previous command block on buttons', async t => {
+  const {client,i,replies}=fixture();
+  assert.ok(client.commands.has('taixiu'));
+  assert.ok(!client.commands.has('casino'));
+  t.mock.method(db,'isMongo',()=>true);
+  t.mock.method(db.GuildSettings,'findOne',()=>({lean:async()=>({disabledCommands:['casino','rank']})}));
+  i.guildId='legacy-taixiu';
+  i.customId='tx:1:tai';
+  const st=await settings.getGuildSettings(i.guildId);
+  assert.deepEqual(st.disabledCommands,['taixiu','rank']);
+  await route.execute(i,client);
+  assert.match(replies[0].content,/\/taixiu đang tắt/);
+  const handle=t.mock.method(require('../src/casino/interactions'),'handle',async()=>{});
+  t.mock.method(settings,'getGuildSettings',async()=>({disabledCommands:[]}));
+  await route.execute(i,client);
+  assert.equal(handle.mock.callCount(),1);
+  await actions.handle({...i,customId:'rp:123:pick:fun',values:['taixiu']},client);
+  assert.equal(handle.mock.callCount(),2);
+  assert.equal(handle.mock.calls[1].arguments[1],'taixiu');
+});

@@ -1,16 +1,17 @@
 const {createCanvas,GlobalFonts,loadImage}=require('@napi-rs/canvas');
 const path=require('node:path');
 const bowl=require('./bowl');
-const {label,coins}=require('./game');
+const {label,coins,tally}=require('./game');
+const {width:W,height:H,background}=require('./scene');
 const dir=path.join(__dirname,'../../assets/casino');
-const W=1200,H=600, ink='#123e39', gold='#c59245', cream='#fff5df';
-const colors={tai:'#006459',xiu:'#b52f25',draw:'#94621c'};
+const cream='#fff0cb', gold='#eac075', ink='#4b180e';
+const colors={tai:'#124b32',xiu:'#841416',draw:'#83501e'};
 const pips=[[],[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]];
-let background;
+let layers;
 function fontSetup() {
   for(const font of ['InterBold','Lora']) GlobalFonts.registerFromPath(path.join(dir,'../music',font+'.ttf'),'TX'+font);
 }
-function text(c,str,x,y,size,color,width,serif=false) {
+function text(c,str,x,y,size,color,width,serif=true) {
   c.fillStyle=color;
   c.textAlign='center';
   c.textBaseline='alphabetic';
@@ -24,95 +25,119 @@ function circle(c,x,y,r,fill,line,weight=2) {
   c.fillStyle=fill;c.fill();
   if(line) {c.strokeStyle=line;c.lineWidth=weight;c.stroke();}
 }
-function trim(c,x,y,span) {
-  for(const sign of [-1,1]){
-    c.save();c.translate(x,y);c.scale(sign,1);
-    c.fillStyle=gold;
-    c.beginPath();c.moveTo(0,0);c.lineTo(10,-6);c.lineTo(20,0);c.lineTo(10,6);c.fill();
-    c.fillRect(20,-1,span,2);c.restore();
+function trim(c,x,y,span,color) {
+  c.fillStyle=color;
+  for(const k of [-1,1]) {
+    c.fillRect(x+k*16,y-1,k*span,2);
+    c.beginPath();c.moveTo(x,y);c.lineTo(x+k*10,y-5);c.lineTo(x+k*20,y);c.lineTo(x+k*10,y+5);c.fill();
   }
 }
-function face(c,n,x) {
-  c.save();c.translate(x,186);
-  const g=c.createLinearGradient(-61,-61,61,61);
-  g.addColorStop(0,'white');g.addColorStop(.64,'#fffaf0');g.addColorStop(1,'#f8ddb0');
-  c.beginPath();c.roundRect(-61,-61,122,122,22);
-  c.shadowColor='#50280547';c.shadowOffsetY=10;c.shadowBlur=12;
-  c.fillStyle=g;c.fill();
-  c.shadowColor='transparent';c.lineWidth=3;c.strokeStyle='#ba8a49';c.stroke();
-  for(const i of pips[n]) {
-    const x=(i%3-1)*34,y=(Math.floor(i/3)-1)*34;
-    circle(c,x,y,n===1?21:11,n===1||n===4?colors.xiu:'#142d37');
+function capsule(c,x,y,w,h,fill='#430807') {
+  c.beginPath();c.roundRect(x-w/2,y-h/2,w,h,h/2);
+  c.fillStyle=fill;c.fill();
+  c.strokeStyle=gold;c.lineWidth=3;c.stroke();
+}
+// Góc lõm và hai đường viền mô phỏng thẻ ngà dát đồng của mẫu A1.1.
+function plaque(c,x,y,w,h) {
+  const r=29;
+  c.beginPath();
+  c.moveTo(x+r,y);c.lineTo(x+w-r,y);
+  c.arc(x+w,y,r,Math.PI,Math.PI/2,true);c.lineTo(x+w,y+h-r);
+  c.arc(x+w,y+h,r,-Math.PI/2,-Math.PI,true);c.lineTo(x+r,y+h);
+  c.arc(x,y+h,r,0,-Math.PI/2,true);c.lineTo(x,y+r);
+  c.arc(x,y,r,Math.PI/2,0,true);c.closePath();
+}
+function card(c,x,side,stats) {
+  const accent=colors[side];
+  const paper=c.createLinearGradient(x-140,170,x+140,440);
+  paper.addColorStop(0,'#e8bb7f');paper.addColorStop(.32,'#fff1ce');
+  paper.addColorStop(.72,'#f4d7a5');paper.addColorStop(1,'#dca665');
+  c.save();
+  plaque(c,x-145,166,290,276);
+  c.shadowColor='#260203ad';c.shadowBlur=14;c.shadowOffsetY=7;
+  c.fillStyle=paper;c.fill();c.shadowColor='transparent';
+  c.lineWidth=5;c.strokeStyle=gold;c.stroke();
+  plaque(c,x-138,173,276,262);c.strokeStyle='#96522d';c.lineWidth=2;c.stroke();
+  text(c,label[side].toUpperCase(),x,stats?242:284,stats?94:107,accent,249);
+  trim(c,x,stats?301:361,87,'#904021');
+  if(stats) {
+    text(c,coins(stats.total),x,344,46,ink,252);
+    text(c,stats.count+' người',x,397,39,ink,244);
   }
   c.restore();
 }
-function middle(c,r) {
-  const result=r.phase==='result';
-  const draw=r.result==='draw';
-  let status=r.phase==='rolling'?'ĐANG LẮC':'ĐANG MỞ';
-  let tint=r.phase==='rolling'?'#8e5024':ink;
-  if(result) {
-    r.dice.forEach((n,i)=>face(c,n,456+144*i));
-    text(c,r.dice.reduce((a,b)=>a+b,0)+' ĐIỂM',600,308,54,ink,365);
-    status=draw?'BỘ BA · HOÀN XU':label[r.result].toUpperCase()+' THẮNG';
-    tint=colors[r.result];
+function face(c,n,x) {
+  c.save();c.translate(x,256);
+  const g=c.createLinearGradient(-61,-61,61,61);
+  g.addColorStop(0,'white');g.addColorStop(.64,'#fffaf0');g.addColorStop(1,'#f8ddb0');
+  c.beginPath();c.roundRect(-59,-59,118,118,22);
+  c.shadowColor='#310200a0';c.shadowOffsetY=10;c.shadowBlur=12;
+  c.fillStyle=g;c.fill();
+  c.shadowColor='transparent';c.lineWidth=3;c.strokeStyle='#ba8a49';c.stroke();
+  for(const i of pips[n]) {
+    const dx=(i%3-1)*33,dy=(Math.floor(i/3)-1)*33;
+    circle(c,dx,dy,n===1?21:11,n===1||n===4?'#b1261c':'#251d1b');
   }
-  const w=draw&&result?536:414;
-  c.beginPath();c.roundRect(600-w/2,354,w,89,45);
-  c.fillStyle=tint;c.fill();c.strokeStyle=gold;c.lineWidth=3;c.stroke();
-  text(c,status,600,398,53,cream,w-52);
+  c.restore();
+}
+function header(c,r) {
+  text(c,'RAPTOR',600,62,76,cream,381);
+  capsule(c,600,133,338,56);
+  text(c,'PHIÊN #'+r.id,600,131,36,cream,297);
+  for(const x of [357,843]) trim(c,x,133,37,gold);
+  const status=r.phase==='result'?'KẾT QUẢ':r.phase==='rolling'?'ĐANG LẮC':'ĐANG MỞ';
+  capsule(c,976,81,244,60);
+  text(c,status,976,79,34,cream,208);
+}
+function reveal(c,r) {
+  r.dice.forEach((n,i)=>face(c,n,464+136*i));
+  text(c,r.dice.reduce((a,b)=>a+b,0)+' ĐIỂM',600,353,45,cream,365);
+  const status=r.result==='draw'?'BỘ BA · HOÀN XU':label[r.result].toUpperCase()+' THẮNG';
+  capsule(c,600,424,408,70,colors[r.result]);
+  text(c,status,600,421,41,cream,367);
 }
 function footer(c,s,balance) {
-  c.fillStyle='#0c3332';c.fillRect(0,463,W,137);
-  c.fillStyle='#dbaf64';c.fillRect(0,462,W,4);
   if(balance!=null) {
-    text(c,'Ví của bạn',321,531,49,cream,312);
-    text(c,coins(balance),823,531,66,'#ffdb89',632);
+    capsule(c,600,524,744,91);
+    text(c,'Ví của bạn',392,524,40,cream,254);
+    text(c,coins(balance),743,524,51,'#ffda88',400);
     return;
   }
-  // Chừa lề cho nhãn mô tả ảnh ở góc trái trên Discord di động.
-  c.save();c.translate(91,531);c.strokeStyle='#ebcb8c';c.lineWidth=6;c.lineCap='round';
-  c.beginPath();c.arc(0,0,31,Math.PI*1.08,Math.PI*2.82);c.stroke();
-  c.beginPath();c.moveTo(-40,-22);c.lineTo(-31,-5);c.lineTo(-14,-14);
-  c.moveTo(0,-16);c.lineTo(0,0);c.lineTo(13,8);c.stroke();c.restore();
-  c.fillStyle='#dfc68c73';c.fillRect(159,500,2,62);
-  // Lịch sử đi từ trái sang phải. Vòng viền vàng chỉ kết quả mới nhất.
+  capsule(c,600,524,684,91,'#350606');
+  // Lịch sử từ cũ đến mới, vòng vàng đánh dấu phiên mới nhất.
   for(let i=0;i<10;i++) {
-    const v=s.history[9-i]?.result,x=232+i*99;
-    if(v && i===9) circle(c,x,531,48,ink,'#ffda85',4);
-    circle(c,x,531,40,v?colors[v]:'#194342',v?'#f8e4b9':'#4f7471',2);
-    text(c,v?label[v][0]:'·',x,531,50,v?cream:'#70928e',68);
+    const v=s.history[9-i]?.result,x=312+i*64;
+    if(v && i===9) circle(c,x,524,32,'#370706','#ffda85',3);
+    const color=v==='tai'?'#167044':v==='xiu'?'#b6221b':'#8c5718';
+    circle(c,x,524,25,v?color:'#541815',v?'#eed296':'#99603f',2);
+    text(c,v?label[v][0]:'·',x,524,30,v?cream:'#d59f76',42,false);
   }
 }
-function backdrop(paper,poster) {
+function backdrop(surface,poster) {
   const canvas=createCanvas(W,H),c=canvas.getContext('2d');
-  c.drawImage(paper,0,0);
+  c.drawImage(surface,0,0);
   if(poster) {
-    // Chỉ vùng bát ở giữa chuyển động. Hai bên giữ nguyên nền giấy.
+    // Chỉ chép vùng động. Hai thẻ và tiêu đề nằm ngoài vùng lắc.
     c.drawImage(poster,100,70,440,270,bowl.left+100,bowl.top+70,440,270);
-  }
-  for(const side of ['tai','xiu']) {
-    const x=side==='tai'?213:987;
-    text(c,label[side].toUpperCase(),x,227,155,colors[side],305,true);
-    trim(c,x,331,82);
   }
   return canvas;
 }
 async function render(s,now=Date.now(),balance) {
-  if(!background) {
+  if(!layers) {
     fontSetup();
-    background=Promise.all([loadImage(path.join(dir,'ink.webp')),bowl.poster()])
-      .then(([paper,poster])=>({play:backdrop(paper,poster),result:backdrop(paper)}))
-      .catch(e=>{background=null;throw e;});
+    layers=Promise.all([loadImage(path.join(dir,background)),bowl.poster()])
+      .then(([surface,poster])=>({play:backdrop(surface,poster),result:backdrop(surface)}))
+      .catch(e=>{layers=null;throw e;});
   }
-  const layers=await background,r=s.round;
+  const cached=await layers,r=s.round;
   const canvas=createCanvas(W,H),c=canvas.getContext('2d');
-  c.drawImage(r.phase==='result'?layers.result:layers.play,0,0);
-  const title='PHIÊN #'+r.id;
-  text(c,title,600,45,44,ink,370);
-  const offset=Math.min(185,c.measureText(title).width/2)+62;
-  trim(c,600-offset,45,24);trim(c,600+offset,45,24);
-  middle(c,r);
+  c.drawImage(r.phase==='result'?cached.result:cached.play,0,0);
+  header(c,r);
+  // Không đóng băng tổng xu vào GIF lúc đang nhận lựa chọn. Phần chữ cập nhật trực tiếp.
+  const totals=r.phase==='rolling'||r.phase==='result'?tally(r):null;
+  card(c,211,'tai',totals?.tai);
+  card(c,989,'xiu',totals?.xiu);
+  if(r.phase==='result') reveal(c,r);
   footer(c,s,r.phase==='open'?null:balance);
   if(r.phase==='open'||r.phase==='rolling') return bowl.board(canvas,r.phase);
   return canvas.encode('webp',90);

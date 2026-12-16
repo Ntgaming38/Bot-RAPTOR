@@ -64,7 +64,7 @@ function createPanels(now) {
     const at=now();
     let body,reply,finish=false;
     if(!s) {
-      body={content:'Bảng đã đóng hoặc chuyển kênh. Dùng /casino để mở lại.',attachments:[],components:[]};
+      body={content:'Bảng đã đóng hoặc chuyển kênh. Dùng /taixiu để mở lại.',attachments:[],components:[]};
     } else {
       body=await personal(s,uid,gid,channelId,at,large,keepImage);
       if(!keepImage) body.attachments=[];
@@ -79,7 +79,7 @@ function createPanels(now) {
       }
       // Dừng ở kết quả cuối cùng trước hạn theo dõi.
       if(s.round.phase==='result' && s.round.nextAt+s.config.seconds*1000+4000>=p.until) {
-        body.content+='\n'+(channelId===p.source?'Bấm **Làm mới**':'Dùng /casino')+' để tiếp tục theo dõi.';
+        body.content+='\n'+(channelId===p.source?'Bấm **Làm mới**':'Dùng /taixiu')+' để tiếp tục theo dõi.';
         finish=true;
       }
     }

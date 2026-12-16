@@ -74,6 +74,11 @@ function mount(app,guard,getClient) {
     const s=await service.configure(guild,cfg);
     res.json({link:s.round?board.url(guild.id,s.round):null});
   }));
+  app.post(path+'/checkin',guard,protect,route(async(req,res,guild)=>{
+    await manager(req,guild);
+    const saved=await service.configureCheckIn(guild.id,req.body);
+    res.json(game.checkInConfig(saved.config));
+  }));
   app.post(path+'/prize',guard,protect,route(async(req,res,guild)=>{
     const member=await manager(req,guild),host=member.id;
     check(member.permissions.has(P.Administrator),'Chỉ quản trị viên được phát xu.');

@@ -4,6 +4,15 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.46 — 2026-12-16 · Tài Xỉu Đỏ son & Ngà, lệnh `/taixiu` và tùy chỉnh điểm danh
+
+- Thay `/casino` bằng `/taixiu` trong danh sách lệnh, bảng điều khiển và hướng dẫn. Giữ cài đặt tắt lệnh cũ cho cả nút Discord và bàn web.
+- Đổi bảng Discord và bàn web sang mẫu A1.1, nền sơn mài đỏ son, thẻ ngà và bát sứ hoa mai. Trong lúc nhận cược, Discord cập nhật số giây, tổng xu và số người bằng chữ. Khi khóa, ảnh hiển thị số liệu đã chốt của hai cửa.
+- Bỏ mô tả tệp đính kèm để ảnh Discord không hiện nhãn Chữ thay thế. Vẫn hiển thị trạng thái và tổng xu bằng chữ. Kiểm tra lại số dư, lịch sử và việc không tự gửi tin riêng khi thắng, thua hoặc hoàn xu.
+- Giảm thời gian điểm danh mặc định từ 30 xuống 15 phút. Giữ mức xu cũ và lần nhận gần nhất. Cho nhập số xu vượt 150 và thời gian chờ theo phút trên Dashboard. Có thể lưu ngay giữa phiên, chọn mức cố định hoặc giữ cách giảm dần và thưởng chuỗi.
+- Kiểm tra lưu và tải lại cài đặt, quyền quản lý, điểm danh sát mốc chờ qua nút và lệnh, khởi động lại và nhận xu đồng thời.
+- Kiểm chứng bằng `npm test`, kiểm tra 25 khung hình của hoạt ảnh và chạy thử ba trạng thái trên trình duyệt ở năm chiều rộng từ 320 đến 1.440 px.
+
 ## 1.0.45 — 2026-12-16 · Sửa kiểm thử đổi bảng Tài Xỉu
 
 - 1.0.44 bỏ tin riêng kết quả nhưng 4 kiểm thử đổi bảng (1.0.41) vẫn chờ DM `notices.length === 1`, làm `npm test` rớt 4/169 (đổi bảng sticky/pin, ghim lỗi, thay bảng muộn). Bản đổi bảng vẫn chạy đúng — chỉ khẳng định kiểm thử là cũ.

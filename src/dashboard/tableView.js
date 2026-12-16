@@ -13,23 +13,24 @@ function side(name,title) {
 function html() {
   const body=`<main>
     <header>
-      <div class="brand"><img src="/dashboard/logo.jpg" alt=""><b>RAPTOR</b></div>
+      <div class="brand"><img src="/dashboard/logo.jpg" alt="RAPTOR"></div>
       <div class="place"><b id="guild"></b><span id="channel"></span></div>
       <div class="wallet"><span class="coin">R</span><b id="balance">— xu</b><span id="left"></span></div>
       <button class="ghost" id="rules">Luật chơi</button>
       <button class="ghost" id="expand" aria-label="Toàn màn hình" title="Toàn màn hình"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
     </header>
-    <div class="meta"><strong id="round">Tài Xỉu</strong><span id="live" role="status">Đang kết nối…</span><a id="back" hidden>Về Discord ↗</a></div>
+    <div class="meta"><span id="live" role="status">Đang kết nối…</span><a id="back" hidden>Về Discord ↗</a></div>
     <section class="arena" aria-label="Bàn chơi">
+      <div class="crest"><b>RAPTOR</b><strong id="round">Tài Xỉu</strong></div>
+      <div class="timer"><div id="clock">--:--</div><div class="bar"><div id="progress"></div></div></div>
       ${side('tai','Tài')}
       <div class="middle">
         <div id="art" aria-label="Tài Xỉu · Bát úp trên đĩa đang lắc" role="img"></div>
         <div id="faces" class="dice" hidden></div>
-        <div id="clock">--:--</div>
         <div id="phase">Đang tải phiên</div>
-        <div class="bar"><div id="progress"></div></div>
       </div>
       ${side('xiu','Xỉu')}
+      <div id="trail" role="group" aria-label="10 phiên gần nhất, từ cũ đến mới"></div>
     </section>
     <section class="controls" aria-label="Chọn mức xu">
       <label for="amount">Số xu</label>
@@ -39,7 +40,7 @@ function html() {
     </section>
     <div id="notice" role="status">Chọn số xu và bấm Tài hoặc Xỉu.</div>
     <div id="next" hidden></div>
-    <section class="history"><div class="history-links"><button id="history" disabled>Lịch sử</button><button id="stats" class="ghost">Thống kê ↗</button></div><div id="trail"></div><span id="last"></span></section>
+    <section class="history"><div class="history-links"><button id="history" disabled>Lịch sử</button><button id="stats" class="ghost">Thống kê ↗</button></div><span id="last"></span></section>
     <footer>Xu ảo trong server · Không quy đổi</footer>
   </main>
   <dialog id="confirm" aria-labelledby="question">
@@ -80,7 +81,7 @@ function html() {
     <h2 id="guide-title">Luật Tài Xỉu</h2>
     <p>Chọn số xu, chọn cửa và xác nhận. Phiên chạy liên tục kể cả khi không có ai chọn. Sau 4 giây lắc và 6 giây hiện kết quả, phiên mới tự mở. Mỗi người chọn một lần trong phiên.</p>
     <p>Xỉu từ 4 đến 10 điểm. Tài từ 11 đến 17 điểm. Ba viên cùng mặt thì cả hai bên được hoàn xu.</p>
-    <p>Thắng nhận lại số đã đặt và lãi bằng số đó. Nếu thua khi tất tay, số dư sẽ về 0. Dùng /diemdanh mỗi 30 phút trong Discord để nhận xu.</p>
+    <p>Thắng nhận lại số đã đặt và lãi bằng số đó. Nếu thua khi tất tay, số dư sẽ về 0. Dùng /diemdanh <span id="claim-time"></span>trong Discord để nhận xu.</p>
     <p>Bấm Lịch sử hoặc chọn một ô kết quả để xem chi tiết. Các ô xếp từ cũ đến mới. T là Tài, X là Xỉu và B là bộ ba.</p>
     <button id="close">Đã hiểu</button>
   </dialog>`;
@@ -196,6 +197,7 @@ function mount() {
       resync=false;
     }
     state=d;connected=true;
+    $('claim-time').textContent=d.checkInMinutes?'mỗi '+d.checkInMinutes+' phút ':'';
     const current=d.phase+'-'+d.ref.id;
     if(visiblePhase!==current) {
       visiblePhase=current;

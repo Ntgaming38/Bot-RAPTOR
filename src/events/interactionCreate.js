@@ -12,7 +12,7 @@ module.exports = {
       : fn();
     if (/^(tx|coin):/.test(id)) {
       try {
-        const name=id==='coin:daily'?'diemdanh':id==='coin:join'?'giveaway':id.startsWith('coin:')?'coin':'casino';
+        const name=id==='coin:daily'?'diemdanh':id==='coin:join'?'giveaway':id.startsWith('coin:')?'coin':'taixiu';
         // Người tham gia không cần quyền tổ chức giveaway.
         if(name==='giveaway') {
           const { readPolicy, reason }=require('../utils/commandPolicy');

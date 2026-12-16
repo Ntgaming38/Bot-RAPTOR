@@ -173,25 +173,75 @@ test('the sixth round keeps both choices, timing and payouts across restarts wit
   assert.equal(game.advance(result,r.endAt+4001),false);
   assert.equal(result.users[7].balance,10000);
 });
-test('30 minutes is a rolling cooldown across midnight and restart, also shared across clicks',async t=>{
+test('15 minutes is a rolling cooldown across midnight and restart, also shared across clicks',async t=>{
   const open=json(t),db=open(),before=t0-60000;
   const double=await Promise.allSettled([1,2].map(()=>db.update('1',s=>game.claim(s,'2',before))));
   assert.equal(double.filter(x=>x.status==='fulfilled').length,1);
   const restart=open();
-  await assert.rejects(restart.update('1',s=>game.claim(s,'2',before+1799999)),/<t:\d+:R>/);
-  const s=await restart.update('1',s=>game.claim(s,'2',before+1800000));
+  await assert.rejects(restart.update('1',s=>game.claim(s,'2',before+899999)),/<t:\d+:R>/);
+  const s=await restart.update('1',s=>game.claim(s,'2',before+900000));
   assert.equal(s.users[2].balance,5210);
   assert.equal(s.users[2].streak,2);
-  assert.equal(game.claim(s,'2',before+3600000),100);
+  assert.equal(game.claim(s,'2',before+1800000),100);
   assert.equal(game.claim(s,'3',before),100);
   assert.equal((await db.update('9',s=>game.claim(s,'2',before))).users[2].balance,5100);
+});
+test('old check-ins keep their timestamps across restart and follow the configured interval',async t=>{
+  const open=json(t);
+  await open().update('1',s=>{
+    s.config.base=150;
+    delete s.config.checkInMinutes;
+    delete s.config.checkInMode;
+    game.claim(s,'7',t0);
+  });
+  const db=open(),s=await db.read('1');
+  assert.equal(s.config.checkInMinutes,15);
+  assert.equal(s.config.checkInMode,'tiered');
+  assert.equal(s.users[7].balance,5150);
+  assert.throws(()=>game.claim(s,'7',t0+899999),/điểm danh lại/);
+  assert.equal(game.claim(s,'7',t0+900000),150);
+  const svc=createService({store:db});
+  const custom={base:377,checkInMinutes:7,checkInMode:'fixed'};
+  await svc.configureCheckIn('1',custom);
+  assert.equal((await db.read('2')).config.checkInMinutes,15);
+  const saved=await open().read('1');
+  assert.deepEqual(game.checkInConfig(saved.config),custom);
+  assert.throws(()=>game.claim(saved,'7',t0+419999),/điểm danh lại/);
+  for(let j=1;j<=10;j++) assert.equal(game.claim(saved,'7',t0+j*420000),377);
+  assert.equal(game.claim(saved,'7',t0+86400000),377);
+  assert.equal(saved.users[7].balance,5150+11*377);
+  const text=ui.walletView(saved,'7',[],t0+86400000).embeds[0].description;
+  assert.match(text,/mỗi 7 phút/);
+  assert.match(text,/cố định 377 xu/);
+  assert.doesNotMatch(text,/thưởng thêm|Lượt 1–4/);
+});
+test('custom check-in amounts stay integral and reject invalid settings or unsafe payouts',()=>{
+  const s=game.initial();
+  s.config=game.config({...s.config,base:377,checkInMinutes:1});
+  const daily=Array.from({length:9},(_,j)=>game.claim(s,'7',t0+60000*j));
+  assert.deepEqual(daily,[377,377,377,377,188,188,188,188,37]);
+  assert.equal(game.checkInValue(1,9),1);
+  for(const key of ['base','checkInMinutes']) {
+    for(const bad of [0,-1,'25',1.5,null,NaN,Infinity,Number.MAX_SAFE_INTEGER]) {
+      assert.throws(()=>game.config({...s.config,[key]:bad}),game.GameError);
+    }
+  }
+  assert.throws(()=>game.config({...s.config,checkInMode:'unknown'}),game.GameError);
+  const r=game.next(s,'2','3',t0);
+  const u=game.wallet(s,'8',day);
+  u.balance=Number.MAX_SAFE_INTEGER-100;
+  game.choose(s,r,'8','tai',100,t0);
+  s.config.base=1;
+  assert.throws(()=>game.claim(s,'8',t0),/độ chính xác/);
+  assert.equal(u.lastClaim,undefined);
+  assert.equal(u.claims,0);
 });
 test('daily income curve, streak cap and each quest paid only once',()=>{
   const s=game.initial();
   for(let d=7;d>0;d--) game.claim(s,'1',t0-86400000*d);
   let reward=0;
-  for(let i=0;i<48;i++) reward+=game.claim(s,'1',t0+game.cooldown*i);
-  assert.equal(reward,1060);
+  for(let i=0;i<96;i++) reward+=game.claim(s,'1',t0+900000*i);
+  assert.equal(reward,1540);
   const list=['chat','voice','daily','chat'].map(id=>({id,done:true}));
   assert.equal(game.collect(s,'1',day,list),250);
   assert.throws(()=>game.collect(s,'1',day,list),/Chưa có/);
@@ -270,11 +320,18 @@ test('Discord table shows only the side names on the left and right, with the sc
   await art.render(s,t0);
   const words=()=>draw.mock.calls.map(call=>call.arguments[0]);
   assert.ok(words().includes('TÀI') && words().includes('XỈU'));
+  assert.ok(words().includes('RAPTOR'));
   assert.ok(words().includes('ĐANG MỞ'));
   assert.ok(words().includes('PHIÊN #1'));
+  game.choose(s,r,'7','tai',800,t0);
+  game.choose(s,r,'8','xiu',950,t0);
+  await art.render(s,t0+2000);
+  assert.doesNotMatch(words().join(' '),/800 xu|950 xu|1 người/);
   const values=[3,5,4];
   game.advance(s,r.endAt,()=>values.shift(),()=>0);
   await art.render(s,r.endAt);
+  assert.ok(words().includes('800 xu') && words().includes('950 xu'));
+  assert.equal(words().filter(w=>w==='1 người').length,2);
   assert.ok(words().includes('ĐANG LẮC'));
   assert.doesNotMatch(words().join(' '),/11\s*[–-]\s*17|4\s*[–-]\s*10|ĐIỂM|THẮNG/);
   game.advance(s,r.revealAt);
@@ -379,7 +436,7 @@ function checkBowl(gif,delay,fullBoard) {
     // Từ khung thứ hai chỉ được đổi vùng dưới tiêu đề, giữa hai cột số xu.
     const x=gif.readUInt16LE(image+1),y=gif.readUInt16LE(image+3);
     assert.ok(x>=380 && x+gif.readUInt16LE(image+5)<=820);
-    assert.ok(y>=90 && y+gif.readUInt16LE(image+7)<=350);
+    assert.ok(y>=166 && y+gif.readUInt16LE(image+7)<=442);
   }
 }
 test('previews are rendered from samples, and dashboard writes require same origin and explicit action',async()=>{
@@ -417,6 +474,7 @@ test('dashboard reads only settings and budget, checks membership and admin perm
   const data=await response.json();
   assert.equal(data.admin,false);
   assert.equal(data.config.seconds,59);
+  assert.equal(data.config.checkInMinutes,15);
   const preview=await fetch(url+'/preview?phase=open&seconds=59');
   assert.equal(preview.status,200);
   assert.equal(preview.headers.get('content-type'),'image/gif');
@@ -425,9 +483,26 @@ test('dashboard reads only settings and budget, checks membership and admin perm
   assert.equal((await fetch(url+'/preview?phase=open&seconds=58')).status,400);
   assert.doesNotMatch(JSON.stringify(data),/balance|dice|bets|users|3200/);
   const opts={method:'POST',headers:{'Content-Type':'application/json','X-Raptor-Action':'casino'},body:'{}'};
+  const before=await db.read('1');
+  const custom={base:1250,checkInMinutes:9,checkInMode:'fixed'};
+  const save=cfg=>fetch(url+'/checkin',{...opts,body:JSON.stringify(cfg)});
+  assert.equal((await save({...custom,checkInMinutes:0})).status,400);
+  assert.equal((await save({...custom,base:-1})).status,400);
+  assert.equal((await fetch(url+'/checkin',{...opts,headers:{}})).status,403);
+  const saved=await save({...custom,channelId:'99',enabled:false,plays:1});
+  assert.equal(saved.status,200);
+  assert.deepEqual(await saved.json(),custom);
+  const updated=await db.read('1');
+  assert.deepEqual(updated.round,before.round);
+  assert.deepEqual(updated.users,before.users);
+  assert.deepEqual(updated.config,{...before.config,...custom});
+  assert.deepEqual((await (await fetch(url)).json()).config,updated.config);
   assert.equal((await fetch(url+'/prize',opts)).status,400);
   assert.equal((await fetch(url,{...opts,headers:{}})).status,403);
   assert.equal((await fetch(url,{...opts,body:JSON.stringify({...game.defaults,channelId:'99'})})).status,400);
+  d.guild.members.fetch=async()=>({id:'6',permissions:{has:()=>false}});
+  assert.equal((await save({...custom,base:999})).status,400);
+  assert.equal((await db.read('1')).config.base,1250);
   assert.equal(d.sent.length,0);
 });
 test('claim command and wallet button share the same blocking timer and keep replies private',async t=>{
@@ -437,12 +512,13 @@ test('claim command and wallet button share the same blocking timer and keep rep
   const i={guildId:'1',user:{id:'7'},deferReply:async body=>assert.equal(body.flags,MessageFlags.Ephemeral),editReply:async body=>body};
   const first=await require('../src/commands/fun/diemdanh').execute(i);
   assert.match(first.embeds[0].description,/5\.100 xu/);
+  assert.match(first.embeds[0].description,/mỗi 15 phút/);
   const second=await ui.handle({...i,customId:'coin:daily'});
   assert.match(second.content,/điểm danh lại/);
   assert.equal((await db.read('1')).users[7].balance,5100);
 });
 
-test('public green check-in works in all phases and shares the private 30-minute cooldown with /diemdanh',async t=>{
+test('public green check-in works in all phases and shares the private 15-minute cooldown with /diemdanh',async t=>{
   const db=json(t)(),command=require('../src/commands/fun/diemdanh');
   let now=t0;
   t.mock.method(Date,'now',()=>now);
@@ -468,11 +544,17 @@ test('public green check-in works in all phases and shares the private 30-minute
     now=phase==='open'?s.round.endAt:s.round.revealAt;
     game.advance(s,now,()=>3);
   }
-  now=t0+30*60*1000-1;
+  now=t0+15*60*1000-1;
   assert.match((await ui.handle(i)).content,/điểm danh lại/);
   now++;
   assert.match((await ui.handle(i)).embeds[0].description,/5\.200 xu/);
   assert.equal((await db.read('1')).users[7].balance,5200);
+  await db.update('1',state=>{state.config.checkInMinutes=3;state.config.base=400;});
+  now+=179999;
+  assert.match((await command.execute(i)).content,/điểm danh lại/);
+  now++;
+  assert.match((await command.execute(i)).embeds[0].description,/\+400 xu.*5\.600 xu.*mỗi 3 phút/s);
+  assert.match((await ui.handle(i)).content,/điểm danh lại/);
 });
 
 test('wide attachment and text mode show live totals, hide other wallets and clear old embeds',async t=>{
@@ -490,8 +572,7 @@ test('wide attachment and text mode show live totals, hide other wallets and cle
   assert.match(common.content,/Xỉu · 2\.000 xu/);
   assert.doesNotMatch(common.content,/3\.766 xu/);
   expectCountdown(common.content,58);
-  assert.match(common.files[0].description,/Đang nhận lựa chọn/);
-  assert.doesNotMatch(common.files[0].description,/<t:|Còn \d+ giây|Khóa lúc/);
+  assert.ok(!Object.hasOwn(common.files[0],'description'));
   const changed=structuredClone(s);
   game.choose(changed,changed.round,'9','tai',100,t0+2000);
   const later=await board.payload(changed,t0+57000,'1');
@@ -515,8 +596,7 @@ test('wide attachment and text mode show live totals, hide other wallets and cle
   const rolling=await board.payload(s,r.endAt,'1');
   assert.equal(rolling.files[0].name,'rolling.gif');
   assert.ok(rolling.content.includes('🎲 Mở bát <t:'+Math.ceil(r.revealAt/1000)+':R>'));
-  assert.match(rolling.files[0].description,/Mở bát sắp tới/);
-  assert.doesNotMatch(rolling.files[0].description,/<t:/);
+  assert.ok(!Object.hasOwn(rolling.files[0],'description'));
   const legacy=structuredClone(s);
   delete legacy.round.revealAt;
   for(const invalid of [undefined,NaN,null,0,-1,'invalid']) {
@@ -534,6 +614,7 @@ test('wide attachment and text mode show live totals, hide other wallets and cle
   game.advance(s,r.revealAt);
   const result=await board.payload(s,r.revealAt,'1');
   assert.equal(result.files[0].name,'raptor.webp');
+  assert.ok(!Object.hasOwn(result.files[0],'description'));
   assert.match(result.content,/4 \+ 4 \+ 4 = 12 · Bộ ba/);
 });
 test('web link is HTTPS and contains only the guild ID, never credentials',()=>{
@@ -599,10 +680,12 @@ test('large web table shares the Discord round, rechecks channel access and stre
   t.after(()=>{server.closeAllConnections();server.close();});
   await require('node:events').once(server,'listening');
   const url='http://127.0.0.1:'+server.address().port+'/taixiu/1';
-  const paper=await fetch(new URL('/taixiu/art/ink.webp',url));
+  const paper=await fetch(new URL('/taixiu/art/hong-son.webp',url));
   assert.equal(paper.headers.get('content-type'),'image/webp');
   assert.equal(Buffer.from(await paper.arrayBuffer()).toString('ascii',8,12),'WEBP');
   const html=await (await fetch(url,{headers:{'X-Test-User':'7'}})).text();
+  assert.match(html,/hong-son\.webp\?v=46/);
+  assert.doesNotMatch(html,/ink\.webp/);
   const arena=html.match(/<section class="arena"[\s\S]*?<\/section>/)[0];
   assert.doesNotMatch(arena,/class="range"|11\s*[–-]\s*17|4\s*[–-]\s*10|ĐIỂM/);
   assert.match(html,/Xỉu từ 4 đến 10 điểm\. Tài từ 11 đến 17 điểm/);
@@ -622,7 +705,7 @@ test('large web table shares the Discord round, rechecks channel access and stre
   authorized=false;
   assert.equal((await get()).status,403);
   assert.equal((await fetch(url+'/action',opts)).status,403);
-  authorized=true;settings={disabledCommands:['casino']};
+  authorized=true;settings={disabledCommands:['taixiu']};
   assert.equal((await fetch(url+'/action',opts)).status,403);
   settings={};
   const stream=await fetch(url+'/events',{headers});
@@ -817,6 +900,7 @@ for(const placement of ['sticky','pin']) test(placement+' renews an old board on
   assert.equal(saved.round.nextAt,t0+69000);
   assert.equal(saved.history.length,1);
   assert.equal(saved.users['7'].balance,5100);
+  assert.equal(saved.users['7'].recent[0].net,100);
   assert.equal(notices.length,0); // 1.0.44 bỏ tin riêng kết quả, xem trên bảng chung.
   await step(6000);
   const r=(await db.read('1')).round;
@@ -1829,19 +1913,22 @@ async function panelFixture(t) {
   return {db,d,svc,ref,step,view,render};
 }
 
-test('wallet, large text and /casino tick together with only text and keep the original attachment',async t=>{
+test('wallet, large text and /taixiu tick together with only text and keep the original attachment',async t=>{
   const {db,d,step,view,ref,render}=await panelFixture(t);
   await db.update('1',s=>{game.wallet(s,'7',day).balance=800;});
   await step(9250);
   const wallet=view('7'),large=view('8','large'),slash=view('9');
   await ui.handle(wallet.i);
   await ui.handle(large.i);
-  await ui.handle(slash.i,'casino');
+  const command=require('../src/commands/fun/taixiu');
+  assert.equal(command.data.toJSON().name,'taixiu');
+  assert.equal(command.data.toJSON().dm_permission,false);
+  await command.execute(slash.i);
   const reads=t.mock.method(db,'update',db.update);
   assert.match(wallet.list[0].content,/Ví của bạn · 800 xu/);
   assert.doesNotMatch(large.list[0].content,/800 xu/);
   assert.equal(wallet.list[0].files[0].name,'raptor.gif');
-  assert.doesNotMatch(wallet.list[0].files[0].description,/<t:/);
+  assert.ok(!Object.hasOwn(wallet.list[0].files[0],'description'));
   assert.deepEqual(large.list[0].files,[]);
   for(let n=50;n>=1;n--) {
     if(n!==50) await step(n===49?750:1000);

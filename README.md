@@ -2,21 +2,21 @@
 
 Bot hoàn chỉnh, chạy 24/24, lệnh slash `/`, dễ thêm chức năng mới.
 
-## RAPTOR 1.0.45 · Sửa kiểm thử đổi bảng Tài Xỉu
+## RAPTOR 1.0.46 · Tài Xỉu – Đỏ son & Ngà
 
-Hai bên bảng hiện **TÀI** màu xanh ngọc và **XỈU** màu đỏ son. Bấm **Luật** trên Discord hoặc **Luật chơi** trên bàn web để xem khoảng điểm. Trên bảng chung, vòng vàng đánh dấu kết quả mới nhất, ở cuối hàng lịch sử bên phải.
+Mẫu A1.1 dùng nền sơn mài đỏ son, cành mai vàng và hai thẻ màu ngà. Hai bên bảng hiện **TÀI** màu xanh ngọc và **XỈU** màu đỏ son. Bấm **Luật** trên Discord hoặc **Luật chơi** trên bàn web để xem khoảng điểm. Trên bảng chung, vòng vàng đánh dấu kết quả mới nhất, ở cuối hàng lịch sử bên phải.
 
 Bát sứ úp trên đĩa lắc nhẹ khi nhận cược, tăng tốc trong 4 giây khóa lựa chọn rồi chuyển sang 3 viên xúc xắc thật của phiên. Discord, bàn web và bản xem trước trên Dashboard dùng chung hoạt ảnh. Nếu Discord đang tắt tự phát GIF, bạn có thể chỉ thấy khung đầu.
 
 ![Bát úp trên đĩa khi khóa lựa chọn](docs/taixiu-lac.gif)
 
-**Bảng chung và bảng riêng trên Discord** hiển thị số giây còn lại. Trong 59 giây chọn cửa, bot cập nhật số giây, tổng xu và số người qua phần chữ. Ảnh giữ nguyên để tránh nhấp nháy. Nếu Discord phản hồi chậm hoặc giới hạn tốc độ, bot bỏ qua số đã trễ. Giờ khóa vẫn giữ nguyên. Bấm **Mở bàn lớn** để theo dõi đồng hồ trên web trong cả lúc chọn cửa và 4 giây lắc.
+**Bảng chung và bảng riêng trên Discord** hiển thị số giây còn lại. Trong 59 giây chọn cửa, bot cập nhật số giây, tổng xu và số người qua phần chữ. Ảnh giữ nguyên để tránh nhấp nháy. Khi khóa lựa chọn, tổng xu và số người từng cửa xuất hiện trên ảnh. Nếu Discord phản hồi chậm hoặc giới hạn tốc độ, bot bỏ qua số đã trễ. Giờ khóa vẫn giữ nguyên. Bấm **Mở bàn lớn** để theo dõi đồng hồ trên web trong cả lúc chọn cửa và 4 giây lắc.
 
 Ở chế độ **Bám cuối kênh** và **Ghim tin nhắn**, nếu bảng sẽ tròn một giờ trước khi phiên kế tiếp mở bát, bot đăng bảng mới lúc hiện kết quả và dọn bảng cũ. Link đến tin nhắn thay đổi. Muốn giữ link cố định, chọn **Giữ nguyên vị trí**. Discord có thể giới hạn việc sửa tin cũ (mã 30046).
 
 Quản trị viên có quyền **Quản lý máy chủ** có thể bấm **Thống kê** sau khi khóa lựa chọn để xem số mốc Discord đã xác nhận, các giây bị thiếu, độ trễ và lỗi giới hạn. Nếu bot vừa khởi động lại hoặc vừa chuyển bảng, số liệu chỉ tính từ lúc bắt đầu theo dõi tin hiện tại. Discord xác nhận đã nhận bản sửa không đảm bảo mọi thiết bị đã hiển thị kịp.
 
-Bấm **Tài**, **Xỉu** hoặc chọn mức xu rồi nhấn **Gửi** để xác nhận trước khi hết giờ. Bấm **Điểm Danh** màu xanh lá để nhận xu mỗi 30 phút, dùng chung thời gian chờ với `/diemdanh`. Dùng `/casino` hoặc **Ví của tôi** để mở bảng riêng, nơi bạn có thể chọn **Chữ lớn**. Chỉ bạn thấy số dư của mình.
+Bấm **Tài**, **Xỉu** hoặc chọn mức xu rồi nhấn **Gửi** để xác nhận trước khi hết giờ. Bấm **Điểm Danh** màu xanh lá để nhận xu, mặc định 15 phút một lần. Nút này dùng chung thời gian chờ với `/diemdanh`. Dùng `/taixiu` hoặc **Ví của tôi** để mở bảng riêng, nơi bạn có thể chọn **Chữ lớn**. Chỉ bạn thấy số dư của mình.
 
 Bảng riêng mới nhất của bạn trong mỗi server đếm cùng nhịp với bảng chung. Bảng theo dõi tối đa 5 phút và dừng sau khi hiện kết quả. Bấm **Làm mới** hoặc mở lại **Ví của tôi** để tiếp tục. Sau khi bot khởi động lại, hãy mở lại bảng riêng. Bảng chung tự khôi phục.
 
@@ -36,18 +36,20 @@ Thành viên đăng nhập bằng Discord và cần quyền xem kênh, đọc l�
 
 ### Thiết lập kênh và cách chơi
 
-Trong **Dashboard → Tài Xỉu**, chọn một kênh văn bản, xem thử các trạng thái và bấm **Lưu và đăng bảng**. Hoặc người có quyền Quản lý server dùng `/casino` trong kênh mong muốn để tạo bảng lần đầu. Bot cần quyền xem kênh, đọc lịch sử, gửi tin, nhúng liên kết và đính kèm tệp. Khi bot khởi động, cơ chế đăng ký lệnh tự động của RAPTOR sẽ cập nhật các lệnh đã thay đổi.
+Trong **Dashboard → Tài Xỉu**, chọn một kênh văn bản, xem thử các trạng thái và bấm **Lưu và đăng bảng**. Hoặc người có quyền Quản lý server dùng `/taixiu` trong kênh mong muốn để tạo bảng lần đầu. Bot cần quyền xem kênh, đọc lịch sử, gửi tin, nhúng liên kết và đính kèm tệp. Khi bot khởi động, RAPTOR tự đăng ký lại danh sách lệnh. Nếu máy chủ từng tắt lệnh Tài Xỉu tên cũ, cài đặt đó vẫn áp dụng cho `/taixiu`.
 
 - **Bám cuối kênh** chuyển bảng sau khi có tin nhắn của thành viên, tối đa một lần mỗi 30 giây. Bot chỉ dọn tin bảng cũ của chính nó. **Ghim** cần quyền Ghim tin nhắn. **Giữ nguyên vị trí** chỉ sửa tin đã đăng.
-- **`/casino` hoặc Ví của tôi** mở bảng cá nhân. Chọn **Làm mới** để cập nhật. Kênh chung chỉ hiện số người và tổng xu hai bên. Số dư trong ví đã trừ số xu đang chờ kết quả.
+- **`/taixiu` hoặc Ví của tôi** mở bảng cá nhân. Chọn **Làm mới** để cập nhật. Kênh chung chỉ hiện số người và tổng xu hai bên. Số dư trong ví đã trừ số xu đang chờ kết quả.
 - **Cách chơi**. Chọn số xu rồi xác nhận Tài hoặc Xỉu, hoặc chọn cửa trước. Nhập số nguyên từ 1 đến toàn bộ số dư, không có mức trần cố định. **Tất tay** yêu cầu xác nhận lại nếu số dư thay đổi. Mặc định 20 lượt/ngày. Các phiên tự chạy liên tục. Mặc định mỗi phiên có **59 giây chọn**, 4 giây lắc và 6 giây xem kết quả. Bàn cũ đang dùng 30 giây tự chuyển sang 59 giây từ phiên tiếp theo. Có thể đổi lại trong **Dashboard → Tài Xỉu → Thời gian chọn**. Phiên trống chỉ ghi lịch sử. Mỗi người chỉ được chọn một lần mỗi phiên. Nếu ba viên cùng mặt, bot hoàn xu. Các kết quả khác từ 4–10 là Xỉu, 11–17 là Tài. Thắng nhận lại gốc cộng lãi bằng số đã chọn. Thua mất số đã chọn.
-- **`/diemdanh`** nhận xu mỗi 30 phút. Thời gian chờ độc lập theo người và server, không đặt lại khi sang ngày. Theo mặc định, lượt 1–4 mỗi ngày nhận 100 xu/lượt, 5–8 nhận 50, từ lượt 9 nhận 10. Lượt đầu ngày thêm 10 xu cho mỗi ngày liên tiếp sau ngày đầu tiên, tối đa 60. Có thể đổi mức cơ sở thành 50, 100 hoặc 150 trên Dashboard.
+- **`/diemdanh`** mặc định nhận xu mỗi 15 phút. Thời gian chờ tính từ lần nhận gần nhất, độc lập theo người và server, không đặt lại khi sang ngày hay khởi động lại bot.
+- Trong **Dashboard → Tài Xỉu → Điểm danh**, nhập số xu và số phút nguyên dương rồi bấm **Lưu điểm danh**. Có thể nhập trên 150 xu. Cài đặt áp dụng ngay cho nút và lệnh, không đăng lại bảng hay thay đổi phiên đang chơi.
+- **Giảm dần và thưởng chuỗi** là chế độ mặc định. Lượt 1–4 nhận đủ mức cơ sở, lượt 5–8 nhận một nửa, từ lượt 9 nhận một phần mười. Làm tròn xuống, tối thiểu 1 xu. Lượt đầu ngày cộng thêm 10 xu cho mỗi ngày liên tiếp sau ngày đầu tiên, tối đa 60 xu. **Cố định mỗi lần** trả đúng số xu đã nhập ở mọi lượt, không cộng thưởng chuỗi.
 - **`/coin` → Kiếm xu** nhận 100 xu cho nhiệm vụ 20 tin nhắn và 150 xu cho 15 phút thoại theo tiến độ `/quests`. Voice cần bật cấp độ, XP thoại và đặt XP/phút lớn hơn 0. Kênh AFK và tự tắt nghe không được tính. Mỗi nhiệm vụ trả xu một lần mỗi ngày. Mốc ngày là 00 giờ Việt Nam, tuần bắt đầu thứ Hai.
 - **`/tangcoin nguoi_nhan:@Minh so_xu:500`** và **`/giveaway coin so_xu:500 winners:3 duration:10m`** dành cho người có quyền Quản trị viên. Ngân sách toàn server 10.000 xu/ngày, tối đa 2.000 xu/giải, tối đa 5 giveaway xu đang chạy. Trừ ngân sách khi đăng và trả lại phần chưa phát nếu kết thúc cùng ngày. Mỗi người tham gia miễn phí một lần, trừ người tổ chức. Dùng `/giveaway end` kèm ID tin để kết thúc sớm. Không thể quay lại giải xu. Giveaway thường vẫn dùng `/giveaway start`.
 
 ![Bản mẫu bảng cá nhân có số dư ở cạnh dưới](docs/taixiu-vi.webp)
 
-**Cân bằng xu ảo**. Ví khởi đầu 5.000 xu. Theo mặc định, điểm danh 4 lần và làm đủ hai nhiệm vụ được 650 xu/ngày trước thưởng chuỗi. Nếu nhận cả 48 lượt, hai nhiệm vụ và thưởng chuỗi tối đa, tổng là 1.310 xu/ngày. Xếp hạng chỉ tính lãi lỗ của trò chơi. Xu không chuyển nhượng, mua bán, đổi sang credits hay tiền thật.
+**Cân bằng xu ảo**. Ví khởi đầu 5.000 xu. Theo mặc định, điểm danh 4 lần và làm đủ hai nhiệm vụ được 650 xu/ngày trước thưởng chuỗi. Với mức cơ sở 100 xu và khoảng chờ 15 phút, nếu nhận đủ 96 lượt, hai nhiệm vụ và thưởng chuỗi tối đa, tổng là 1.790 xu/ngày. Xếp hạng chỉ tính lãi lỗ của trò chơi. Xu không chuyển nhượng, mua bán, đổi sang credits hay tiền thật.
 
 **Chuỗi Tài và Xỉu** tính theo các phiên liên tiếp cùng cửa trong từng server, kể cả phiên trống. Đổi cửa hoặc ra Bộ ba sẽ ngắt chuỗi. Xác suất ra Bộ ba luôn là 6/216 (khoảng 2,78%). Phiên đầu tiên và phiên ngay sau Bộ ba có xác suất ra Tài và Xỉu bằng nhau, mỗi cửa 105/216.
 

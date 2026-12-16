@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const db = require('../db');
 const { writeJsonAtomic } = require('../utils/jsonStore');
-const { initial, check } = require('./game');
+const { initial, check, defaults } = require('./game');
 
 // Mỗi server có một bản ghi. Số dư, lượt chơi và kết quả được ghi cùng nhau.
 // Optimistic concurrency trên Mongo, kiểm tra phiên bản + rename đồng bộ trên JSON.
@@ -17,8 +17,11 @@ function createStore(dir = path.join(__dirname,'../../data/casino'), database = 
     catch(e) { if (e.code === 'ENOENT') return initial(); throw e; }
   }
   async function read(gid) {
-    if (!database.isMongo()) return readFile(gid);
-    return await collection().findOne({ _id:gid }) || initial();
+    const s = database.isMongo() ? await collection().findOne({ _id:gid }) || initial() : readFile(gid);
+    // Chỉ bổ sung trường mới. Giữ mốc nhận xu và phiên đang chạy của server cũ.
+    s.config.checkInMinutes ??= defaults.checkInMinutes;
+    s.config.checkInMode ??= defaults.checkInMode;
+    return s;
   }
   const jobs = new Map(), listeners=new Map();
   function subscribe(gid,fn) {

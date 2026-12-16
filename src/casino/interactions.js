@@ -15,7 +15,7 @@ const signed=n=>(n>0?'+':'')+coins(n);
 function walletView(s,uid,list,now,notice='') {
   const day=game.periods(now).day;
   const u=game.wallet(s,uid,day), b=s.config.base, r=s.round;
-  const wait=(u.lastClaim??-game.cooldown)+game.cooldown;
+  const wait=game.nextClaimAt(s.config,u), fixed=s.config.checkInMode==='fixed';
   const last=results.latest(u);
   const stake=r?.phase!=='result' && r?.bets[uid];
   const lines=[
@@ -24,10 +24,11 @@ function walletView(s,uid,list,now,notice='') {
     stake?'Phiên #'+r.id+' · '+game.label[stake.side]+' · đã giữ '+coins(stake.amount):'',
     last?'Kết quả '+results.summary(last):'',
     u.gift?'Quà gần nhất · +'+coins(u.gift.amount)+' từ <@'+u.gift.host+'> · '+u.gift.reason:'',
-    '\n**Điểm danh mỗi 30 phút** · '+(wait>now?'<t:'+Math.ceil(wait/1000)+':R>':'Sẵn sàng'),
+    '\n**Điểm danh mỗi '+s.config.checkInMinutes+' phút** · '+(wait>now?'<t:'+Math.ceil(wait/1000)+':R>':'Sẵn sàng'),
     u.claims+' lần hôm nay · Chuỗi '+(u.streak||0)+' ngày',
-    'Lượt 1–4 nhận '+b+' xu, 5–8 nhận '+b/2+' xu, sau đó '+b/10+' xu/lượt.',
-    'Lượt đầu ngày được thưởng thêm theo chuỗi, tối đa 60 xu.',
+    fixed?'Nhận cố định '+coins(b)+' mỗi lần.':
+      'Lượt 1–4 nhận '+coins(b)+', 5–8 nhận '+coins(game.checkInValue(b,4))+', sau đó '+coins(game.checkInValue(b,8))+'/lượt.',
+    !fixed && 'Lượt đầu ngày được thưởng thêm theo chuỗi, tối đa 60 xu.',
     '\n**Nhiệm vụ hôm nay** · Nhận qua nút Kiếm xu',
     ...list.filter(q=>Object.hasOwn(game.rewards,q.id)).map(q=>
       (q.id==='chat'?'Trò chuyện':'Voice (bật XP thoại)')+' '+q.cur+'/'+q.target+(q.id==='voice'?' phút':' tin')+' · '+
@@ -66,7 +67,7 @@ function info(s,action) {
   const history=s.history.slice(0,20).map(h=>'#'+h.id+' · '+h.dice.join(' + ')+' → '+game.label[h.result]).join('\n');
   return {content:'🎲 **Luật Tài Xỉu**\nChọn số xu rồi bấm Tài hoặc Xỉu trong '+s.config.seconds+' giây. Phiên tự chạy cả khi không có người chơi. Mỗi người chọn một lần.\n'+
     'Xỉu 4–10 điểm · Tài 11–17 điểm. Ba viên giống nhau hoàn xu cho cả hai bên. Thắng nhận lại gốc và lãi bằng số xu đã chọn, thua mất số đó.\n'+
-    'Mỗi ngày tối đa '+s.config.plays+' lượt. Có thể chọn từ 1 xu đến toàn bộ số dư. Xu ảo riêng từng server, không chuyển nhượng hay quy đổi. Dùng /diemdanh mỗi 30 phút.\n\n**Lịch sử gần nhất**\n'+(history||'Chưa có kết quả.')};
+    'Mỗi ngày tối đa '+s.config.plays+' lượt. Có thể chọn từ 1 xu đến toàn bộ số dư. Xu ảo riêng từng server, không chuyển nhượng hay quy đổi. Dùng /diemdanh mỗi '+s.config.checkInMinutes+' phút.\n\n**Lịch sử gần nhất**\n'+(history||'Chưa có kết quả.')};
 }
 // Đặt xu ngay trong một modal. Không tạo chuỗi tin riêng dưới bảng trên điện thoại.
 async function showChoice(i,id,action,original,side) {
@@ -145,7 +146,7 @@ async function play(i) {
       (privateView && channel?.permissionsFor(i.member)?.has([P.ViewChannel,P.ReadMessageHistory]));
     check(s.config.enabled && s.round && canRead &&
       (privateView || (!target && !original && i.message.id===s.round.messageId)),
-      'Bảng đã chuyển hoặc đã đóng. Dùng /casino để mở lại.');
+      'Bảng đã chuyển hoặc đã đóng. Dùng /taixiu để mở lại.');
     const selected=target==='pick'?i.values?.[0]:target;
     check(!target || selected==='latest' || /^\d+$/.test(selected),'Hãy chọn một phiên trong lịch sử.');
     return historyView(s,uid,selected);
@@ -170,7 +171,7 @@ async function play(i) {
 }
 async function run(i,name) {
   check(i.guildId && !i.user.bot,'Dùng lệnh trong server Discord.');
-  if(name==='casino') {
+  if(name==='taixiu') {
     const canPost=i.memberPermissions?.has([P.ManageGuild,P.SendMessages]);
     const r=await service.open(i.guild,i.channel,canPost);
     check(i.guild.channels.cache.get(r.channelId)?.permissionsFor(i.member)?.has(P.ViewChannel),'Bạn không có quyền xem kênh chơi.');
@@ -198,7 +199,7 @@ async function handle(i,name) {
   try { response=await run(i,name); }
   catch(e) {
     if(!(e instanceof game.GameError)) console.warn('[casino]',e.message);
-    response={content:e instanceof game.GameError?e.message:'Không thể xử lý. Vui lòng kiểm tra /coin hoặc /casino.'};
+    response={content:e instanceof game.GameError?e.message:'Không thể xử lý. Vui lòng kiểm tra /coin hoặc /taixiu.'};
   }
   if(response.panel) return service.showPanel(i,response.panel,response.large,refresh);
   if(refresh && browsing) return i.editReply({embeds:[],components:[],...response,allowedMentions:{parse:[]}});

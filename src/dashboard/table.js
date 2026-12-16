@@ -10,6 +10,7 @@ const {protect}=require('./casino');
 const {check,GameError}=game;
 const bowl=require('../casino/bowl');
 const art=require('../casino/art');
+const {background}=require('../casino/scene');
 
 function model(s,uid,now) {
   const r=s.round, u=game.wallet(s,uid,game.periods(now).day);
@@ -17,7 +18,7 @@ function model(s,uid,now) {
   // Không trả nguyên bản ghi. Trước khi hiện kết quả, xúc xắc đã được lưu ở máy chủ.
   return {
     now,ref:{id:r.id,channelId:r.channelId,messageId:r.messageId},phase:r.phase,
-    seconds:s.config.seconds,endAt:r.endAt,revealAt:r.revealAt,nextAt:r.nextAt,totals:game.tally(r),
+    seconds:s.config.seconds,checkInMinutes:s.config.checkInMinutes,endAt:r.endAt,revealAt:r.revealAt,nextAt:r.nextAt,totals:game.tally(r),
     result:r.phase==='result'?{side:r.result,dice:r.dice}:null,
     history:s.history.slice().reverse().map(({id,result,dice,settledAt,totals})=>({
       id,result,dice,settledAt,totals:totals && {tai:totals.tai,xiu:totals.xiu},
@@ -32,9 +33,11 @@ function model(s,uid,now) {
 function mount(app,getClient) {
   const base='/taixiu/:gid';
   const valid=id=>typeof id==='string' && /^\d{1,20}$/.test(id);
-  app.get('/taixiu/art/ink.webp',(_req,res)=>{
-    res.sendFile('ink.webp',{root:art.dir,maxAge:'1d'});
-  });
+  for(const file of ['ink.webp',background]) {
+    app.get('/taixiu/art/'+file,(_req,res)=>{
+      res.sendFile(file,{root:art.dir,maxAge:'1d'});
+    });
+  }
   for(const file of ['bowl.gif','rolling.gif']) {
     app.get('/taixiu/art/'+file,(_req,res)=>{
       res.set('Cache-Control','public, max-age=86400').type('gif').send(bowl.forWeb(file==='rolling.gif'));
@@ -59,11 +62,11 @@ function mount(app,getClient) {
         await guild.members.fetch({user:uid,force:write}).catch(()=>null);
       if(!member || member.user.bot) return fail();
       const [s,settings]=await Promise.all([store.read(gid),policy.readPolicy(gid)]);
-      if(!s.config.enabled || !s.round) return res.status(404).json({error:'Chưa có bàn chơi. Nhờ quản trị viên mở /casino trong kênh Discord.'});
+      if(!s.config.enabled || !s.round) return res.status(404).json({error:'Chưa có bàn chơi. Nhờ quản trị viên mở /taixiu trong kênh Discord.'});
       const ch=guild.channels.cache.get(s.round.channelId);
       if(!ch?.permissionsFor(member)?.has([P.ViewChannel,P.ReadMessageHistory])) return fail();
       if(!settings) return res.status(503).json({error:'Chưa đọc được cài đặt. Đang kết nối lại…'});
-      const denied=policy.reason(settings,{data:{name:'casino'},group:'fun'});
+      const denied=policy.reason(settings,{data:{name:'taixiu'},group:'fun'});
       if(denied) return res.status(403).json({error:denied});
       if(req.path.endsWith('/events')) {
         // Không gửi số dư trên SSE. Trang tải trạng thái qua đường có xét lại quyền.

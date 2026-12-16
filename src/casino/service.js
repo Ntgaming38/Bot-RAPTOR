@@ -23,7 +23,7 @@ async function remove(channel,id) {
   if(!channel) return;
   const msg=await fetchMessage(channel,id);
   if(msg?.author.id!==channel.client.user.id) return;
-  await msg.delete().catch(()=>msg.edit({components:[],content:'Bảng đã đóng. Dùng /casino để tìm bảng hiện tại.'}));
+  await msg.delete().catch(()=>msg.edit({components:[],content:'Bảng đã đóng. Dùng /taixiu để tìm bảng hiện tại.'}));
 }
 // Mỗi tin chỉ gửi một ảnh khi mở phiên. Tổng xu thay đổi trong phần chữ.
 function openImageKey(r) {
@@ -329,6 +329,10 @@ function createService({store=defaultStore,now=Date.now,render=board.payload}={}
     if(old) await remove(guild.channels.cache.get(old.channelId),old.messageId).catch(warn);
     return saved;
   }
+  function configureCheckIn(gid,input) {
+    const settings=game.checkInConfig(input);
+    return serial(gid,()=>store.update(gid,s=>{Object.assign(s.config,settings);}));
+  }
   function configure(guild,input) {
     return serial(guild.id,async()=>{
       const cfg=game.config(input);
@@ -348,7 +352,7 @@ function createService({store=defaultStore,now=Date.now,render=board.payload}={}
         resume(guild.id,s);
         return s.round;
       }
-      check(admin,'Nhờ quản trị viên mở /casino để đăng bảng tại kênh chơi.');
+      check(admin,'Nhờ quản trị viên mở /taixiu để đăng bảng tại kênh chơi.');
       check(target,'Kênh cũ không còn. Chọn lại kênh trong Dashboard.');
       const saved=await replace(guild,s,target,{...s.config,channelId:target.id},false);
       return saved.round;
@@ -450,7 +454,7 @@ function createService({store=defaultStore,now=Date.now,render=board.payload}={}
     if(client) resume(i.guildId,s);
     return panels.show(i,s,large,refresh,keepImage);
   }
-  return {start,open,configure,wake,betsChanged,onChat,tick,move,startDraw,resolveDraw,showPanel,
+  return {start,open,configure,configureCheckIn,wake,betsChanged,onChat,tick,move,startDraw,resolveDraw,showPanel,
     clockReport:gid=>reports.get(gid)};
 }
 module.exports={ createService,service:createService(),checkChannel };

@@ -1,9 +1,11 @@
 const { randomInt } = require('node:crypto');
 
 const historyLimit = 50;
+const startingBalance = 5000, maxStreakBonus = 60;
 const durations = Object.freeze([15,30,45,59,60]);
 const defaults = Object.freeze({
-  enabled: true, channelId: '', placement: 'sticky', seconds: 59, timingVersion: 1, base: 100, plays: 20,
+  enabled: true, channelId: '', placement: 'sticky', seconds: 59, timingVersion: 1, plays: 20,
+  base: 100, checkInMinutes: 15, checkInMode: 'tiered',
 });
 // Xác suất nối dài khi đã có 1, 2, 3, 4, 5 kết quả cùng cửa, tính cả khả năng ra Bộ ba.
 // Tỷ lệ chuỗi kết thúc ở mỗi độ dài lần lượt là 50%, 30%, 15%, 4%, 1%.
@@ -15,15 +17,23 @@ const initial = () => ({ version: 0, config: { ...defaults }, seq: 0, round: nul
 class GameError extends Error {}
 function check(value, message) { if (!value) throw new GameError(message); }
 
+function checkInConfig(input) {
+  const {base, checkInMinutes=defaults.checkInMinutes, checkInMode=defaults.checkInMode}=input || {};
+  check(Number.isSafeInteger(base) && base>0 && Number.isSafeInteger(base+startingBalance+maxStreakBonus),
+    'Nhập số xu điểm danh là số nguyên dương trong phạm vi lưu trữ.');
+  check(Number.isSafeInteger(checkInMinutes) && checkInMinutes>0 && Number.isSafeInteger(Date.now()+checkInMinutes*60000),
+    'Nhập thời gian chờ là số phút nguyên dương trong phạm vi lưu trữ.');
+  check(['tiered','fixed'].includes(checkInMode),'Chọn cách tính xu điểm danh.');
+  return {base,checkInMinutes,checkInMode};
+}
 function config(input) {
-  const { enabled, channelId, placement, seconds, base, plays } = input || {};
+  const { enabled, channelId, placement, seconds, plays } = input || {};
   check(typeof enabled === 'boolean' && typeof channelId === 'string' && /^(\d{1,20})?$/.test(channelId),
     'Chọn một kênh văn bản hợp lệ.');
   check(['normal','pin','sticky'].includes(placement), 'Chọn cách hiển thị bảng.');
   check(durations.includes(seconds), 'Thời lượng không hợp lệ.');
-  check([50,100,150].includes(base), 'Mức điểm danh không hợp lệ.');
   check(Number.isInteger(plays) && plays >= 1 && plays <= 20, 'Chọn từ 1 đến 20 lượt mỗi ngày.');
-  return { enabled, channelId, placement, seconds, timingVersion:defaults.timingVersion, base, plays };
+  return { enabled, channelId, placement, seconds, timingVersion:defaults.timingVersion, plays, ...checkInConfig(input) };
 }
 
 // Cùng mốc ngày Việt Nam với /quests. Tuần bắt đầu thứ Hai.
@@ -37,28 +47,36 @@ function periods(now) {
 }
 function wallet(s, uid, day) {
   check(/^\d{1,20}$/.test(uid), 'Tài khoản không hợp lệ.');
-  const u = s.users[uid] ??= { balance:5000 };
+  const u = s.users[uid] ??= { balance:startingBalance };
   if (u.day !== day) { u.day = day; u.plays = 0; u.claims = 0; }
   return u;
 }
-const cooldown = 30 * 60_000;
+function nextClaimAt(config, user) {
+  return user.lastClaim == null ? 0 : user.lastClaim + (config.checkInMinutes ?? defaults.checkInMinutes)*60000;
+}
 function checkInValue(base, count) {
-  return count < 4 ? base : count < 8 ? base / 2 : base / 10;
+  return count < 4 ? base : Math.max(1,Math.floor(base/(count < 8 ? 2 : 10)));
 }
 function claim(s, uid, now) {
   const day = periods(now).day;
   const u = wallet(s,uid,day);
-  const nextAt = (u.lastClaim ?? -cooldown) + cooldown;
+  const nextAt = nextClaimAt(s.config,u);
   check(now >= nextAt, 'Bạn có thể điểm danh lại <t:' + Math.ceil(nextAt/1000) + ':R>.');
-  let bonus = 0;
+  let bonus = 0, streak = u.streak;
   if (u.claim !== day) {
     const yesterday = new Date(Date.parse(day) - 86400000).toISOString().slice(0,10);
-    u.streak = u.claim === yesterday ? u.streak + 1 : 1;
-    u.claim = day;
-    bonus = Math.min(6,u.streak-1)*10;
+    streak = u.claim === yesterday ? u.streak + 1 : 1;
+    bonus = Math.min(maxStreakBonus,(streak-1)*10);
   }
+  const reward = s.config.checkInMode==='fixed' ? s.config.base : checkInValue(s.config.base,u.claims) + bonus;
+  // Chừa chỗ cho cả gốc và lãi nếu người chơi đang chờ kết quả.
+  const pending = s.round?.phase==='result' ? 0 : (s.round?.bets[uid]?.amount ?? 0);
+  check(Number.isSafeInteger(u.balance+reward+2*pending),'Số dư vượt độ chính xác lưu trữ.');
+  u.claim = day;
+  u.streak = streak;
   u.lastClaim = now;
-  u.reward = checkInValue(s.config.base,u.claims++) + bonus;
+  u.claims++;
+  u.reward = reward;
   u.balance += u.reward;
   return u.reward;
 }
@@ -98,7 +116,7 @@ function next(s, channelId, messageId, now=Date.now()) {
 function verify(s, ref) {
   const r = s.round;
   check(s.config.enabled && r && r.id === ref.id && r.channelId === ref.channelId &&
-    r.messageId === ref.messageId, 'Bảng đã chuyển hoặc phiên đã kết thúc. Dùng /casino để mở bảng mới.');
+    r.messageId === ref.messageId, 'Bảng đã chuyển hoặc phiên đã kết thúc. Dùng /taixiu để mở bảng mới.');
   return r;
 }
 function canChoose(s, ref, now) {
@@ -114,7 +132,7 @@ function choose(s, ref, uid, side, amount, now) {
   const day = periods(now).day;
   const u = wallet(s,uid,day);
   check(u.plays < s.config.plays, 'Bạn đã dùng hết lượt hôm nay.');
-  check(u.balance >= amount, 'Không đủ xu. Dùng /coin để xem số dư và điểm danh mỗi 30 phút.');
+  check(u.balance >= amount, 'Không đủ xu. Dùng /coin để xem số dư và thời gian điểm danh tiếp theo.');
   check(Number.isSafeInteger(u.balance+amount),'Số dư vượt độ chính xác lưu trữ.');
   u.balance -= amount;
   u.plays++;
@@ -207,4 +225,4 @@ function ranking(s, key, period) {
     .map(([id,u]) => ({ id, net:u[key].net })).sort((a,b) => b.net-a.net).slice(0,5);
 }
 module.exports = { defaults, durations, amounts, label, coins, initial, GameError, check, config, periods, wallet,
-  confirmChoice, cooldown, checkInValue, claim, collect, rewards, next, verify, canChoose, choose, outcome, tally, advance, statistics, ranking };
+  confirmChoice, checkInConfig, nextClaimAt, checkInValue, claim, collect, rewards, next, verify, canChoose, choose, outcome, tally, advance, statistics, ranking };

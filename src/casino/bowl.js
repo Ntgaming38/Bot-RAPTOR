@@ -5,7 +5,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {GifEncoder,loadImage}=require('@napi-rs/canvas');
 const file=path.join(__dirname,'../../assets/casino/rolling.gif');
-const left=280,top=9;
+const {left,top}=require('./scene').motion;
 const delay={open:8,rolling:4}; // Đơn vị 1/100 giây.
 let motion;
 

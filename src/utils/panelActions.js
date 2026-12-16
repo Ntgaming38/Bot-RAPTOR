@@ -6,7 +6,7 @@ const flags = MessageFlags.Ephemeral;
 
 // Chỉ chuyển tiếp các thao tác đã khai báo. Lệnh quản trị có tham số đối
 // tượng/kênh/role dùng liên kết slash để Discord tự kiểm tra và nhập liệu.
-const direct = new Set(['casino', 'coin', 'diemdanh', 'musicrank', 'wrapped', 'voteskip', 'previous', 'pause', 'resume', 'queue', 'skip', 'shuffle', 'history', 'lyrics', 'nowplaying',
+const direct = new Set(['taixiu', 'coin', 'diemdanh', 'musicrank', 'wrapped', 'voteskip', 'previous', 'pause', 'resume', 'queue', 'skip', 'shuffle', 'history', 'lyrics', 'nowplaying',
   'musiccheck', 'musicstats', 'botstatus', 'errorlog', 'diagnose', 'changelog',
   'rank', 'roll', 'quests', 'colors', 'uptime', 'ping', 'botinfo', 'serverinfo', 'userinfo', 'avatar']);
 const confirm = new Set(['disconnect', 'clearqueue']);

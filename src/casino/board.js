@@ -65,15 +65,9 @@ async function display(s,now,balance,large=false) {
   // Xóa embed từ bảng 1.0.26 khi sửa tin cũ. Gửi tệp ảnh ngang trực tiếp.
   const body={content:summary(s,now,large),allowedMentions:{parse:[]},embeds:[],files:[],components:[]};
   if(!large) {
-    const rolling=s.round.phase==='rolling';
-    const history=s.history.slice(0,10).reverse().map(h=>game.label[h.result]).join(', ');
-    // Ảnh giữ nguyên trong phiên, chỉ phần chữ Discord đếm từng giây.
-    const alt=s.round.phase==='open' && secondsLeft(s.round,now)>0
-      ? 'Đang nhận lựa chọn' : status(s,now).replace(/<t:\d+:R>/g,'sắp tới');
+    // Không đính kèm mô tả ảnh. Trạng thái và tổng xu đã có trong nội dung tin.
     body.files.push({attachment:await art.render(s,now,balance),
-      name:rolling?'rolling.gif':s.round.phase==='open'?'raptor.gif':'raptor.webp',
-      description:'Tài Xỉu · Phiên #'+s.round.id+(rolling||s.round.phase==='open'?' · Bát úp trên đĩa đang lắc':'')+' · '+alt+
-        (history?'. Từ cũ đến mới · '+history:'')});
+      name:s.round.phase==='rolling'?'rolling.gif':s.round.phase==='open'?'raptor.gif':'raptor.webp'});
   }
   return body;
 }
