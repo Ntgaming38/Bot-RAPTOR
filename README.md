@@ -2,13 +2,17 @@
 
 Bot hoàn chỉnh, chạy 24/24, lệnh slash `/`, dễ thêm chức năng mới.
 
-## RAPTOR 1.0.40 · Tài Xỉu Tokyo Neon
+## RAPTOR 1.0.41 · Tài Xỉu Tokyo Neon
 
 Bát sứ úp trên đĩa lắc nhẹ khi nhận cược, tăng tốc trong 4 giây khóa lựa chọn rồi chuyển sang 3 viên xúc xắc thật của phiên. Discord, bàn web và bản xem trước trên Dashboard dùng chung hoạt ảnh. Nếu Discord đang tắt tự phát GIF, bạn có thể chỉ thấy khung đầu.
 
 ![Bát úp trên đĩa khi khóa lựa chọn](docs/taixiu-lac.gif)
 
 **Bảng chung và bảng riêng trên Discord** hiển thị số giây còn lại và giờ khóa theo múi giờ của bạn. Trong 59 giây chọn cửa, bot cập nhật số giây, tổng xu và số người qua phần chữ. Ảnh giữ nguyên để tránh nhấp nháy. Nếu Discord phản hồi chậm hoặc giới hạn tốc độ, bot bỏ qua số đã trễ. Giờ khóa vẫn giữ nguyên. Bấm **Mở bàn lớn** để theo dõi đồng hồ trên web trong cả lúc chọn cửa và 4 giây lắc.
+
+Ở chế độ **Bám cuối kênh** và **Ghim tin nhắn**, nếu bảng sẽ tròn một giờ trước khi phiên kế tiếp mở bát, bot đăng bảng mới lúc hiện kết quả và dọn bảng cũ. Link đến tin nhắn thay đổi. Muốn giữ link cố định, chọn **Giữ nguyên vị trí**. Discord có thể giới hạn việc sửa tin cũ (mã 30046).
+
+Quản trị viên có quyền **Quản lý máy chủ** có thể bấm **Thống kê** sau khi khóa lựa chọn để xem số mốc Discord đã xác nhận, các giây bị thiếu, độ trễ và lỗi giới hạn. Nếu bot vừa khởi động lại hoặc vừa chuyển bảng, số liệu chỉ tính từ lúc bắt đầu theo dõi tin hiện tại. Discord xác nhận đã nhận bản sửa không đảm bảo mọi thiết bị đã hiển thị kịp.
 
 Bấm **Tài**, **Xỉu** hoặc chọn mức xu rồi nhấn **Gửi** để xác nhận trước khi hết giờ. Dùng `/casino`, **Ví của tôi** hoặc **Chữ lớn** để mở bảng riêng. Chỉ bạn thấy số dư của mình.
 

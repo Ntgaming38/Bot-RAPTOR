@@ -1,4 +1,4 @@
-const { ChannelType, MessageFlags, PermissionFlagsBits: P }=require('discord.js');
+const { ChannelType, MessageFlags, PermissionFlagsBits: P, SnowflakeUtil }=require('discord.js');
 const game=require('./game');
 const {check}=game;
 const board=require('./board');
@@ -29,6 +29,28 @@ async function remove(channel,id) {
 // Mỗi tin chỉ gửi một ảnh khi mở phiên. Tổng xu thay đổi trong phần chữ.
 function openImageKey(r) {
   return [r.channelId,r.messageId,r.id,r.endAt].join(':');
+}
+// Dùng thời điểm Discord tạo tin, kể cả khi bot vừa khởi động lại.
+function createdAt(id) {
+  return /^\d{17,20}$/.test(id)?SnowflakeUtil.timestampFrom(id):null;
+}
+function dueForRenewal({round:r,config:cfg}) {
+  const created=createdAt(r.messageId);
+  return cfg.enabled && ['sticky','pin'].includes(cfg.placement) && created!==null &&
+    r.nextAt+cfg.seconds*1000+4000>=created+3600000;
+}
+function clockSummary(clock) {
+  const r=clock.state.round, created=createdAt(r.messageId);
+  const missed=[];
+  for(let n=clock.from;n>0;n--) if(!clock.seen.has(n)) missed.push(n);
+  const age=created===null?'':' · Tuổi tin '+Math.max(0,Math.floor((r.endAt-created)/60000))+' phút';
+  return [
+    'Phiên #'+r.id+age,
+    'Discord xác nhận **'+(clock.from-missed.length)+'/'+clock.from+'** mốc trước giờ khóa'+
+      (missed.length?' · Thiếu '+missed.slice(0,8).join(', ')+(missed.length>8?'…':''):''),
+    'Sửa chữ chậm nhất '+clock.maxMs+' ms · Bận '+clock.busy+' · Bỏ nhịp '+clock.limited,
+    'HTTP 429 × '+(clock.http429||0)+' · Mã 30046 × '+(clock.oldLimit||0)+' · Lỗi khác '+clock.errors,
+  ].join('\n');
 }
 function createService({store=defaultStore,now=Date.now,render=board.payload}={}) {
   let client;
@@ -75,10 +97,10 @@ function createService({store=defaultStore,now=Date.now,render=board.payload}={}
     else wake(gid);
   }
   const editing=new Map(), clocks=new Map(), unavailable=new Map();
-  const reported=new Set();
-  function track(gid,s,posted=false) {
+  const reported=new Set(), reports=new Map(), renewAfter=new Map();
+  function track(gid,s,postedLeft=0) {
     const r=s.round, old=clocks.get(gid);
-    if(!posted && old && r?.phase==='open' && old.key===openImageKey(r)) {
+    if(!postedLeft && old && r?.phase==='open' && old.key===openImageKey(r)) {
       if(s.version>=old.version) {
         old.state={round:r,history:s.history};
         old.version=s.version;
@@ -86,15 +108,18 @@ function createService({store=defaultStore,now=Date.now,render=board.payload}={}
       return old;
     }
     clearTimeout(old?.timer);
+    if(old && r?.phase==='rolling' && old.key===openImageKey(r)) reports.set(gid,clockSummary(old));
+    if(!r) {reports.delete(gid);renewAfter.delete(gid);}
     if(old && old.samples && (old.busy || old.errors || old.waited || old.limited || old.missing || !old.reported)) {
       console.info('[casino-clock] Phiên #'+old.state.round.id+' · nhịp '+old.samples+
         ' · Discord xác nhận '+old.sent+' · bận '+old.busy+' · giới hạn '+old.limited+
         ' · chờ ngắn '+(old.waited||0)+' · HTTP 429 '+(old.http429||0)+
-        ' · lỗi '+old.errors+' · thiếu kênh '+old.missing+' · chậm nhất '+old.maxMs+'ms');
+        ' · 30046 '+(old.oldLimit||0)+' · lỗi '+old.errors+' · thiếu kênh '+old.missing+' · chậm nhất '+old.maxMs+'ms');
     }
     clocks.delete(gid);
     if(r?.phase!=='open') return;
-    const clock={key:openImageKey(r),state:{round:r,history:s.history},version:s.version,posted,
+    const clock={key:openImageKey(r),state:{round:r,history:s.history},version:s.version,posted:postedLeft>0,
+      from:Math.min(60,postedLeft||board.secondsLeft(r,now())),seen:new Set(postedLeft?[postedLeft]:[]),
       samples:0,busy:0,sent:0,limited:0,errors:0,missing:0,maxMs:0,reported:reported.has(gid)};
     reported.add(gid);
     clocks.set(gid,clock);
@@ -152,7 +177,27 @@ function createService({store=defaultStore,now=Date.now,render=board.payload}={}
     const r=s.round;
     if(!r) {unavailable.delete(gid);return;}
     plan(gid,s);
+    // Chỉ một lần sau khi đã trả xu. Không chuyển tin giữa lúc nhận cược
+    // hoặc lắc, không đợi Discord mới lên lịch phiên tiếp theo.
+    if(settled && dueForRenewal(s) && !unavailable.has(gid) && (renewAfter.get(gid)||0)<=now()) {
+      return serial(gid,()=>renewBoard(gid,r));
+    }
     return editBoard(gid,s);
+  }
+  async function renewBoard(gid,expected) {
+    const s=await store.read(gid),r=s.round;
+    if(r?.phase!=='result' || r.id!==expected.id || r.messageId!==expected.messageId ||
+      now()>=r.nextAt || !dueForRenewal(s)) return;
+    const guild=client?.guilds.cache.get(gid),channel=guild?.channels.cache.get(r.channelId);
+    if(!channel) return editBoard(gid,s);
+    try {
+      await replace(guild,s,channel,s.config,false,r.nextAt);
+    } catch {
+      // Thiếu quyền đăng/ghim hoặc quá hạn. Không lặp liên tục khi có lỗi.
+      renewAfter.set(gid,now()+300000);
+      console.warn('[casino] Chưa làm mới được bảng chính sau phiên #'+r.id+'.');
+      if(now()<r.nextAt) return editBoard(gid,s);
+    }
   }
   async function editBoard(gid,s,beat=false) {
     const r=s.round, clock=clocks.get(gid);
@@ -188,15 +233,16 @@ function createService({store=defaultStore,now=Date.now,render=board.payload}={}
       if(textOnly) {
         const start=now();
         const until=r.endAt-(clock.last-1)*1000;
-        if(await editText(clock,now,send,until)) {clock.sent++;job.success=true;}
+        if(await editText(clock,now,send,until)) {clock.sent++;clock.seen.add(clock.last);job.success=true;}
         else clock.limited++;
         clock.maxMs=Math.max(clock.maxMs,now()-start);
       }
       else {
         await send();
-        if(clock) clock.posted=true;
+        if(clock) {clock.posted=true;clock.seen.add(clock.last);}
       }
     } catch(e) {
+      if(clock && e.code===30046) {clock.oldLimit=(clock.oldLimit||0)+1;clock.limited++;return;}
       if(![10008,50013,10003,50001].includes(e.code)) {
         // Lỗi sửa chữ chỉ bỏ một nhịp, không hẹn lại cả phiên.
         if(beat || clock?.posted) {clock.errors++;return;}
@@ -220,7 +266,7 @@ function createService({store=defaultStore,now=Date.now,render=board.payload}={}
     }
   }
   // Gửi trước, chuyển con trỏ bằng một lần ghi rồi mới dọn tin cũ của bot.
-  async function replace(guild,s,channel,cfg,reset) {
+  async function replace(guild,s,channel,cfg,reset,deadline=Infinity) {
     client??=guild.client || channel?.client;
     const gid=guild.id, old=s.round;
     const preview={...s,config:cfg,round:reset?null:s.round};
@@ -229,7 +275,7 @@ function createService({store=defaultStore,now=Date.now,render=board.payload}={}
       checkChannel(channel,cfg.placement==='pin');
       if(!preview.round) game.next(preview,channel.id,'',now());
     }
-    let message, saved, openedAt;
+    let message, saved, openedAt, postedLeft;
     try {
       if(cfg.enabled) {
         const payload=await render(preview,now(),gid);
@@ -242,13 +288,17 @@ function createService({store=defaultStore,now=Date.now,render=board.payload}={}
             preview.round.endAt=at+cfg.seconds*1000;
           }
           payload.content=board.caption(preview,at);
+          postedLeft=board.secondsLeft(preview.round,at);
         }
+        check(now()<deadline,'Phiên vừa kết thúc.');
         message=await channel.send({...payload,flags:MessageFlags.SuppressNotifications});
+        check(now()<deadline,'Phiên vừa kết thúc.');
         if(cfg.placement==='pin') await message.pin();
       }
       saved=await store.update(gid,state=>{
         check(s.seq===state.seq && state.round?.messageId===old?.messageId &&
           state.round?.phase===old?.phase,'Bảng vừa thay đổi, vui lòng thử lại.');
+        check(now()<deadline,'Phiên vừa kết thúc.');
         if(reset) check(!active(state.round),'Đã có người chọn xu. Hãy chờ phiên kết thúc.');
         state.config=cfg;
         if(reset) state.round=null;
@@ -262,6 +312,9 @@ function createService({store=defaultStore,now=Date.now,render=board.payload}={}
       throw e;
     }
     unavailable.delete(gid);
+    renewAfter.delete(gid);
+    clearTimeout(moves.get(gid));
+    moves.delete(gid);
     remember(gid,saved);
     if(sticky.has(gid)) sticky.get(gid).last=now();
     clearTimeout(timers.get(gid)?.timer);
@@ -272,7 +325,7 @@ function createService({store=defaultStore,now=Date.now,render=board.payload}={}
       pending.obsolete=true;
       pending.refresh=false;
     }
-    const clock=track(gid,saved,true);
+    const clock=track(gid,saved,postedLeft);
     panels.sync(gid,saved);
     if(clock && Object.keys(preview.round.bets).length!==Object.keys(saved.round.bets).length) wake(gid);
     plan(gid,saved);
@@ -400,6 +453,7 @@ function createService({store=defaultStore,now=Date.now,render=board.payload}={}
     if(client) resume(i.guildId,s);
     return panels.show(i,s,large,refresh,keepImage);
   }
-  return {start,open,configure,wake,betsChanged,onChat,tick,move,startDraw,resolveDraw,watchResult:notices.watch,showPanel};
+  return {start,open,configure,wake,betsChanged,onChat,tick,move,startDraw,resolveDraw,watchResult:notices.watch,showPanel,
+    clockReport:gid=>reports.get(gid)};
 }
 module.exports={ createService,service:createService(),checkChannel };

@@ -72,7 +72,9 @@ function mount($,G,api,toast) {
       }
       return line;
     }));
-    el('note').textContent={sticky:'Khi có tin chat mới, bot chuyển bảng xuống cuối kênh tối đa một lần mỗi 30 giây và dọn bảng cũ.',pin:'Bot cần quyền Ghim tin nhắn. Thành viên mở danh sách tin ghim để tìm bảng.',normal:'Bảng giữ nguyên tại tin đã đăng. Dùng /casino để tìm lại.'}[val('placement')];
+    const placement=val('placement');
+    el('note').textContent={sticky:'Khi có tin chat mới, bot chuyển bảng xuống cuối kênh tối đa một lần mỗi 30 giây và dọn bảng cũ.',pin:'Bot cần quyền Ghim tin nhắn. Thành viên mở danh sách tin ghim để tìm bảng.',normal:'Bảng giữ nguyên tại tin đã đăng. Dùng /casino để tìm lại. Discord có thể hạn chế cập nhật giây với tin trên một giờ.'}[placement]+
+      (placement==='normal'?'':' Khi tin gần tròn một giờ, bot đổi bảng lúc hiện kết quả. Link đến tin nhắn sẽ thay đổi.');
     const b=num('base');
     el('income').textContent='Lượt 1–4 nhận '+b+' xu, lượt 5–8 nhận '+b/2+' xu, các lượt sau nhận '+b/10+' xu. Tối đa '+fmt(10*b+310)+'/ngày nếu đủ 48 lượt, chuỗi 7 ngày và hai nhiệm vụ.';
     el('save').textContent=val('enabled')==='true'?'Lưu và đăng bảng':'Tắt và gỡ bảng';

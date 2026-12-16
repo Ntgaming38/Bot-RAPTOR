@@ -4,6 +4,13 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.41 — 2026-12-16 · Đồng hồ bảng chính Tài Xỉu
+
+- Bảng chính có thể bỏ giây dù Ví và Chữ lớn vẫn chạy đều. Tin chính dùng lại qua nhiều phiên có thể gặp giới hạn sửa tin trên một giờ của Discord (mã 30046).
+- Với Bám cuối kênh và Ghim tin nhắn, bot kiểm tra tuổi tin từ ID Discord sau khi chốt xu. Nếu tin sẽ tròn một giờ trước lúc mở bát kế tiếp, bot đăng kết quả trên bảng mới, ghim theo cài đặt và chỉ dọn bảng cũ sau khi lưu thành công. Chế độ Giữ nguyên vị trí giữ link cũ. Không đổi giờ khóa, cách lắc, tỷ lệ hay trả xu.
+- Nút Thống kê hiển thị riêng cho người có quyền Quản lý máy chủ số mốc Discord xác nhận, giây thiếu, độ trễ và mã 429/30046. Không ghi nội dung phản hồi vào log.
+- Kiểm tra bằng `node --check`, `npm test` và mô phỏng đồng thời bảng chính, Ví, Chữ lớn với 10 lượt đặt. Có kiểm thử khởi động lại với tin cũ, lỗi ghim, tin cố định và mất giây riêng ở bảng chính.
+
 ## 1.0.40 — 2026-12-16 · Funnel: truyền khóa Tailscale bằng cờ --authkey
 
 - Sau khi thêm TS_AUTHKEY vào .env và khởi động lại, node `raptor` vẫn không đăng ký vào tailnet, tailscaled chờ xác thực tương tác, địa chỉ https://raptor.taila33658.ts.net không mở được. Khóa trong .env đã kiểm tra là đúng định dạng (tskey-auth-, 61 ký tự, không khoảng trắng). Nguyên nhân: module funnel bản 1.0.32–1.0.39 chỉ truyền khóa qua biến môi trường TS_AUTHKEY, nhưng `tailscale up` không nhận khóa theo đường đó.

@@ -1,7 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const {MessageFlags,PermissionFlagsBits:P}=require('discord.js');
+const {MessageFlags,PermissionFlagsBits:P,SnowflakeUtil}=require('discord.js');
 const game=require('../src/casino/game');
 const prizes=require('../src/casino/prizes');
 const board=require('../src/casino/board');
@@ -717,6 +717,134 @@ test('idle board counts 59 to 1 using one GIF, text-only edits and zero database
   assert.equal(d.sent.length,1);
 });
 
+async function agedBoard(t,placement,ageMs=18*3600000) {
+  const db=json(t)(),d=discord(),notices=[];
+  d.client.users={send:async(uid,body)=>notices.push({uid,body})};
+  let now=t0;
+  t.mock.timers.enable({apis:['setTimeout']});
+  const old=await d.channel.send({});
+  d.messages.delete(old.id);
+  old.id=SnowflakeUtil.generate({timestamp:t0-ageMs}).toString();
+  d.messages.set(old.id,old);
+  await db.update('1',s=>{
+    Object.assign(s.config,{placement,channelId:'2'});
+    const r=game.next(s,'2',old.id,now);
+    game.choose(s,r,'7','tai',100,now);
+  });
+  const svc=createService({store:db,now:()=>now,render:async(s,at)=>({content:board.caption(s,at)})});
+  const step=async ms=>{now+=ms;t.mock.timers.tick(ms);await new Promise(resolve=>setImmediate(resolve));};
+  await svc.start(d.client);
+  await step(0);
+  assert.equal(d.sent.length,1); // Khởi động lại trong lúc nhận cược.
+  await step(59000);
+  assert.equal((await db.read('1')).round.phase,'rolling');
+  assert.equal(d.sent.length,1);
+  await db.update('1',s=>{s.round.dice=[5,4,3];});
+  return {db,d,svc,old,step,notices};
+}
+
+for(const placement of ['sticky','pin']) test(placement+' renews an old board once at settlement and preserves the next deadline',async t=>{
+  const {db,d,old,step,notices}=await agedBoard(t,placement,placement==='pin'?3500000:undefined);
+  await step(4000);
+  const saved=await db.read('1'),msg=d.sent.at(-1);
+  assert.equal(d.sent.length,2);
+  assert.equal(!!msg.pinned,placement==='pin');
+  assert.equal(msg.body.flags,MessageFlags.SuppressNotifications);
+  assert.match(msg.body.content,/5 \+ 4 \+ 3 = 12/);
+  assert.equal(saved.round.messageId,msg.id);
+  assert.deepEqual(d.deleted,[old.id]);
+  assert.equal(saved.round.nextAt,t0+69000);
+  assert.equal(saved.history.length,1);
+  assert.equal(saved.users['7'].balance,5100);
+  assert.equal(notices.length,1);
+  assert.match(notices[0].body.content,/Trúng \+100 xu/);
+  await step(6000);
+  const r=(await db.read('1')).round;
+  assert.equal(r.id,2);
+  assert.equal(r.endAt,t0+128000);
+  assert.equal(r.messageId,msg.id);
+  for(let n=59;n>0;n--) {
+    if(n<59) await step(1000);
+    assert.equal(d.edited.at(-1).id,msg.id);
+    expectDeadline(d.edited.at(-1).body.content,r.endAt,n);
+  }
+  assert.equal(notices.length,1);
+});
+
+for(const [placement,age] of [['normal',36000000],['sticky',60000]]) test(placement+' keeps the same link for a fixed or recent message',async t=>{
+  const {db,d,old,step}=await agedBoard(t,placement,age);
+  await step(4000);
+  assert.equal((await db.read('1')).round.messageId,old.id);
+  assert.equal(d.sent.length,1);
+  assert.equal(d.deleted.length,0);
+  assert.match(d.edited.at(-1).body.content,/Tài thắng/);
+});
+
+test('failed pin keeps the original board, result and timer and deletes only the failed post',async t=>{
+  const {db,d,old,step,notices}=await agedBoard(t,'pin');
+  const send=d.channel.send;
+  d.channel.send=async body=>{
+    const m=await send(body);
+    m.pin=async()=>{throw new Error('private-error');};
+    return m;
+  };
+  const warn=t.mock.method(console,'warn',()=>{});
+  await step(4000);
+  assert.equal((await db.read('1')).round.messageId,old.id);
+  assert.deepEqual(d.deleted,[d.sent.at(-1).id]);
+  assert.doesNotMatch(warn.mock.calls[0].arguments[0],/private-error/);
+  assert.match(d.edited.at(-1).body.content,/Tài thắng/);
+  await step(6000);
+  assert.equal((await db.read('1')).round.id,2);
+  assert.equal(notices.length,1);
+});
+
+test('a late replacement cannot overwrite the next round or remove its original board',async t=>{
+  const {db,d,old,step,notices}=await agedBoard(t,'pin');
+  const send=d.channel.send;
+  const gate=Promise.withResolvers();
+  d.channel.send=async body=>{await gate.promise;return send(body);};
+  t.mock.method(console,'warn',()=>{});
+  await step(4000);
+  assert.equal(notices.length,1);
+  await step(6000);
+  const next=(await db.read('1')).round;
+  assert.equal(next.id,2);
+  assert.equal(next.messageId,old.id);
+  gate.resolve();
+  await step(1000);
+  assert.deepEqual((await db.read('1')).round,next);
+  assert.equal(d.sent.length,2);
+  assert.ok(!d.sent[1].pinned);
+  assert.deepEqual(d.deleted,[d.sent[1].id]);
+  expectText(d.edited.at(-1).body,next.endAt,58);
+});
+
+test('stats privately report missing public seconds to managers only, independently of wallet ticks',async t=>{
+  const {d,step,view,ref}=await panelFixture(t);
+  const edit=d.channel.messages.edit;
+  d.channel.messages.edit=async(id,body)=>{
+    if(body.content.includes('Còn 22 giây')) throw Object.assign(new Error('hidden'),{code:30046});
+    return edit(id,body);
+  };
+  const wallet=view('7');
+  await ui.handle(wallet.i);
+  for(let n=1;n<=59;n++) await step(1000);
+  expectDeadline(wallet.list[37].content,ref.endAt,22);
+  const admin=view('7','stats');
+  admin.i.memberPermissions.has=flag=>flag===P.ManageGuild;
+  await ui.handle(admin.i);
+  const [info]=admin.list[0].embeds;
+  assert.match(info.description,/58\/59.*Thiếu 22/);
+  assert.match(info.description,/30046 × 1/);
+  assert.doesNotMatch(info.description,/hidden/);
+  const member=view('8','stats');
+  member.i.memberPermissions.has=()=>false;
+  await ui.handle(member.i);
+  assert.equal(member.list[0].embeds,undefined);
+  assert.ok(d.edited.every(e=>!e.body.content.includes('30046')));
+});
+
 test('slow render, sending and pinning share one published and persisted deadline, disabling cancels it',async t=>{
   const db=json(t)(),d=discord();
   let now=t0;
@@ -947,7 +1075,7 @@ test('discord.js REST rejects a real 429 response only in countdown requests',as
   const options=restOptions(async()=>{
     requests++;
     if(requests>1) return new Response('{}');
-    return new Response(JSON.stringify({retry_after:0.05}),{status:429,headers:{
+    return new Response(JSON.stringify({retry_after:0.05,code:30046}),{status:429,headers:{
       'content-type':'application/json','retry-after':'0.05','x-ratelimit-remaining':'0',
       'x-ratelimit-reset-after':'0.05','x-ratelimit-limit':'1',
     }});
@@ -963,6 +1091,7 @@ test('discord.js REST rejects a real 429 response only in countdown requests',as
   assert.equal(warn.mock.callCount(),1);
   assert.ok(clock.retryAt>t0);
   assert.equal(clock.http429,1);
+  assert.equal(clock.oldLimit,1);
   await editText(clock,()=>t0,patch,t0+1000);
   assert.equal(requests,1);
   assert.equal(options.rejectOnRateLimit(),false);
@@ -1625,7 +1754,7 @@ async function panelFixture(t) {
   await svc.start(d.client);
   const ref=await svc.open(d.guild,d.channel,true);
   for(const key of ['read','update']) t.mock.method(store,key,db[key]);
-  for(const key of ['open','showPanel','betsChanged']) t.mock.method(service,key,svc[key]);
+  for(const key of ['open','showPanel','betsChanged','clockReport']) t.mock.method(service,key,svc[key]);
   t.mock.method(service,'watchResult',()=>{});
   function view(uid,action='personal') {
     const list=[];

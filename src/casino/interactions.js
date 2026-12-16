@@ -156,11 +156,14 @@ async function play(i) {
   }
   game.verify(s,ref);
   if(action==='stats') {
+    const admin=i.memberPermissions?.has(P.ManageGuild);
+    const embeds=admin?[{title:'⏱️ Bảng chính · RAPTOR '+require('../../package.json').version,
+      description:service.clockReport(gid)||'Số liệu sẽ có sau khi khóa lựa chọn.'}]:undefined;
     const rates=game.statistics(s.history).map(({side,count,percent})=>
       '**'+game.label[side]+'** · '+count+' lần ('+percent+'%)');
     const recent=(s.users[uid]?.recent||[]).slice(0,10).map(h=>
       results.summary(h)+'\n'+game.label[h.side]+' '+coins(h.amount)+' · 🎲 '+h.dice.join(' + '));
-    return {content:['## Thống kê · '+s.history.length+' phiên gần nhất',...rates,
+    return {embeds,content:['## Thống kê · '+s.history.length+' phiên gần nhất',...rates,
       '## Lịch sử của bạn',...(recent.length?recent:['Chưa có lượt chơi.'])].join('\n')};
   }
   if(action==='rank'||action==='rules') return info(s,action);
