@@ -216,6 +216,17 @@ ${require('./musicView').html}
 <div><label for="ai-provider">Nguồn trả lời</label><select id="ai-provider"><option value="local">Trên VPS · Không phí API</option></select></div>
 </div>
 <p class="mut" id="ai-keystate" role="status"></p>
+<p class="mut" id="ai-progress" hidden role="status"></p>
+<div id="ai-compare-box" hidden>
+<p class="mut">Thử lần lượt Qwen3 1.7B và 4B Instruct. Tải thêm tối đa 3,86 GB. RAPTOR sẽ dùng 1.7B nếu đang chạy 0.6B và bản mới vượt qua kiểm tra.</p>
+<button id="ai-compare" type="button">Thử 1.7B và 4B</button>
+</div>
+<div id="ai-switch" hidden>
+<label for="ai-size">Mô hình dùng chung trên VPS</label>
+<select id="ai-size"></select>
+<p class="mut">1.7B ưu tiên tốc độ. 4B có thể trả lời kỹ hơn nhưng mất nhiều thời gian hơn. Đổi mô hình áp dụng cho mọi server dùng AI cục bộ.</p>
+<button id="ai-apply" type="button">Đổi mô hình</button>
+</div>
 <div id="ai-setup" hidden>
 <p class="mut">Cài Qwen3 0.6B cho các server dùng AI trên VPS. Tải một lần khoảng 547 MB, dùng khoảng 0,8–1 GB RAM khi trả lời. Mô hình nhỏ có thể trả lời sai.</p>
 <button id="ai-install" type="button">Cài Qwen trên VPS</button>
@@ -442,6 +453,20 @@ async function api(m,url,body){
       $('ai-model-box').hidden=local;
       $('ai-bridgestate').hidden=!bridge;
       $('ai-setup').hidden=!local || !aic.local?.canInstall;
+      const info=aic.local||{};
+      const pending=info.pending;
+      const progress={checking:'Đang kiểm tra',downloading:'Đang tải',starting:'Đang khởi động',testing:'Đang thử trả lời với'};
+      const failures=Object.entries(info.checks||{}).filter(([,v])=>v.phase!=='passed').map(([name])=>name);
+      $('ai-progress').hidden=!local || (!pending && !failures.length);
+      $('ai-progress').textContent=pending?(progress[pending.phase]||'Đang chuẩn bị')+' '+pending.model+'…':'Chưa chạy được '+failures.join(', ')+'.';
+      $('ai-compare-box').hidden=!local || !info.canCompare || !!pending;
+      $('ai-compare').disabled=!!pending;
+      $('ai-switch').hidden=!local || !info.canSelect || !!pending;
+      if(info.canSelect && info.choices?.length && !pending){
+        $('ai-size').replaceChildren(...info.choices.map(name=>new Option(name+(name===info.model?' · đang dùng':''),name)));
+        $('ai-size').value=info.model;
+        $('ai-apply').disabled=true;
+      }
       $('ai-keystate').textContent=local?
         (aic.local?.ready?(aic.local.engine||'Ollama')+' · '+aic.local.model+' đang sẵn sàng trên VPS.':aic.local?.note||'Chế độ cơ bản · Dùng được lệnh, hội thoại ngắn và tra cứu server.'):
         (aic.keySet?'Gemini đã có khóa.':'Gemini chưa có khóa.')+' Dịch vụ ngoài có thể tính phí chủ bot.';
@@ -449,7 +474,7 @@ async function api(m,url,body){
     }
     provider.addEventListener('change',updateSource);updateSource();
     function watchModel(){
-      if(!['checking','downloading','starting','testing'].includes(aic.local?.phase))return;
+      if(!aic.local?.pending && !['checking','downloading','starting','testing'].includes(aic.local?.phase))return;
       setTimeout(async()=>{
         try {
           const state=await api('GET','/dashboard/api/guilds/'+G+'/aichat');
@@ -460,6 +485,28 @@ async function api(m,url,body){
       },5000);
     }
     watchModel();
+    $('ai-compare').onclick=async()=>{
+      if(!confirm('Tải tối đa 3,86 GB để thử cả hai mô hình và nâng từ 0.6B lên 1.7B nếu đạt?'))return;
+      $('ai-compare').disabled=true;
+      try{
+        const state=await api('PUT','/dashboard/api/owner/ai',{confirm:'compare-1.7b-4b'});
+        aic.local=state.local;
+        updateSource();
+        watchModel();
+      }catch(e){toast(e.message);$('ai-compare').disabled=false;}
+    };
+    $('ai-size').onchange=()=>{$('ai-apply').disabled=$('ai-size').value===aic.local?.model;};
+    $('ai-apply').onclick=async()=>{
+      const name=$('ai-size').value;
+      if(!confirm('Dùng '+name+' cho mọi server đang dùng AI trên VPS?'))return;
+      $('ai-apply').disabled=true;
+      try{
+        const state=await api('PUT','/dashboard/api/owner/ai',{select:name});
+        aic.local={...state.local,canSelect:true};
+        updateSource();
+        watchModel();
+      }catch(e){toast(e.message);$('ai-apply').disabled=false;}
+    };
     $('ai-install').onclick=async()=>{
       if(!confirm('Tải khoảng 547 MB và chạy Qwen3 0.6B trên VPS cho các server dùng AI cục bộ?'))return;
       $('ai-install').disabled=true;

@@ -4,6 +4,13 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.54 — 2026-12-17 · Qwen3 1.7B và 4B Instruct trên VPS
+
+- Bản 0.6B trả lời nhanh nhưng dễ sai kiến thức. Thêm bản 1.7B và 4B Instruct, dùng tối đa hai luồng CPU mỗi tiến trình. Bản 4B Thinking mặc định không cho ra câu trả lời trong giới hạn kiểm tra khởi động, nên dùng đúng tệp Instruct 2507.
+- VPS có ít nhất 6,5 GiB RAM chạy trình tự cập nhật systemd của RAPTOR và đã bật Qwen tích hợp sẽ thử lần lượt hai bản khi chưa ghim mô hình. Tải thêm tối đa 3,86 GB. Có thể đặt `AI_LOCAL_PRESET=qwen3:0.6b` trước khi cập nhật để giữ bản cũ.
+- Chỉ thay mô hình sau khi kiểm tra SHA-256 và sinh đúng đáp án mẫu. Chuyển từ 0.6B sang 1.7B nếu đạt. Bản 4B Instruct được thử rồi dừng, có thể chọn lại trên Dashboard bằng tài khoản chủ bot. Giữ câu trả lời đang xử lý và lựa chọn sau khi khởi động lại. Nội dung trò chuyện vẫn ở trên VPS, phí 0 Coin.
+- Kiểm chứng bằng `npm test`, thử câu hỏi tiếng Việt, mô phỏng nâng cấp, chuyển mô hình và kiểm tra tình huống mô hình mới không vượt qua kiểm tra.
+
 ## 1.0.53 — 2026-12-16 · AI trả lời cụ thể hơn
 
 - Bỏ yêu cầu chỉ viết 1–2 câu và trần 100 token của Qwen3 0.6B. Câu hỏi thông thường dùng tối đa 320 token, giải thích nhiều ý dùng tối đa 480 token, yêu cầu ngắn gọn dùng tối đa 128 token. Tăng thời gian chờ theo độ dài, giữ một luồng xử lý và 0 Coin.

@@ -1548,6 +1548,16 @@ function mount(app) {
     const user=req.session?.user;
     if(!user) return res.status(401).json({error:'login'});
     if(!await canListBotGuilds(user)) return res.status(403).json({error:'Chỉ chủ bot mới được cài Qwen.'});
+    if(req.is('application/json') && req.body?.confirm==='compare-1.7b-4b'){
+      const ai=require('../utils/aiLocal');
+      if(!ai.compareModels())return res.status(409).json({error:'Không thể thử lúc này. Hãy tải lại trang để xem trạng thái.'});
+      return res.status(202).json({local:await ai.status()});
+    }
+    if(req.is('application/json') && req.body?.select){
+      const ai=require('../utils/aiLocal');
+      if(!ai.selectModel(req.body.select))return res.status(409).json({error:'Mô hình chưa sẵn sàng hoặc đang chuyển. Hãy tải lại trang.'});
+      return res.status(202).json({local:await ai.status()});
+    }
     if(!req.is('application/json') || req.body?.confirm!=='qwen3:0.6b')
       return res.status(400).json({error:'Cần xác nhận cài Qwen3 0.6B.'});
     const ai=require('../utils/aiLocal');
@@ -1571,7 +1581,11 @@ function mount(app) {
     } catch {}
     const aiLocal=require('../utils/aiLocal');
     const local={...await aiLocal.status()};
-    local.canInstall=!local.ready && aiLocal.canInstall() && await canListBotGuilds(req.session.user);
+    const owner=await canListBotGuilds(req.session.user);
+    local.canInstall=!local.ready && aiLocal.canInstall() && owner;
+    const canChange=owner && aiLocal.canChangeModels();
+    local.canSelect=!!(canChange && local.choices?.length>1);
+    local.canCompare=!!(canChange && local.ready && local.choices?.length<3);
     res.json({ ...cfg, keySet:aiChat.keyConfigured(), bridge,local,external:aiChat.externalAllowed() });
   });
 

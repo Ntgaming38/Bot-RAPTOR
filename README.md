@@ -43,7 +43,7 @@ Bộ hẹn giờ chạy ngay lần đầu và kiểm tra lại khoảng 2 phút 
 
 Nếu đang cập nhật, hãy chờ lượt đó kết thúc trước khi sửa mã trên VPS. Bộ cập nhật chạy từ bản cài riêng trong `.git` để vẫn khôi phục được khi bản mới lỗi. Khi cần nâng cấp chính bộ cập nhật hoặc đổi đường dẫn Node.js, chạy lại dòng cài đặt.
 
-## RAPTOR 1.0.53 · Trò chuyện và điều khiển bot bằng tiếng Việt
+## RAPTOR 1.0.54 · Trò chuyện và điều khiển bot bằng tiếng Việt
 
 **AI Chat không trừ Coin.** Sau khi cập nhật, bot mặc định dùng chế độ trên VPS kể cả khi đã lưu khóa Gemini hoặc từng chọn Muse. Lệnh, tra cứu server và trả lời cơ bản chạy ngay khi quản trị viên bật AI Chat. Hỏi đáp tự do cần một mô hình cài trên VPS. Tài nguyên máy chủ vẫn do chủ bot quản lý.
 
@@ -66,19 +66,27 @@ Nếu đang cập nhật, hãy chờ lượt đó kết thúc trước khi sửa
 | Ai đang đứng đầu bảng xếp hạng? | Chọn xem thứ hạng Coin hoặc cấp độ, không công khai số dư |
 | Mở bảng quản trị, mở thư viện nhạc, RAPTOR làm được gì? | Mở bảng chức năng cá nhân để tiếp tục theo quyền Discord |
 
-Mô hình chỉ tạo văn bản. Bot chỉ thực hiện thao tác nhận diện trực tiếp từ lời người dùng, không thực thi chỉ dẫn sinh ra bởi mô hình. Tránh gửi thông tin nhạy cảm trong kênh chat chung. Bộ nhớ hội thoại tách theo server, kênh và người, lưu trong RAM tối đa 20 tin, dùng tối đa 10 tin gần nhất (3 tin với Qwen3 0.6B), hết hạn sau 30 phút không tương tác hoặc khi bot khởi động lại. `/ai reset` xóa bộ nhớ của cả kênh. Việc xóa bộ nhớ không xóa tin trên Discord.
+Mô hình chỉ tạo văn bản. Bot chỉ thực hiện thao tác nhận diện trực tiếp từ lời người dùng, không thực thi chỉ dẫn sinh ra bởi mô hình. Tránh gửi thông tin nhạy cảm trong kênh chat chung. Bộ nhớ hội thoại tách theo server, kênh và người, lưu trong RAM tối đa 20 tin, dùng tối đa 10 tin gần nhất (3 tin với Qwen3 tích hợp), hết hạn sau 30 phút không tương tác hoặc khi bot khởi động lại. `/ai reset` xóa bộ nhớ của cả kênh. Việc xóa bộ nhớ không xóa tin trên Discord.
 
 ### Hỏi đáp tự do trên VPS
 
 Bạn có thể yêu cầu RAPTOR so sánh theo tiêu chí, hướng dẫn từng bước hoặc nêu số ví dụ cụ thể. Khi cần câu trả lời nhanh, thêm “trả lời ngắn gọn”. Bot tiếp nhận tối đa 2.000 ký tự mỗi tin. Với câu dài hơn, bot nhắc bạn chia tin để tránh bỏ sót ý cuối. Câu trả lời chi tiết có thể mất hơn một phút trên VPS ít CPU. Khi hỏi phần thưởng và thời gian chờ điểm danh, RAPTOR đọc cấu hình thật của server mà không tự nhận thưởng.
 
 
-**Qwen3 0.6B dùng CPU trên Linux x64**. Trong **Dashboard → Trò chuyện AI**, chọn **Trên VPS** rồi **Cài Qwen trên VPS**. Chỉ chủ ứng dụng Discord hoặc tài khoản được đặt làm `BOT_OWNER_ID` mới có nút cài cho toàn máy. Chờ báo sẵn sàng, bật AI Chat cho server và lưu. Có thể dùng `/ai status` để xem trạng thái và kênh. Mô hình nhỏ có thể trả lời sai, phù hợp hơn với các câu ngắn.
+**Qwen3 trên Linux x64**. Trong **Dashboard → Trò chuyện AI**, chọn **Trên VPS** rồi **Cài Qwen trên VPS**. Chỉ chủ ứng dụng Discord hoặc tài khoản được đặt làm `BOT_OWNER_ID` mới có nút cài cho toàn máy. Chờ báo sẵn sàng, bật AI Chat cho server và lưu. Có thể dùng `/ai status` để xem trạng thái và kênh. Mô hình nhỏ có thể trả lời sai, phù hợp hơn với các câu ngắn.
 
-- Cần `curl`, `tar`, môi trường chạy được bản Linux x64 của llama.cpp và khoảng 1 GB RAM khả dụng. RAPTOR tải một lần khoảng 547 MB từ bản phát hành llama.cpp b13372 và kho mô hình Ollama. Kiểm tra SHA-256 trước khi giải nén hoặc dùng lại. Không cần chạy dịch vụ Ollama hay mở cổng Internet.
-- Tiến trình riêng chỉ nghe trên loopback, dùng khóa tạm, một luồng tính toán, tối đa 320 token cho câu thường, 480 token cho yêu cầu giải thích và 128 token khi bạn yêu cầu ngắn gọn, nhả mô hình khi rảnh 120 giây. Nếu bot chạy bằng root, Qwen chạy bằng UID/GID 65534 và dùng bộ nhớ đệm `/var/cache/bot-raptor-ai`. Tài khoản thường dùng `data/ai-local`.
+- Cần `curl`, `tar`, môi trường chạy được bản Linux x64 của llama.cpp và khoảng 1 GB RAM khả dụng. Bản khởi đầu 0.6B tải một lần khoảng 547 MB từ bản phát hành llama.cpp b13372 và kho mô hình Ollama. Kiểm tra SHA-256 trước khi giải nén hoặc dùng lại. Không cần chạy dịch vụ Ollama hay mở cổng Internet.
+- Tiến trình riêng chỉ nghe trên loopback, dùng khóa tạm, một luồng cho 0.6B và tối đa hai luồng cho 1.7B hoặc 4B Instruct, tối đa 320 token cho câu thường, 480 token cho yêu cầu giải thích và 128 token khi bạn yêu cầu ngắn gọn, nhả mô hình khi rảnh 120 giây. Nếu bot chạy bằng root, Qwen chạy bằng UID/GID 65534 và dùng bộ nhớ đệm `/var/cache/bot-raptor-ai`. Tài khoản thường dùng `data/ai-local`.
 - Thay cho nút cài, chạy `node scripts/setup-ai.cjs && systemctl restart bot-raptor.service` trong thư mục dự án bằng tài khoản chạy bot. Đặt `AI_LOCAL_AUTO=true` nếu muốn tự cài khi Discord đăng nhập và thiếu mô hình Ollama mặc định. Đặt `AI_LOCAL_AUTO=false` để chặn Qwen đi kèm. Lệnh tắt `AI_LOCAL_MODEL=off` luôn được ưu tiên.
 - `/health` chỉ cung cấp trạng thái chung. Với Qwen đi kèm, `ai.status=ready` xác nhận mô hình đã tạo được văn bản khi khởi động. `basic` là chỉ dùng tính năng cơ bản. Khi khởi động lỗi, kiểm tra nhật ký `journalctl -u bot-raptor.service -g ai-local -n 15 --no-pager`. Mỗi server vẫn tự bật hoặc tắt AI và chọn kênh.
+
+#### Chọn mô hình dùng chung
+
+- VPS đã cài Qwen, chạy dịch vụ systemd với trình tự cập nhật RAPTOR và có từ 6,5 GiB RAM sẽ thử hai bản lớn hơn nếu chưa ghim mô hình. Máy khác có thể dùng nút **Thử 1.7B và 4B** trong **Trò chuyện AI**. Dự trù 3,86 GB tải thêm và giữ ít nhất 640 MiB trống sau mỗi lần tải. Bot kiểm tra RAM khả dụng trước và sau khi tải.
+- `qwen3:1.7b` được ưu tiên để thay 0.6B khi trả lời đúng câu kiểm tra. `qwen3:4b-instruct` là bản Instruct 2507, phù hợp để thử các câu phức tạp nếu chấp nhận độ trễ cao hơn. Hai mô hình được thử lần lượt. Khi chuyển, bản hiện tại tiếp tục phục vụ đến lúc bản mới sẵn sàng và hoàn tất các lượt đang xử lý. Sau đó chỉ còn một mô hình chạy.
+- Chỉ chủ ứng dụng hoặc `BOT_OWNER_ID` được đổi giữa các mô hình đã kiểm tra bằng nút **Đổi mô hình**. Thay đổi áp dụng cho toàn bộ server dùng AI trên VPS. Server vẫn tự bật AI Chat và chọn kênh riêng. Kiểm tra mô hình và số luồng bằng `/ai status`. Mục `ai.checks` trong `/health` cho biết kết quả và thời gian trả lời câu thử ngắn, không phải thời gian trả lời người dùng.
+- Đặt `AI_LOCAL_PRESET=qwen3:0.6b`, `qwen3:1.7b` hoặc `qwen3:4b-instruct` để ghim mô hình khi Qwen tích hợp đã bật. Dùng `AI_LOCAL_PRESET=compare` để thử cả hai khi có đủ tài nguyên. Giữ lựa chọn cũ trên đĩa nếu bản mới không tải được. `AI_LOCAL_AUTO=false` chặn các bản tích hợp. `AI_LOCAL_MODEL=off` tắt toàn bộ mô hình cục bộ.
+- Dữ liệu mô hình và lựa chọn lưu trong thư mục bộ nhớ đệm riêng. Nhật ký và trang trạng thái chỉ ghi kết quả kiểm tra kỹ thuật, không ghi nội dung câu trả lời.
 
 **Dùng Ollama có sẵn**
 

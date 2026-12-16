@@ -42,7 +42,10 @@ const notes={
 };
 function model(){return runtime?.status().model || configuredModel();}
 function health(){
-  return {status:configuredModel() ? (runtime?.status().phase || phase) : 'off'};
+  if(!configuredModel())return {status:'off'};
+  const state=runtime?.status();
+  if(!state?.threads)return {status:state?.phase || phase};
+  return {status:state.phase,model:state.model,threads:state.threads,checks:state.checks,pending:state.pending};
 }
 async function status(){
   if(runtime){
@@ -69,8 +72,10 @@ function canInstall(){
 }
 function startRuntime(){
   if(!runtime){
-    const {createRuntime}=require('./aiRuntime');
-    runtime=createRuntime({report:state=>console.log('[ai-local] Qwen3 0.6B ·',state)});
+    const {createManager,automatic}=require('./aiModels');
+    const preset=process.env.AI_LOCAL_PRESET || '';
+    const compare=automatic() && (require('./aiRuntime').enabled() || preset==='compare');
+    runtime=createManager({preset,compare,report:(name,state)=>console.log('[ai-local]',name,state)});
   }
   return runtime.start();
 }
@@ -83,6 +88,15 @@ function start(){
     return current;
   })();
   return startup;
+}
+function canChangeModels(){
+  return !!runtime && !response.isQwen(process.env.AI_LOCAL_PRESET) && process.env.AI_LOCAL_AUTO!=='false';
+}
+function compareModels(){
+  return canChangeModels() && runtime.compareModels();
+}
+function selectModel(name){
+  return canChangeModels() && runtime.select(name);
 }
 async function enable(){
   const current=await status();
@@ -110,13 +124,13 @@ function smallPrompt(cfg,turns,context,guide){
 async function chat(cfg,turns,context){
   const state=await status();
   if(!state.ready) return '';
-  const small=state.model==='qwen3:0.6b';
+  const small=response.isQwen(state.model);
   const {limit,guide}=response.plan(fold(turns.at(-1)?.content||''));
   const messages=small ? smallPrompt(cfg,turns,context,guide) :
     [{role:'system',content:[cfg.persona,context].filter(Boolean).join('\n\n')},...turns.slice(-10)];
   if(runtime) return runtime.chat(messages,limit);
   const result=await post('chat',{model:state.model,stream:false,think:false,messages,
-    options:small ? {num_predict:limit,num_ctx:response.contextSize,num_thread:1,temperature:0.35} : {num_predict:320,temperature:0.65}},small?response.timeout(limit):35_000);
+    options:small ? {num_predict:limit,num_ctx:response.contextSize,num_thread:require('./aiRuntime').threadsFor(state.model),temperature:0.35} : {num_predict:320,temperature:0.65}},small?response.timeout(limit,state.model):35_000);
   return response.finish(result?.message?.content,result?.done_reason);
 }
 
@@ -209,4 +223,4 @@ function fallback(text,cfg,p={},turns=[],error){
   return 'Mình đang ở chế độ cơ bản nên chưa trả lời được câu này. Bạn thử hỏi “Nội quy server là gì?” hoặc “RAPTOR làm được gì?” nhé.';
 }
 
-module.exports={styles,model,status,health,start,canInstall,enable,chat,fold,clean,memory,wantsForget,forget,clearChannel,persona,fallback};
+module.exports={styles,model,status,health,start,canInstall,enable,selectModel,compareModels,canChangeModels,chat,fold,clean,memory,wantsForget,forget,clearChannel,persona,fallback};

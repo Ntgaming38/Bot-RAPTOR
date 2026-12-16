@@ -501,3 +501,19 @@ test('Model activation requires explicit confirmation and leaves guild switches 
   assert.equal($('ai-setup').hidden,true);
   check();
 });
+
+test('Only an eligible owner can see tested AI models and switching requires a confirmation',async t=>{
+  const local={ready:true,canSelect:true,model:'qwen3:1.7b',choices:['qwen3:0.6b','qwen3:1.7b','qwen3:4b-instruct']};
+  const {doc,$,click,input,writes,check}=await dashboard(t,{aichat:{local}});
+  await click('t-ai');
+  assert.equal($('ai-switch').hidden,false);
+  assert.equal($('ai-size').value,'qwen3:1.7b');
+  assert.equal($('ai-apply').disabled,true);
+  await input('ai-size','qwen3:4b-instruct');
+  await click('ai-apply');
+  assert.equal(writes.length,0);
+  doc.defaultView.confirm=()=>true;
+  await click('ai-apply');
+  assert.deepEqual(writes,[{key:'/dashboard/api/owner/ai',body:{select:'qwen3:4b-instruct'}}]);
+  check();
+});

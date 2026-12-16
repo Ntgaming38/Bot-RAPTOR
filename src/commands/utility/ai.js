@@ -41,11 +41,12 @@ module.exports = {
     }
     if (sub === 'status') {
       const local=cfg.provider==='local' ? await require('../../utils/aiLocal').status() : null;
-      const source=local ? (local.ready?local.engine+' · '+local.model+' · Sẵn sàng trên VPS':local.note)
+      const source=local ? (local.ready?local.engine+' · '+local.model+(local.threads?' · '+local.threads+' luồng':'')+' · Sẵn sàng trên VPS':local.note)
         : cfg.provider==='bridge'?'Muse qua cầu nối · Gemini dự phòng':'Gemini · '+cfg.model;
       return interaction.editReply({content:[
         '**AI Chat** · '+(cfg.enabled?'🟢 Đang bật':'⚪ Đang tắt')+' · 0 Coin',
         'Nguồn trả lời · '+source,
+        ...(local?.pending?['Đang thử '+local.pending.model+' trên VPS.']:[]),
         'API bên ngoài · '+(aiChat.externalAllowed()?'Chủ bot cho phép':'Đã khóa'),
         'Kênh · '+(cfg.channelId?'<#'+cfg.channelId+'>':'Khi được tag @RAPTOR'),
         'Ghi nhớ theo người · '+(cfg.memory?'30 phút':'Tắt'),

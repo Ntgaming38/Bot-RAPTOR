@@ -155,3 +155,106 @@ test('Local replies keep a complete sentence and explain the cutoff only when th
   assert.equal(plan('vi sao bau troi xanh?').limit,480);
   assert.ok(timeout(480)>timeout(320));
 });
+
+const {createManager,automatic}=require('../src/utils/aiModels');
+const small='qwen3:0.6b', medium='qwen3:1.7b', large='qwen3:4b-instruct';
+const untilIdle=async pool=>{for(let i=0;i<100&&pool.status().pending;i++)await new Promise(r=>setTimeout(r,2));assert.equal(pool.status().pending,null);};
+
+async function fixtures(t,invalid=''){
+  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'raptor-load-'));
+  t.after(()=>fs.rm(dir,{recursive:true,force:true}));
+  const started=[],stopped=[];
+  const factory=({model,report})=>({
+    async start(){
+      report('starting');
+      started.push(model);
+      await fs.writeFile(path.join(dir,runtime.models[model].name),'mock');
+      return {ready:true};
+    },
+    status:()=>({model,threads:runtime.threadsFor(model,2),ready:true,phase:'ready'}),
+    async chat(msg){
+      if(msg[0].role==='user')return model===invalid?'incorrect':'42';
+      return model;
+    },
+    async stop(){stopped.push(model);}
+  });
+  return {factory,dir,started,stopped};
+}
+
+test('Qwen runs at most two CPU threads, verifies each model separately and respects opt-out',()=>{
+  assert.equal(runtime.threadsFor(large,1),1);
+  assert.equal(runtime.threadsFor(medium,8),2);
+  assert.equal(runtime.threadsFor(small,8),1);
+  assert.throws(()=>runtime.createRuntime({model:'../../invalid'}),/model/);
+  assert.equal(new Set(Object.values(runtime.models).map(m=>m.name)).size,3);
+  assert.ok(Object.values(runtime.models).every(m=>m.url==='https://registry.ollama.ai/v2/library/qwen3/blobs/sha256:'+m.digest));
+  const env={INVOCATION_ID:'1'.repeat(32)};
+  assert.equal(automatic(env,true,8*1024**3),true);
+  assert.equal(automatic(env,false,8*1024**3),false);
+  assert.equal(automatic(env,true,3*1024**3),false);
+  for(const opt of [{AI_LOCAL_MODEL:'off'},{AI_LOCAL_PRESET:small},{AI_LOCAL_AUTO:'false'}])
+    assert.equal(automatic({...env,...opt},true,8*1024**3),false);
+});
+
+test('Checks 1.7B and 4B in order, stores active model and rejects duplicate or unknown switches',async t=>{
+  const opts=await fixtures(t);
+  const m=createManager({...opts,compare:true});
+  const [a,b]=await Promise.all([m.start(),m.start()]);
+  assert.deepEqual(a,b);
+  assert.deepEqual(opts.started,[small,medium,large]);
+  assert.deepEqual(opts.stopped,[small,large]);
+  assert.deepEqual(a.choices,[small,medium,large]);
+  assert.equal(a.model,medium);
+  assert.equal(m.select('qwen3:cloud'),false);
+  assert.equal(m.select(large),true);
+  assert.equal(m.select(large),false);
+  await untilIdle(m);
+  assert.equal(m.status().model,large);
+  await m.stop();
+  const next=createManager({...opts,compare:true});
+  assert.equal((await next.start()).model,large);
+  assert.deepEqual(opts.started,[small,medium,large,large,large]);
+  assert.equal(next.select(small),true);
+  await untilIdle(next);
+  await next.stop();
+  const pinned=createManager({...opts,compare:true});
+  assert.equal((await pinned.start()).model,small);
+  await pinned.stop();
+});
+
+test('Bad 4B answer is discarded and previous model remains available',async t=>{
+  const opts=await fixtures(t,large);
+  const m=createManager(opts);
+  await m.start();
+  assert.equal(m.compareModels(),true);
+  assert.equal(m.compareModels(),false);
+  await untilIdle(m);
+  const state=m.status();
+  assert.equal(state.model,medium);
+  assert.equal(state.checks[large].phase,'invalid_reply');
+  assert.equal(m.select(large),false);
+  assert.equal(await m.chat([{role:'system'}]),medium);
+  assert.deepEqual(opts.stopped,[small,large]);
+  await m.stop();
+});
+
+test('A switch drains an existing response before stopping the old worker',async t=>{
+  const opts=await fixtures(t);
+  let finish;
+  const m=createManager({...opts,factory:opt=>{
+    const inst=opts.factory(opt);
+    if(opt.model===small)inst.chat=()=>new Promise(resolve=>{finish=resolve;});
+    return inst;
+  }});
+  await m.start();
+  const chat=m.chat([{role:'system'}]);
+  assert.equal(m.compareModels(),true);
+  await new Promise(r=>setTimeout(r,10));
+  assert.deepEqual(opts.stopped,[]);
+  finish('answered');
+  assert.equal(await chat,'answered');
+  await untilIdle(m);
+  assert.equal(m.status().model,medium);
+  assert.deepEqual(opts.stopped,[small,large]);
+  await m.stop();
+});

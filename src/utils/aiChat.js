@@ -517,7 +517,7 @@ async function runReply(job){
     return !!live && !job.cancelled && live.memory===cfg.memory;
   };
   if(!await valid())return false;
-  const small=cfg.provider==='local' && cfg.model==='qwen3:0.6b';
+  const small=cfg.provider==='local' && require('./aiResponse').isQwen(cfg.model);
   const compact=small && cfg.persona===DEFAULT_PERSONA;
   const settings={...cfg,persona:local.persona(compact?{...cfg,persona:''}:cfg,profile)};
   const name=cleanName(message.member?.displayName || author.username || 'Bạn');

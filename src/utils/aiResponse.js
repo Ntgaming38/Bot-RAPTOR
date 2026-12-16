@@ -3,7 +3,11 @@ const contextSize = 3072;
 const normal = 320;
 const detailed = 480;
 const brief = 128;
-const timeout = limit => limit <= brief ? 60_000 : limit <= normal ? 95_000 : 130_000;
+function timeout(limit,model) {
+  const scale = model==='qwen3:4b-instruct' ? 3 : model==='qwen3:1.7b' ? 2 : 1;
+  return scale * (limit <= brief ? 60_000 : limit <= normal ? 95_000 : 130_000);
+}
+const isQwen = name => ['qwen3:0.6b','qwen3:1.7b','qwen3:4b-instruct'].includes(name);
 
 function plan(q) {
   const short = !/\b(khong|dung) (?:qua |tra loi |noi )?(?:ngan|tom tat)\b/.test(q) && /\b(ngan gon|tom tat ngan|chi (?:can |ghi )?(?:dap an|ket qua|mot cau|1 cau)|tra loi ngan|noi ngan|tl;dr|briefly|just the answer)\b/.test(q);
@@ -31,4 +35,4 @@ function finish(content, reason) {
   const body = cut > 0 ? text.slice(0,cut).trim() : text+'…';
   return body+'\n\n*Mình đã chạm giới hạn độ dài cho một tin. Bạn muốn mình nói tiếp phần nào?*';
 }
-module.exports = {contextSize, normal, timeout, plan, finish};
+module.exports = {contextSize, normal, timeout, plan, finish, isQwen};

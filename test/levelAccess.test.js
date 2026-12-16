@@ -183,3 +183,21 @@ test('Only the bot owner can explicitly install the pinned local model, even for
   assert.equal(activate.mock.callCount(),1);
   assert.deepEqual(activate.mock.calls[0].arguments,[]);
 });
+
+test('Model comparisons and switches require bot ownership and a valid tested model',async t=>{
+  const {client}=discord(),request=await mount(t,client),local=require('../src/utils/aiLocal');
+  const prev=process.env.BOT_OWNER_ID;
+  process.env.BOT_OWNER_ID='10';
+  t.after(()=>{if(prev==null) delete process.env.BOT_OWNER_ID;else process.env.BOT_OWNER_ID=prev;});
+  const select=t.mock.method(local,'selectModel',name=>name==='qwen3:4b-instruct');
+  const compare=t.mock.method(local,'compareModels',()=>true);
+  t.mock.method(local,'status',async()=>({model:'qwen3:1.7b',pending:{model:'qwen3:4b-instruct'}}));
+  for(const body of [{select:'qwen3:4b-instruct'},{confirm:'compare-1.7b-4b'}]){
+    assert.equal((await request(null,'owner/ai',body)).status,401);
+    assert.equal((await request('20','owner/ai',body)).status,403);
+    assert.equal((await request('10','owner/ai',body)).status,202);
+  }
+  assert.equal(select.mock.callCount(),1);
+  assert.equal(compare.mock.callCount(),1);
+  assert.equal((await request('10','owner/ai',{select:'not-approved'})).status,409);
+});
