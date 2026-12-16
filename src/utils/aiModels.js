@@ -1,17 +1,20 @@
 // Chạy thử từng mô hình bằng câu hỏi cố định. Không dùng tin nhắn Discord để đo.
 const fs = require('node:fs');
 const path = require('node:path');
-const os = require('node:os');
 const engine = require('./aiRuntime');
 const BASE = engine.MODEL, MEDIUM = 'qwen3:1.7b', LARGE = 'qwen3:4b-instruct';
 const options = [BASE, MEDIUM, LARGE];
 const probe = [{role:'user',content:'Chỉ ghi số 42 bằng chữ số, không viết gì thêm.'}];
 
-function automatic(env=process.env, managed=fs.existsSync(path.join(__dirname,'../../.git/raptor-update.cjs')), ram=os.totalmem()) {
+function managedInstall(root=path.join(__dirname,'../..')){
+  return ['raptor-auto','raptor-update.cjs'].some(name=>fs.existsSync(path.join(root,'.git',name)));
+}
+function automatic(env=process.env, managed=managedInstall()) {
   if (env.AI_LOCAL_AUTO==='false' || env.AI_LOCAL_MODEL==='off') return false;
   if (env.AI_LOCAL_PRESET) return env.AI_LOCAL_PRESET==='compare';
-  // Bản nâng cấp dành cho VPS đã cài Qwen và bật cập nhật RAPTOR qua systemd.
-  return managed && !!env.INVOCATION_ID && ram>=6.5*1024**3 && env.AI_LOCAL_MODEL!==BASE;
+  // AI_LOCAL_MODEL chọn Ollama. Chỉ AI_LOCAL_PRESET ghim mô hình llama.cpp.
+  // Máy đã bật Qwen và trình cập nhật kiểm tra riêng RAM trống và đĩa cho từng bản.
+  return managed;
 }
 
 function createManager({dir=engine.CACHE, factory=engine.createRuntime, compare=false, preset='', report=()=>{}}={}) {
@@ -127,4 +130,4 @@ function createManager({dir=engine.CACHE, factory=engine.createRuntime, compare=
   }
   return {status,start,select,chat,stop,compareModels};
 }
-module.exports={createManager,automatic};
+module.exports={createManager,automatic,managedInstall};

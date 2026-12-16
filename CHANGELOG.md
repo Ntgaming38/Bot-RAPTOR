@@ -4,6 +4,12 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.55 — 2026-12-17 · Nâng cấp Qwen đã bật trên VPS
+
+- Trên VPS đã cập nhật, Qwen vẫn dừng ở 0.6B và chưa chạy hai bài thử. Đọc cả trạng thái của trình cập nhật, bỏ phụ thuộc vào mã phiên systemd. Tách tên Ollama cũ khỏi lựa chọn llama.cpp. Tiếp tục tôn trọng `AI_LOCAL_PRESET` và các tùy chọn tắt AI.
+- Dùng kiểm tra RAM khả dụng theo từng bản và dung lượng đĩa trước khi tải. Giữ mô hình đang phục vụ khi không đủ tài nguyên.
+- Kiểm chứng bằng `npm test`, mô phỏng cấu hình Ollama cũ, kiểm tra chuyển mô hình và đọc `ai.checks` sau khi cập nhật.
+
 ## 1.0.54 — 2026-12-17 · Qwen3 1.7B và 4B Instruct trên VPS
 
 - Bản 0.6B trả lời nhanh nhưng dễ sai kiến thức. Thêm bản 1.7B và 4B Instruct, dùng tối đa hai luồng CPU mỗi tiến trình. Bản 4B Thinking mặc định không cho ra câu trả lời trong giới hạn kiểm tra khởi động, nên dùng đúng tệp Instruct 2507.

@@ -156,7 +156,7 @@ test('Local replies keep a complete sentence and explain the cutoff only when th
   assert.ok(timeout(480)>timeout(320));
 });
 
-const {createManager,automatic}=require('../src/utils/aiModels');
+const {createManager,automatic,managedInstall}=require('../src/utils/aiModels');
 const small='qwen3:0.6b', medium='qwen3:1.7b', large='qwen3:4b-instruct';
 const untilIdle=async pool=>{for(let i=0;i<100&&pool.status().pending;i++)await new Promise(r=>setTimeout(r,2));assert.equal(pool.status().pending,null);};
 
@@ -189,11 +189,35 @@ test('Qwen runs at most two CPU threads, verifies each model separately and resp
   assert.equal(new Set(Object.values(runtime.models).map(m=>m.name)).size,3);
   assert.ok(Object.values(runtime.models).every(m=>m.url==='https://registry.ollama.ai/v2/library/qwen3/blobs/sha256:'+m.digest));
   const env={INVOCATION_ID:'1'.repeat(32)};
-  assert.equal(automatic(env,true,8*1024**3),true);
-  assert.equal(automatic(env,false,8*1024**3),false);
-  assert.equal(automatic(env,true,3*1024**3),false);
+  assert.equal(automatic(env,true),true);
+  assert.equal(automatic(env,false),false);
+  assert.equal(automatic({AI_LOCAL_PRESET:'compare'},false),true);
   for(const opt of [{AI_LOCAL_MODEL:'off'},{AI_LOCAL_PRESET:small},{AI_LOCAL_AUTO:'false'}])
-    assert.equal(automatic({...env,...opt},true,8*1024**3),false);
+    assert.equal(automatic({...env,...opt},true),false);
+});
+
+test('Managed updates recognize saved state without an invocation ID and respect explicit llama.cpp pins',async t=>{
+  const {dir}=await fixtures(t);
+  assert.equal(managedInstall(dir),false);
+  await fs.mkdir(path.join(dir,'.git','raptor-auto'),{recursive:true});
+  assert.equal(managedInstall(dir),true);
+  assert.equal(automatic({AI_LOCAL_MODEL:small},managedInstall(dir)),true);
+  for(const pin of [small,medium,large])
+    assert.equal(automatic({AI_LOCAL_MODEL:small,AI_LOCAL_PRESET:pin},true),false);
+});
+
+test('Previously enabled llama.cpp upgrades when legacy Ollama names 0.6B but is offline',async t=>{
+  const local=localEnv(t,{AI_LOCAL_MODEL:small,AI_LOCAL_PRESET:'',INVOCATION_ID:''});
+  t.mock.method(global,'fetch',async()=>{throw Error('offline');});
+  runtime.enabled.mock.mockImplementation(()=>true);
+  const opts=await fixtures(t);
+  const models=require('../src/utils/aiModels');
+  t.mock.method(models,'automatic',()=>automatic(process.env,true));
+  t.mock.method(models,'createManager',config=>createManager({...config,...opts}));
+  const result=await local.start();
+  assert.equal(result.model,medium);
+  assert.equal(local.health().checks[large].phase,'passed');
+  assert.deepEqual(opts.started,[small,medium,large]);
 });
 
 test('Checks 1.7B and 4B in order, stores active model and rejects duplicate or unknown switches',async t=>{
