@@ -38,9 +38,9 @@ const html=`<section id="p-casino" class="card" style="display:none">
 <a id="tx-jump" target="_blank" rel="noopener" hidden>Mở bảng hiện tại ↗</a></div></div>
 </fieldset>
 <div id="tx-admin" hidden><h3>Quà tặng và giveaway</h3>
-<p id="tx-budget"></p><p class="mut" id="tx-budget-note">Chỉ Quản trị viên được phát Coin. Ngân sách chung 10.000 Coin mỗi ngày, không giới hạn mỗi người. Quà không cộng vào bảng xếp hạng.</p>
-<div class="grid"><div><label for="tx-kind">Cách phát</label><select id="tx-kind"><option value="gift">Tặng trực tiếp</option><option value="draw">Giveaway ngẫu nhiên</option></select></div>
-<div><label for="tx-amount">Coin mỗi người</label><input id="tx-amount" type="number" min="1" value="500"></div>
+<p class="mut" id="tx-gift-note">Chỉ chủ server và người có quyền Administrator được phát Coin. Không giới hạn số Coin mỗi lần hoặc mỗi ngày. Quà không tính vào xếp hạng Tài Xỉu.</p>
+<div class="grid"><div><label for="tx-kind">Cách phát</label><select id="tx-kind"><option value="gift">Tặng trực tiếp</option><option value="self">Tặng cho mình</option><option value="draw">Giveaway ngẫu nhiên</option></select></div>
+<div><label for="tx-amount">Coin mỗi người</label><input id="tx-amount" type="number" inputmode="numeric" min="1" step="1" required value="500"></div>
 <div id="tx-to"><label for="tx-recipient">ID Discord của thành viên</label><input id="tx-recipient" inputmode="numeric" placeholder="Dán ID người nhận"></div>
 <div hidden id="tx-draw-channel"><label for="tx-destination">Kênh giveaway</label><select id="tx-destination"></select></div>
 <div hidden id="tx-draw-count"><label for="tx-count">Số người trúng</label><input id="tx-count" type="number" min="1" max="20" value="1"></div>
@@ -104,24 +104,32 @@ function mount($,G,api,toast,checkInValue) {
     }
     el('starting').textContent='Ví ban đầu · 5.000 '+cur();
     el('coin-note').textContent='/taixiu mở bảng cá nhân. /coin nhận thưởng từ 20 tin nhắn và 15 phút voice có bật XP thoại. '+cur()+' chỉ dùng trong server.';
-    el('budget-note').textContent='Chỉ Quản trị viên được phát '+cur()+'. Ngân sách chung 10.000 '+cur()+' mỗi ngày, không giới hạn mỗi người. Quà không cộng vào bảng xếp hạng.';
+    el('gift-note').textContent='Chỉ chủ server và người có quyền Administrator được phát '+cur()+'. Không giới hạn số '+cur()+' mỗi lần hoặc mỗi ngày. Quà không tính vào xếp hạng Tài Xỉu.';
     el('footer-note').textContent='Trong Discord, dùng /tangcoin hoặc /giveaway coin. '+cur()+' ảo không mua bán và không quy đổi.';
   }
   function giftPreview() {
-    const draw=val('kind')==='draw';
+    const draw=val('kind')==='draw',self=val('kind')==='self';
     for(const key of ['channel','count','duration']) el('draw-'+key).hidden=!draw;
-    el('to').hidden=draw;
-    el('award').textContent=draw?'Đăng giveaway':'Tặng '+cur();
+    el('to').hidden=draw||self;
+    el('award').textContent=draw?'Đăng giveaway':self?'Tự tặng '+cur():'Tặng '+cur();
+    if(!Number.isSafeInteger(num('amount')) || num('amount')<1) {
+      el('award-preview').textContent='Nhập số '+cur()+' nguyên dương trong phạm vi lưu trữ.';
+      return false;
+    }
+    if(draw && (!Number.isInteger(num('count')) || num('count')<1 || num('count')>20)) {
+      el('award-preview').textContent='Chọn từ 1 đến 20 người trúng.';
+      return false;
+    }
     el('award-preview').textContent=draw?
-      '🎁 Giveaway '+cur()+' · '+num('count')+' giải × '+fmt(num('amount'))+' · '+num('duration')+' phút tại '+(el('destination').selectedOptions[0]?.textContent||'')+' · Tổng '+fmt(num('count')*num('amount')):
-      '🎁 Tặng '+fmt(num('amount'))+' cho '+(val('recipient')||'thành viên được chọn');
+      '🎁 Giveaway '+cur()+' · '+num('count')+' giải × '+fmt(num('amount'))+' · '+num('duration')+' phút tại '+(el('destination').selectedOptions[0]?.textContent||'')+' · Tổng '+fmt(BigInt(num('count'))*BigInt(num('amount'))):
+      '🎁 Tặng '+fmt(num('amount'))+' cho '+(self?'chính bạn':val('recipient').trim()||'thành viên được chọn');
+    return true;
   }
-  function budget(d) {
+  function showGifts(d) {
     el('admin').hidden=!d.admin;
-    el('budget').textContent='Ngân sách còn lại · '+fmt(d.remaining??0);
     el('log').replaceChildren(...(d.activity||[]).map(t=>{
       const p=document.createElement('p');
-      p.textContent=new Date(t.at).toLocaleTimeString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})+' · '+t.host+' → '+(t.recipient||'Giveaway '+t.id)+' · '+fmt(t.count*t.amount);
+      p.textContent=new Date(t.at).toLocaleTimeString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})+' · '+t.host+' → '+(t.recipient||'Giveaway '+t.id)+' · '+fmt(BigInt(t.count)*BigInt(t.amount));
       return p;
     }));
   }
@@ -133,7 +141,7 @@ function mount($,G,api,toast,checkInValue) {
   let loaded=false;
   async function load() {
     if(loaded) {
-      try { const d=await api('GET',base);budget(d);link(d.link); }
+      try { const d=await api('GET',base);showGifts(d);link(d.link); }
       catch(e) {toast(e.message);}
       return;
     }
@@ -145,12 +153,12 @@ function mount($,G,api,toast,checkInValue) {
       for(const key of ['enabled','placement','channelId','seconds','base','checkInMinutes','checkInMode','plays','currency']) el(key).value=String(d.config[key]);
       el('destination').value=d.config.channelId;
       el('domain').hidden=!!d.hasTableLink;
-      link(d.link);budget(d);preview();giftPreview();
+      link(d.link);showGifts(d);preview();giftPreview();
       el('status').textContent='Để đổi kênh hoặc đăng lại bảng, hãy đợi phiên đang chơi kết thúc.';
       el('settings').disabled=false;loaded=true;
     } catch(e) { el('status').textContent=e.message; }
   }
-  el('settings').addEventListener('input',preview);
+  el('settings').addEventListener('input',()=>{preview();giftPreview();});
   el('admin').addEventListener('input',giftPreview);
   el('save-checkin').onclick=async()=>{
     if(!validCheckIn()) return;
@@ -173,15 +181,15 @@ function mount($,G,api,toast,checkInValue) {
     } catch(e) { toast(e.message); } finally { el('settings').disabled=false; }
   };
   el('award').onclick=async()=>{
-    giftPreview();
+    if(!giftPreview()) return;
     if(!confirm(el('award-preview').textContent+'?')) return;
     el('award').disabled=true;
     try {
-      const body={type:val('kind'),amount:num('amount'),recipient:val('recipient').trim(),count:num('count'),duration:num('duration'),channelId:val('destination'),requestId:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)};
+      const body={type:val('kind'),amount:num('amount'),recipient:val('kind')==='gift'?val('recipient').trim():undefined,count:num('count'),duration:num('duration'),channelId:val('destination'),requestId:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)};
       await api('POST',base+'/prize',body);
-      toast(body.type==='gift'?'Đã tặng '+cur()+'.':'Đã đăng giveaway.');
+      toast(body.type==='draw'?'Đã đăng giveaway.':body.type==='self'?'Đã cộng '+fmt(body.amount)+' vào ví của bạn.':'Đã tặng '+fmt(body.amount)+'.');
       el('recipient').value='';giftPreview();
-      budget(await api('GET',base));
+      showGifts(await api('GET',base));
     } catch(e) { toast(e.message); } finally { el('award').disabled=false; }
   };
   return {load};

@@ -4,6 +4,13 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.51 — 2026-12-16 · Quà tặng Coin không giới hạn ngân sách
+
+- Bỏ ngân sách 10.000 Coin mỗi ngày cho quà trực tiếp và giveaway. Chủ server và người có quyền Administrator được tự tặng bằng `/tangcoin` hoặc **Tặng cho mình** trên Dashboard. Người tổ chức vẫn không được tham gia quay thưởng.
+- Kiểm tra quyền ở cả lệnh Discord và API. Quyền Quản lý máy chủ hoặc vai trò xếp cao không đủ để phát Coin. Ẩn lịch sử phát quà với người thiếu quyền.
+- Giữ các biên nhận trong ngày từ bản cũ để chặn yêu cầu lặp. Kiểm tra độ chính xác số dư kể cả khi có cược chờ trả thưởng. Giữ nguyên số dư và cách tính thắng thua.
+- Kiểm chứng bằng `npm test` với ví thử, quyền Discord mô phỏng, API Dashboard, tặng và tất tay 50 triệu Coin, trả giải nhiều người và gửi lại cùng mã giao dịch.
+
 ## 1.0.50 — 2026-12-16 · Tự cập nhật RAPTOR từ GitHub trên VPS
 
 - Trước đây mỗi lần phát hành cần kéo mã và khởi động lại bằng tay. Sau khi chủ VPS cài bộ hẹn giờ, máy kiểm tra nhánh `main` sau mỗi 2 phút. Chỉ thay bản đang chạy khi có mã mới và kiểm thử đạt.

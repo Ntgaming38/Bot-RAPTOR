@@ -5,10 +5,10 @@ const {store}=require('../../casino/store');
 const currency=require('../../utils/currency');
 module.exports={
   group:'fun',
-  data:new SlashCommandBuilder().setName('tangcoin').setDescription('Quản trị viên tặng Coin cho một thành viên')
+  data:new SlashCommandBuilder().setName('tangcoin').setDescription('Quản trị viên tặng Coin cho mình hoặc thành viên khác')
     .setDMPermission(false).setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
-    .addUserOption(o=>o.setName('nguoi_nhan').setDescription('Thành viên nhận quà').setRequired(true))
-    .addIntegerOption(o=>o.setName('so_coin').setDescription('Coin tặng từ ngân sách server (không giới hạn mỗi người)').setMinValue(1).setRequired(true))
+    .addUserOption(o=>o.setName('nguoi_nhan').setDescription('Chọn chính bạn hoặc thành viên khác').setRequired(true))
+    .addIntegerOption(o=>o.setName('so_coin').setDescription('Số Coin tặng, không giới hạn theo ngày').setMinValue(1).setRequired(true))
     .addStringOption(o=>o.setName('ly_do').setDescription('Lời nhắn trong Ví Coin').setMaxLength(100)),
   execute(i) {
     return asAdmin(i,async()=>{

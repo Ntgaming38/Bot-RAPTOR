@@ -13,7 +13,7 @@ async function dashboard(t,options={}) {
   const data = {
     meta:{guild,viewer:'Minh',channels:[{type:0,id:channelId,name:'welcome'}],
       roles:[{id:'22',name:'DJ'},{id:'23',name:'VIP'}],categories:[],voice:[]},
-    casino:{config:require('../src/casino/game').defaults,channels:[{id:'99',name:'gaming'}],admin:true,remaining:10000},
+    casino:{config:require('../src/casino/game').defaults,channels:[{id:'99',name:'gaming'}],admin:true,activity:[]},
     settings:{musicTheme:'tokyo',ticketLook:{footer:'Hỗ trợ 24/7'},musicLook:{logo}},
     logs:{types:[['join','Vào server']],toggles:{}},
     welcome:{channelId,cardEnabled:true},goodbye:{channelId,look:{banner}},
@@ -426,6 +426,32 @@ test('Bot owner can filter joined guilds by name or ID and refresh without manag
   await flush();
   assert.equal($('bot-guilds-count').textContent,'1');
   assert.equal(rows.childElementCount,0);
+});
+
+test('Dashboard self-gift ignores stale IDs, confirms the full amount and previews large giveaways',async t=>{
+  const {doc,$,click,input,writes,check}=await dashboard(t);
+  await click('t-casino');
+  assert.doesNotMatch($('tx-admin').textContent,/Ngân sách|10\.000/);
+  await input('tx-recipient','999');
+  await input('tx-kind','self');
+  await input('tx-amount','50000000');
+  assert.equal($('tx-to').hidden,true);
+  assert.match($('tx-award-preview').textContent,/50\.000\.000 Coin cho chính bạn/);
+  await click('tx-award');
+  assert.equal(writes.length,0);
+  doc.defaultView.confirm=()=>true;
+  await click('tx-award');
+  assert.equal(writes[0].key,'casino/prize');
+  assert.equal(writes[0].body.type,'self');
+  assert.equal(writes[0].body.amount,50_000_000);
+  assert.equal(writes[0].body.recipient,undefined);
+  await input('tx-kind','draw');
+  await input('tx-count','4');
+  assert.match($('tx-award-preview').textContent,/200\.000\.000 Coin/);
+  await input('tx-amount','0.1');
+  await click('tx-award');
+  assert.equal(writes.length,1);
+  check();
 });
 
 test('currency label in the check-in settings matches the live preview and its image',async t=>{

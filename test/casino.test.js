@@ -299,21 +299,61 @@ test('Mongo compare-and-swap retries concurrent writes without crediting twice',
   assert.equal(calls.filter(x=>x.status==='fulfilled').length,2);
   assert.deepEqual([doc.users[1].balance,doc.users[2].balance],[5100,5100]);
 });
-test('admin-only grants cannot be self-gifts, bypass a shared budget, or affect rankings',()=>{
-  const s=game.initial(),gift={host:'1',id:'21',recipient:'2',amount:2000,reason:'VIP'};
-  assert.throws(()=>prizes.admin({guildId:'1',memberPermissions:{has:()=>false}}),/Quản trị viên/);
-  prizes.admin({guildId:'1',memberPermissions:{has:p=>p===P.Administrator}});
-  assert.throws(()=>prizes.grant(s,{...gift,recipient:'1'},t0),/tự tặng/);
+test('Coin grants: self gifts, large amounts and old receipts share one daily log without a quota',()=>{
+  const s=game.initial(),gift={host:'1',id:'21',recipient:'1',amount:50_000_000,reason:'VIP'};
+  s.budget={day,spent:10000,transactions:[{...gift,recipient:'2',id:'old',amount:10000,count:1,at:t0}]};
+  assert.throws(()=>prizes.grant(s,{...gift,id:'old'},t0),/xử lý/);
   prizes.grant(s,gift,t0);
-  assert.equal(s.users[2].balance,7000);
+  assert.equal(s.users[1].balance,50_005_000);
   assert.throws(()=>prizes.grant(s,gift,t0),/xử lý/);
+  prizes.grant(s,{...gift,id:'22',recipient:'2'},t0);
+  prizes.grant(s,{...gift,id:'23',recipient:'2'},t0);
+  assert.equal(s.users[2].balance,100_005_000);
   assert.deepEqual(game.ranking(s,'week',game.periods(t0).week),[]);
-  assert.throws(()=>prizes.create(s,{id:'22',host:'7',count:5,amount:2000,endsAt:t0+1000},t0),/Ngân sách/);
-  prizes.grant(s,{...gift,id:'23',amount:5000},t0); // không còn giới hạn 2.000 mỗi người
-  assert.equal(s.users[2].balance,12000);
-  assert.throws(()=>prizes.grant(s,{...gift,id:'24',amount:4000},t0),/Ngân sách/); // ngân sách 10.000/ngày vẫn giữ
+  assert.deepEqual(prizes.transactions(s,day).map(t=>t.id),['old','21','22','23']);
+  assert.deepEqual(prizes.transactions(s,game.periods(t0+86400000).day),[]);
+  assert.throws(()=>prizes.grant(s,{...gift,id:'old'},t0),/xử lý/);
 });
-test('giveaway: unique entries, close on time, release unused budget and resist replays',async t=>{
+
+test('an all-in of 50 million and other multi-million bets settle without limiting the amount',()=>{
+  const s=game.initial(),r=game.next(s,'2','3',t0);
+  game.wallet(s,'7',day).balance=50_000_000;
+  game.wallet(s,'8',day).balance=7_200_000;
+  assert.throws(()=>game.confirmChoice(s,r,'7','tai',50_000_001,false,t0),/Không đủ/);
+  game.confirmChoice(s,r,'7','tai',50_000_000,true,t0);
+  game.confirmChoice(s,r,'8','xiu',5_000_000,false,t0);
+  assert.equal(game.tally(r).tai.total,50_000_000);
+  dice(s,6,5,3);
+  assert.equal(s.users[7].balance,100_000_000);
+  assert.equal(s.users[8].balance,2_200_000);
+});
+
+test('Coin grants reject invalid amounts, reserve room for winnings and never round balances',()=>{
+  const s=game.initial(),gift={host:'1',id:'9',recipient:'1',amount:500,reason:'VIP'};
+  for(const amount of [0,-1,0.5,NaN,Infinity,Number.MAX_SAFE_INTEGER+1])
+    assert.throws(()=>prizes.grant(s,{...gift,amount},t0),game.GameError);
+  const r=game.next(s,'2','3',t0);
+  game.choose(s,r,'1','tai',5000,t0);
+  assert.throws(()=>prizes.grant(s,{...gift,amount:Number.MAX_SAFE_INTEGER-9999},t0),/chính xác/);
+  assert.deepEqual(prizes.transactions(s,day),[]);
+  assert.equal(s.users[1].balance,0);
+  prizes.grant(s,{...gift,amount:Number.MAX_SAFE_INTEGER-10000},t0);
+  dice(s,6,5,3);
+  assert.equal(s.users[1].balance,Number.MAX_SAFE_INTEGER);
+});
+
+test('large giveaway pays all eligible winners even if another wallet fills up before the draw',()=>{
+  const s=game.initial();
+  prizes.create(s,{id:'123',channelId:'3',amount:50_000_000,count:2,host:'1',endsAt:t0+1000},t0);
+  for(const uid of ['2','3','4']) prizes.join(s,'123','3',uid,t0);
+  game.wallet(s,'2',day).balance=Number.MAX_SAFE_INTEGER;
+  prizes.finish(s,'123',t0+1000,()=>0);
+  assert.equal(s.users[2].balance,Number.MAX_SAFE_INTEGER);
+  for(const uid of ['3','4']) assert.equal(s.users[uid].balance,50_005_000);
+  assert.equal(s.draws[0].skipped,1);
+  assert.throws(()=>prizes.finish(s,'123',t0+1001),/đã trả thưởng/);
+});
+test('giveaway: unique entries, close on time, pay actual participants and resist replays',async t=>{
   const db=json(t)();
   await db.update('1',s=>prizes.create(s,{id:'123',channelId:'3',amount:500,count:3,host:'1',endsAt:t0+1000},t0));
   const join=(id,now=t0)=>db.update('1',s=>prizes.join(s,'123','3',id,now));
@@ -326,7 +366,7 @@ test('giveaway: unique entries, close on time, release unused budget and resist 
   const result=await db.read('1');
   assert.equal(result.users[2].balance,5500);
   assert.equal(result.users[3].balance,5500);
-  assert.equal(result.budget.spent,1000);
+  assert.equal(prizes.transactions(result,day).length,1);
   assert.equal(result.draws[0].winners.length,2);
   assert.equal(prizes.payload(result.draws[0]).components.length,0);
 });
@@ -469,7 +509,7 @@ test('previews are rendered from samples, and dashboard writes require same orig
   assert.equal(routes.protect(req('cross-site'),res,()=>true),403);
 });
 
-test('dashboard reads only settings and budget, checks membership and admin permission on writes',async t=>{
+test('dashboard protects settings and gift history, checks membership and admin permission on writes',async t=>{
   const d=discord(), db=json(t)();
   t.mock.method(store,'read',db.read);
   t.mock.method(store,'update',db.update);
@@ -516,7 +556,7 @@ test('dashboard reads only settings and budget, checks membership and admin perm
   assert.deepEqual(updated.users,before.users);
   assert.deepEqual(updated.config,{...before.config,...custom});
   assert.deepEqual((await (await fetch(url)).json()).config,updated.config);
-  assert.equal((await fetch(url+'/prize',opts)).status,400);
+  assert.equal((await fetch(url+'/prize',opts)).status,403);
   assert.equal((await fetch(url,{...opts,headers:{}})).status,403);
   assert.equal((await fetch(url,{...opts,body:JSON.stringify({...game.defaults,channelId:'99'})})).status,400);
   d.guild.members.fetch=async()=>({id:'6',permissions:{has:()=>false}});
@@ -2351,4 +2391,93 @@ test('chosen currency survives the first countdown edit and a bet, including the
   art.render.mock.mockImplementation(async s=>s.config.currency);
   assert.equal(await routes.preview('result',59,'VND'),'VND');
   await assert.rejects(routes.preview('open',59,'invalid'),/không hợp lệ/);
+});
+
+test('Discord Coin distribution: owner or Administrator only, including self gifts and giveaway coin',async t=>{
+  const db=json(t)(),d=discord(),user={id:'6',bot:false};
+  t.mock.method(store,'read',db.read);
+  t.mock.method(store,'update',db.update);
+  t.mock.method(require('../src/utils/activity'),'record',async()=>{});
+  const draw=t.mock.method(service,'startDraw',async()=>({id:'777',url:'https://example.org'}));
+  const give=require('../src/commands/fun/tangcoin'),raffle=require('../src/commands/giveaway/giveaway');
+  d.guild.ownerId='1';
+  d.guild.members.fetch=async id=>({id,user});
+  let grants=new Set([P.ManageGuild,P.ManageRoles,P.ManageChannels]);
+  const replies=[];
+  const i={guild:d.guild,guildId:d.guild.id,user,id:'101',memberPermissions:{has:p=>grants.has(p)},
+    member:{roles:{highest:{position:999}}},channel:{guildId:'1',permissionsFor:()=>({has:()=>true})},
+    options:{getSubcommand:()=>'coin',getUser:()=>user,getString:()=>null,getChannel:()=>null,
+      getInteger:key=>key==='winners'?3:50_000_000},
+    deferReply:async opts=>assert.equal(opts.flags,MessageFlags.Ephemeral),
+    editReply:async body=>replies.push(body.content||body)};
+  await give.execute(i);
+  await raffle.execute(i);
+  assert.equal(draw.mock.callCount(),0);
+  assert.equal(replies.length,2);
+  for(const msg of replies) assert.match(msg,/Administrator/);
+  assert.deepEqual((await db.read('1')).users,{});
+  grants=new Set([P.Administrator]);
+  assert.throws(()=>prizes.admin({...i,guildId:'77'}),/Administrator/);
+  await give.execute(i);
+  assert.equal((await db.read('1')).users[6].balance,50_005_000);
+  await give.execute(i);
+  assert.match(replies.at(-1),/đã được xử lý/);
+  await raffle.execute(i);
+  assert.equal(draw.mock.callCount(),1);
+  assert.equal(draw.mock.calls[0].arguments[1].amount,50_000_000);
+  grants.clear();
+  d.guild.ownerId=user.id;
+  await give.execute({...i,id:'102'});
+  assert.equal((await db.read('1')).users[6].balance,100_005_000);
+  await raffle.execute(i);
+  assert.equal(draw.mock.callCount(),2);
+});
+
+test('Dashboard rechecks Administrator on each gift, binds self to session and hides transactions from managers',async t=>{
+  const d=discord(),db=json(t)();
+  t.mock.method(store,'read',db.read);
+  t.mock.method(store,'update',db.update);
+  t.mock.method(require('../src/utils/activity'),'record',async()=>{});
+  const draw=t.mock.method(service,'startDraw',async()=>({id:'77'}));
+  const express=require('express'),app=express();
+  app.use(express.json());
+  routes.mount(app,(req,res,next)=>{req.session={user:{id:'6'}};next();},()=>d.client);
+  const {base,fetch}=await localHttp(t,app);
+  const url=base+'/dashboard/api/guilds/1/casino';
+  const post=data=>fetch(url+'/prize',{method:'POST',headers:{'Content-Type':'application/json','X-Raptor-Action':'casino'},body:JSON.stringify(data)});
+  let administrator=false;
+  d.guild.ownerId='1';
+  d.guild.members.fetch=async q=>{
+    if(typeof q==='object')assert.deepEqual(q,{user:'6',force:true});
+    const id=q.user||q;
+    return {id,user:{id,bot:false},roles:{highest:{position:99}},permissions:{has:p=>
+      [P.ManageRoles,P.ManageGuild].includes(p)||(administrator && p===P.Administrator)}};
+  };
+  const gift={type:'self',recipient:'77',amount:50_000_000,requestId:'selftest1',host:'77',admin:true};
+  const raffle={type:'draw',channelId:'2',amount:4_000_000,count:3,duration:10};
+  for(const body of [gift,{...gift,type:'gift'},raffle])assert.equal((await post(body)).status,403);
+  assert.equal(draw.mock.callCount(),0);
+  assert.deepEqual((await db.read('1')).users,{});
+  administrator=true;
+  assert.equal((await post(gift)).status,200);
+  assert.equal((await post(gift)).status,400);
+  assert.equal((await post({...gift,type:'gift',recipient:'6',requestId:'direct123'})).status,200);
+  const s=await db.read('1');
+  assert.equal(s.users[6].balance,100_005_000);
+  assert.equal(s.users[77],undefined);
+  const adminView=await (await fetch(url)).json();
+  assert.equal(adminView.admin,true);
+  assert.equal(adminView.activity.length,2);
+  assert.equal(adminView.activity[0].recipient,'6');
+  assert.equal(adminView.remaining,undefined);
+  administrator=false;
+  assert.equal((await post({...gift,requestId:'new-request'})).status,403);
+  const managerView=await (await fetch(url)).json();
+  assert.equal(managerView.admin,false);
+  assert.deepEqual(managerView.activity,[]);
+  d.guild.ownerId='6';
+  assert.equal((await post({...gift,type:'gift',requestId:'direct124'})).status,200);
+  assert.equal((await db.read('1')).users[77].balance,50_005_000);
+  assert.equal((await post(raffle)).status,200);
+  assert.equal(draw.mock.callCount(),1);
 });

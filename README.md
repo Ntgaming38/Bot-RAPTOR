@@ -2,6 +2,12 @@
 
 Bot hoàn chỉnh, chạy 24/24, lệnh slash `/`, dễ thêm chức năng mới.
 
+## RAPTOR 1.0.51 · Tặng Coin và giveaway không giới hạn ngân sách
+
+- Chỉ chủ server hoặc người có quyền Discord **Quản trị viên (Administrator)** trên server đó được tặng Coin, tự tặng và mở giveaway Coin. Quyền Quản lý máy chủ, Quản lý vai trò, vai trò xếp cao hoặc quyền chủ bot đều không tự cấp quyền này.
+- Vào **Dashboard → Tài Xỉu → Quà tặng và giveaway → Tặng cho mình**. Nhập số Coin và xác nhận. Cũng có thể chọn chính mình bằng `/tangcoin` hoặc nhập ID Discord của mình ở mục **Tặng trực tiếp**.
+- Gửi quà và mở giveaway không còn hạn mức mỗi ngày hoặc mỗi người. Số Coin phải nguyên dương và ví phải lưu được chính xác cả phần thắng đang chờ. Mọi người được đặt cược đến hết số dư thực có. Ví dụ, để đặt 5 triệu Coin hãy nhập `5000000` hoặc chọn **Tất tay** nếu ví có đúng số đó.
+
 ## RAPTOR 1.0.50 · Tự cập nhật từ GitHub trên VPS Solare
 
 Dùng cho bản cài ở `/root/Bot-RAPTOR` trên Linux với dịch vụ `bot-raptor.service` đang hoạt động. Cần Node.js, npm, Git, tar, flock và systemd. Máy chủ chủ động lấy mã từ GitHub, không cần khóa Solare, webhook, cổng mới hay token Discord cho bộ cập nhật.
@@ -117,7 +123,7 @@ Trong **Dashboard → Tài Xỉu**, chọn một kênh văn bản, xem thử cá
 - Trong **Dashboard → Tài Xỉu**, chọn **Tiền tệ** để đổi nhãn Coin, Xu, ¥ hoặc VND. Số dư giữ nguyên. Phần **Điểm danh** cho nhập số Coin và số phút nguyên dương, kể cả trên 150 Coin. Bấm **Lưu điểm danh** để áp dụng riêng phần này ngay giữa phiên. Server đã lưu chế độ giảm dần vẫn giữ cấu hình cũ.
 - Với **Giảm dần và thưởng chuỗi**, lượt 1–4 nhận đủ mức cơ sở, lượt 5–8 nhận một nửa, từ lượt 9 nhận một phần mười. Làm tròn xuống, tối thiểu 1 Coin. Lượt đầu ngày cộng thêm 10 Coin cho mỗi ngày liên tiếp sau ngày đầu tiên, tối đa 60 Coin.
 - **`/quests`** tự thưởng 50 Coin khi đủ 20 tin nhắn và 50 Coin khi đủ 15 phút thoại. **`/coin` → Kiếm Coin** cho nhận thêm một lần mỗi ngày 100 và 150 Coin tương ứng. Nhiệm vụ thoại cần bật cấp độ, XP thoại và đặt XP/phút lớn hơn 0. Kênh AFK và tự tắt nghe không được tính.
-- **`/tangcoin nguoi_nhan:@Minh so_coin:500`** và **`/giveaway coin so_coin:500 winners:3 duration:10m`** dành cho Quản trị viên. Ngân sách chung 10.000 Coin/ngày, không có trần riêng cho mỗi người. Mỗi server có tối đa 5 giveaway Coin đang chạy. Phần chưa phát được trả lại nếu kết thúc cùng ngày.
+- **`/tangcoin nguoi_nhan:@Minh so_coin:500`** và **`/giveaway coin so_coin:500 winners:3 duration:10m`** dành cho chủ server và người có quyền Administrator. Tối đa 5 giveaway Coin đang chạy mỗi server và 20 người trúng mỗi lần. Người tổ chức không tham gia rút thăm.
 
 ![Bản mẫu bảng cá nhân có số dư ở cạnh dưới](docs/taixiu-vi.webp)
 

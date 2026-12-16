@@ -50,18 +50,18 @@ function mount(app,guard,getClient) {
   };
   async function manager(req,guild) {
     const m=await guild.members.fetch({user:req.session.user.id,force:true});
-    check(m.permissions.has(P.ManageGuild),'Bạn không có quyền quản lý server.');
+    check(m.id===req.session.user.id && (m.permissions.has(P.ManageGuild) || prizes.canGrant(guild,m.id,m.permissions)),
+      'Bạn không có quyền quản lý server.');
     return m;
   }
   app.get(path,guard,route(async(req,res,guild)=>{
     const member=await manager(req,guild),s=await store.read(guild.id);
     const channels=[...guild.channels.cache.values()].filter(c=>c.type===ChannelType.GuildText &&
       c.permissionsFor(member)?.has([P.ViewChannel,P.SendMessages])).map(({id,name})=>({id,name}));
-    const b=prizes.budget(s,game.periods(Date.now()).day);
-    const admin=member.permissions.has(P.Administrator);
-    res.json({config:s.config,channels,admin,hasTableLink:!!board.tableLink(guild.id),remaining:prizes.dailyBudget-b.spent,
+    const admin=prizes.canGrant(guild,member.id,member.permissions);
+    res.json({config:s.config,channels,admin,hasTableLink:!!board.tableLink(guild.id),
       link:s.round && channels.some(c=>c.id===s.round.channelId)?board.url(guild.id,s.round):null,
-      activity:admin?b.transactions.slice(-6).reverse():[]});
+      activity:admin?prizes.transactions(s,game.periods(Date.now()).day).slice(-6).reverse():[]});
   }));
   app.get(path+'/preview',guard,route(async(req,res)=>{
     const {phase,seconds}=req.query;
@@ -83,14 +83,16 @@ function mount(app,guard,getClient) {
   }));
   app.post(path+'/prize',guard,protect,route(async(req,res,guild)=>{
     const member=await manager(req,guild),host=member.id;
-    check(member.permissions.has(P.Administrator),'Chỉ quản trị viên được phát Coin.');
-    const {type,amount,recipient,count,duration,channelId,requestId}=req.body;
+    if(!prizes.canGrant(guild,host,member.permissions))
+      return res.status(403).json({error:'Chỉ chủ server hoặc người có quyền Quản trị viên (Administrator) được phát Coin.'});
+    const {type,amount,count,duration,channelId,requestId}=req.body;
     const label=(await store.read(guild.id)).config?.currency || 'Coin';
-    check(Number.isInteger(amount) && amount>0,'Số '+label+' từ 1 trở lên (không giới hạn mỗi người).');
+    check(Number.isSafeInteger(amount) && amount>0,'Nhập số '+label+' nguyên dương trong phạm vi lưu trữ.');
     let note;
-    if(type==='gift') {
+    if(type==='gift' || type==='self') {
+      const recipient=type==='self'?host:req.body.recipient;
       check(typeof recipient==='string' && /^\d{1,20}$/.test(recipient),'Nhập ID Discord của người nhận.');
-      const target=await guild.members.fetch(recipient).catch(()=>null);
+      const target=recipient===host ? member : await guild.members.fetch(recipient).catch(()=>null);
       check(target && !target.user.bot,'Không tìm thấy thành viên trong server.');
       check(typeof requestId==='string' && /^[a-z0-9-]{8,60}$/.test(requestId),'Mã yêu cầu không hợp lệ.');
       await store.update(guild.id,s=>prizes.grant(s,{id:host+'-'+requestId,host,recipient,amount,reason:'Quà của quản trị viên'},Date.now()));
