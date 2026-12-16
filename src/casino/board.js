@@ -90,7 +90,7 @@ async function payload(s,now=Date.now(),gid) {
   body.content=caption(s,now);
   if(r.phase==='open' && now<r.endAt) {
     body.components.push(selector(prefix));
-    actions.push(button(prefix+'tai','Tài',1),button(prefix+'xiu','Xỉu',4));
+    actions.push(button(prefix+'tai','Tài',3),button(prefix+'xiu','Xỉu',4));
   }
   const link=tableLink(gid);
   body.components.push(row(...actions,button(prefix+'personal','Ví của tôi'),button(prefix+'history','Lịch sử')),

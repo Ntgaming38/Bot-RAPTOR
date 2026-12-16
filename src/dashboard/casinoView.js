@@ -66,7 +66,7 @@ function mount($,G,api,toast) {
         const span=document.createElement('span');
         span.textContent=k;
         if(k.endsWith('▾')) span.className='tx-select';
-        if(k==='Tài') span.className='tx-blue';
+        if(k==='Tài') span.className='tx-green';
         if(k==='Xỉu') span.className='tx-red';
         line.append(span);
       }

@@ -9,6 +9,7 @@ const policy=require('../utils/commandPolicy');
 const {protect}=require('./casino');
 const {check,GameError}=game;
 const bowl=require('../casino/bowl');
+const art=require('../casino/art');
 
 function model(s,uid,now) {
   const r=s.round, u=game.wallet(s,uid,game.periods(now).day);
@@ -31,6 +32,9 @@ function model(s,uid,now) {
 function mount(app,getClient) {
   const base='/taixiu/:gid';
   const valid=id=>typeof id==='string' && /^\d{1,20}$/.test(id);
+  app.get('/taixiu/art/ink.webp',(_req,res)=>{
+    res.sendFile('ink.webp',{root:art.dir,maxAge:'1d'});
+  });
   for(const file of ['bowl.gif','rolling.gif']) {
     app.get('/taixiu/art/'+file,(_req,res)=>{
       res.set('Cache-Control','public, max-age=86400').type('gif').send(bowl.forWeb(file==='rolling.gif'));

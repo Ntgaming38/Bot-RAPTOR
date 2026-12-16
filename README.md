@@ -2,7 +2,9 @@
 
 Bot hoàn chỉnh, chạy 24/24, lệnh slash `/`, dễ thêm chức năng mới.
 
-## RAPTOR 1.0.41 · Tài Xỉu Tokyo Neon
+## RAPTOR 1.0.42 · Bảng Tài Xỉu
+
+Hai bên bảng hiện **TÀI** màu xanh ngọc và **XỈU** màu đỏ son. Bấm **Luật** trên Discord hoặc **Luật chơi** trên bàn web để xem khoảng điểm. Trên bảng chung, vòng vàng đánh dấu kết quả mới nhất, ở cuối hàng lịch sử bên phải.
 
 Bát sứ úp trên đĩa lắc nhẹ khi nhận cược, tăng tốc trong 4 giây khóa lựa chọn rồi chuyển sang 3 viên xúc xắc thật của phiên. Discord, bàn web và bản xem trước trên Dashboard dùng chung hoạt ảnh. Nếu Discord đang tắt tự phát GIF, bạn có thể chỉ thấy khung đầu.
 

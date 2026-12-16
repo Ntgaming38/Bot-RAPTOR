@@ -4,6 +4,13 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.42 — 2026-12-16 · Bảng Tài Xỉu gọn hơn trên điện thoại
+
+- Hai bên ảnh chỉ hiện TÀI và XỈU. Bỏ khoảng điểm khỏi mặt bảng Discord, bản xem trước và nút chọn trên web. Người chơi vẫn xem được cách tính điểm trong Luật.
+- Đổi nền sang giấy ngà với nét mực xanh ngọc và đỏ son. Đưa mã phiên lên giữa, dành góc dưới bên trái cho nhãn mô tả ảnh của Discord và đánh dấu kết quả mới nhất bằng vòng vàng. Giữ bát sứ động và chỉ hiện mặt xúc xắc khi mở bát.
+- Bàn web dùng cùng hình nền, màu hai cửa và kiểu xúc xắc. Giữ cách hiển thị tổng xu, số người, ví riêng, lịch sử, đồng hồ và thời gian 59/4/6 giây.
+- Kiểm tra bằng `node --check`, `npm test`, xem hoạt ảnh và chạy thử bàn web từ 320 đến 1440 px qua các pha mở, lắc và kết quả.
+
 ## 1.0.41 — 2026-12-16 · Đồng hồ bảng chính Tài Xỉu
 
 - Bảng chính có thể bỏ giây dù Ví và Chữ lớn vẫn chạy đều. Tin chính dùng lại qua nhiều phiên có thể gặp giới hạn sửa tin trên một giờ của Discord (mã 30046).

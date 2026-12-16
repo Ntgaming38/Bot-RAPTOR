@@ -1,13 +1,12 @@
 const {shell,css,icon}=require('./web');
 const {amounts}=require('../casino/game');
 
-function side(name,title,points) {
+function side(name,title) {
   return `<button class="side ${name}" id="${name}" disabled>
-    <span class="range">${points} ĐIỂM</span>
     <span class="side-title">${title}</span>
     <span class="total" id="${name}-total">—</span>
     <span class="members">${icon('w')}<span id="${name}-count">—</span></span>
-    <span class="pick" id="${name}-pick">Chọn ${title}</span>
+    <span class="pick" id="${name}-pick"></span>
   </button>`;
 }
 
@@ -22,7 +21,7 @@ function html() {
     </header>
     <div class="meta"><strong id="round">Tài Xỉu</strong><span id="live" role="status">Đang kết nối…</span><a id="back" hidden>Về Discord ↗</a></div>
     <section class="arena" aria-label="Bàn chơi">
-      ${side('tai','Tài','11 – 17')}
+      ${side('tai','Tài')}
       <div class="middle">
         <div id="art" aria-label="Tài Xỉu · Bát úp trên đĩa đang lắc" role="img"></div>
         <div id="faces" class="dice" hidden></div>
@@ -30,7 +29,7 @@ function html() {
         <div id="phase">Đang tải phiên</div>
         <div class="bar"><div id="progress"></div></div>
       </div>
-      ${side('xiu','Xỉu','4 – 10')}
+      ${side('xiu','Xỉu')}
     </section>
     <section class="controls" aria-label="Chọn mức xu">
       <label for="amount">Số xu</label>
@@ -222,7 +221,7 @@ function mount() {
       $(side+'-count').textContent=d.totals[side].count+' người';
       $(side).classList.toggle('winner',d.result?.side===side);
       $(side+'-pick').textContent=d.result?(d.result.side===side?'Thắng':d.result.side==='draw'?'Hoàn xu':'Đã kết thúc'):
-        d.choice?.side===side?'Đã chọn':d.phase==='rolling'?'Đã khóa':'Chọn '+label[side];
+        d.choice?.side===side?'Đã chọn':d.phase==='rolling'?'Đã khóa':'';
     }
     $('phase').textContent=d.result?(d.result.side==='draw'?'Bộ ba · Hoàn xu':label[d.result.side]+' thắng'):
       d.phase==='open'?(remaining()>0?'Thời gian còn lại':'Đã khóa lựa chọn'):d.phase==='rolling'?'Đang lắc xúc xắc':'Đang mở phiên…';

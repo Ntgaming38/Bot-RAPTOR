@@ -1,121 +1,120 @@
-const { createCanvas, GlobalFonts } = require('@napi-rs/canvas');
-const path = require('node:path');
-const bowl = require('./bowl');
-const { label, tally, coins } = require('./game');
-const dir = path.join(__dirname, '../../assets/casino');
+const {createCanvas,GlobalFonts,loadImage}=require('@napi-rs/canvas');
+const path=require('node:path');
+const bowl=require('./bowl');
+const {label,coins}=require('./game');
+const dir=path.join(__dirname,'../../assets/casino');
+const W=1200,H=600, ink='#123e39', gold='#c59245', cream='#fff5df';
+const colors={tai:'#006459',xiu:'#b52f25',draw:'#94621c'};
+const pips=[[],[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]];
 let background;
-const cyan = '#50eaff', pink = '#ff50cc', gold = '#ffda68';
-const pips = [[],[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]];
 function fontSetup() {
-  for (const font of ['InterBold','Barlow']) GlobalFonts.registerFromPath(path.join(dir,'../music',font+'.ttf'),'TX'+font);
+  for(const font of ['InterBold','Lora']) GlobalFonts.registerFromPath(path.join(dir,'../music',font+'.ttf'),'TX'+font);
 }
-function text(c, str, x, y, size, color = 'white', align = 'center', title = false, width = 850) {
-  c.fillStyle = color;
-  c.textAlign = align;
-  c.textBaseline = 'middle';
-  c.font = (title?'italic ':'')+'bold '+size+'px TX'+(title?'Barlow':'InterBold');
-  c.fillText(str,x,y,width);
+function text(c,str,x,y,size,color,width,serif=false) {
+  c.fillStyle=color;
+  c.textAlign='center';
+  c.textBaseline='alphabetic';
+  c.font='bold '+size+'px TX'+(serif?'Lora':'InterBold');
+  // Căn giữa theo nét chữ thật, kể cả dấu hỏi trên chữ XỈU.
+  const m=c.measureText(str);
+  c.fillText(str,x,y+(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2,width);
 }
-function box(c,x,y,w,h,r,fill,line) {
-  c.beginPath();
-  c.roundRect(x,y,w,h,r);
-  c.fillStyle=fill;
-  c.fill();
-  if (line) { c.lineWidth=3; c.strokeStyle=line; c.stroke(); }
+function circle(c,x,y,r,fill,line,weight=2) {
+  c.beginPath();c.arc(x,y,r,0,Math.PI*2);
+  c.fillStyle=fill;c.fill();
+  if(line) {c.strokeStyle=line;c.lineWidth=weight;c.stroke();}
 }
-function face(c,n,edge,color) {
-  const g=c.createLinearGradient(-edge/2,-edge/2,edge/2,edge/2);
-  g.addColorStop(0,'#6636bf');g.addColorStop(.5,'#160837');g.addColorStop(1,'#9b2dad');
-  box(c,-edge/2,-edge/2,edge,edge,edge*.16,g,color);
-  c.fillStyle='#fffbff';
+function trim(c,x,y,span) {
+  for(const sign of [-1,1]){
+    c.save();c.translate(x,y);c.scale(sign,1);
+    c.fillStyle=gold;
+    c.beginPath();c.moveTo(0,0);c.lineTo(10,-6);c.lineTo(20,0);c.lineTo(10,6);c.fill();
+    c.fillRect(20,-1,span,2);c.restore();
+  }
+}
+function face(c,n,x) {
+  c.save();c.translate(x,186);
+  const g=c.createLinearGradient(-61,-61,61,61);
+  g.addColorStop(0,'white');g.addColorStop(.64,'#fffaf0');g.addColorStop(1,'#f8ddb0');
+  c.beginPath();c.roundRect(-61,-61,122,122,22);
+  c.shadowColor='#50280547';c.shadowOffsetY=10;c.shadowBlur=12;
+  c.fillStyle=g;c.fill();
+  c.shadowColor='transparent';c.lineWidth=3;c.strokeStyle='#ba8a49';c.stroke();
   for(const i of pips[n]) {
-    c.beginPath();
-    c.arc((i%3-1)*edge*.28,(Math.floor(i/3)-1)*edge*.28,edge*.085,0,Math.PI*2);
-    c.fill();
+    const x=(i%3-1)*34,y=(Math.floor(i/3)-1)*34;
+    circle(c,x,y,n===1?21:11,n===1||n===4?colors.xiu:'#142d37');
   }
-}
-// Giữ chữ quan trọng đủ lớn khi Discord thu cả bảng về chiều ngang của kênh.
-const W=1200, H=600;
-function backdrop(c,art) {
-  const g=c.createLinearGradient(0,0,W,0);
-  for(const [stop,color] of [[0,'#07344b'],[.33,'#0a071c'],[.67,'#100a20'],[1,'#460f35']])
-    g.addColorStop(stop,color);
-  c.fillStyle=g;c.fillRect(0,0,W,H);
-  c.drawImage(art,bowl.left,bowl.top);
-}
-function sideCard(c,side,t,won) {
-  const tai=side==='tai', x=tai?24:824, center=x+176;
-  const color=won?gold:tai?cyan:pink;
-  const panel=c.createLinearGradient(x,34,x,451);
-  panel.addColorStop(0,tai?'#083a58ee':'#600e50ee');
-  panel.addColorStop(.64,tai?'#08152dfc':'#240d27fc');
-  panel.addColorStop(1,'#0f0c23fa');
-  c.save();c.shadowColor=color;c.shadowBlur=20;
-  box(c,x,29,352,422,34,panel,color);c.restore();
-  text(c,label[side].toUpperCase(),center,115,116,color,'center',true);
-  box(c,center-125,187,250,3,1,tai?'#4edfff66':'#ff6cd666');
-  // Ảnh giữ nguyên suốt lúc chọn cửa. Chỉ in luật cố định, tổng nằm trong chữ.
-  if(!t) {
-    text(c,tai?'11–17':'4–10',center,275,86,'white','center',false,317);
-    text(c,'ĐIỂM',center,369,54,color);
-    return;
-  }
-  // Ghi nguyên số trong tin Discord. Tách đơn vị khi số dài để tránh ép chữ.
-  const amount=t.total.toLocaleString('vi-VN');
-  text(c,amount,center,252,76,'white','center',false,322);
-  text(c,'XU',center,313,42,color);
-  text(c,t.count+' người',center,390,53,'#faf7ff','center',false,314);
+  c.restore();
 }
 function middle(c,r) {
-  if(r.phase==='result') {
-    box(c,391,18,418,438,24,'#10091eea');
-    const draw=r.result==='draw';
-    text(c,draw?'BỘ BA':label[r.result].toUpperCase()+' THẮNG',600,85,69,gold,'center',true,391);
-    r.dice.forEach((n,i)=>{
-      c.save();c.translate(466+i*134,213);
-      c.shadowColor=i===0?cyan:pink;c.shadowBlur=13;
-      face(c,n,117,[cyan,'#ce9aff',pink][i]);c.restore();
-    });
-    const sum=r.dice.reduce((a,b)=>a+b,0);
-    text(c,draw?'HOÀN XU':sum+' ĐIỂM',600,365,75,'white','center',false,382);
-    return;
+  const result=r.phase==='result';
+  const draw=r.result==='draw';
+  let status=r.phase==='rolling'?'ĐANG LẮC':'ĐANG MỞ';
+  let tint=r.phase==='rolling'?'#8e5024':ink;
+  if(result) {
+    r.dice.forEach((n,i)=>face(c,n,456+144*i));
+    text(c,r.dice.reduce((a,b)=>a+b,0)+' ĐIỂM',600,308,54,ink,365);
+    status=draw?'BỘ BA · HOÀN XU':label[r.result].toUpperCase()+' THẮNG';
+    tint=colors[r.result];
   }
-  if(r.phase==='rolling') {
-    text(c,'ĐANG LẮC',600,407,80,gold,'center',true,389);
-    return;
-  }
-  // Cả bảng chung và ví riêng dùng mốc khóa trong tin Discord, tránh in số giây đứng yên lên GIF.
-  text(c,'ĐANG MỞ',600,407,80,cyan,'center',true,389);
+  const w=draw&&result?536:414;
+  c.beginPath();c.roundRect(600-w/2,354,w,89,45);
+  c.fillStyle=tint;c.fill();c.strokeStyle=gold;c.lineWidth=3;c.stroke();
+  text(c,status,600,398,53,cream,w-52);
 }
 function footer(c,s,balance) {
-  box(c,0,483,W,117,0,'#09081a');
-  box(c,0,483,W,3,0,'#43366a');
-  box(c,24,507,200,72,24,'#2d2053');
-  text(c,'#'+String(s.round.id).padStart(3,'0'),124,543,48,'#f4eaff','center',false,177);
+  c.fillStyle='#0c3332';c.fillRect(0,463,W,137);
+  c.fillStyle='#dbaf64';c.fillRect(0,462,W,4);
   if(balance!=null) {
-    text(c,'Ví của bạn',260,544,47,'#eeeaff','left');
-    text(c,coins(balance),1165,543,67,gold,'right',false,623);
+    text(c,'Ví của bạn',321,531,49,cream,312);
+    text(c,coins(balance),823,531,66,'#ffdb89',632);
     return;
   }
+  // Chừa lề cho nhãn mô tả ảnh ở góc trái trên Discord di động.
+  c.save();c.translate(91,531);c.strokeStyle='#ebcb8c';c.lineWidth=6;c.lineCap='round';
+  c.beginPath();c.arc(0,0,31,Math.PI*1.08,Math.PI*2.82);c.stroke();
+  c.beginPath();c.moveTo(-40,-22);c.lineTo(-31,-5);c.lineTo(-14,-14);
+  c.moveTo(0,-16);c.lineTo(0,0);c.lineTo(13,8);c.stroke();c.restore();
+  c.fillStyle='#dfc68c73';c.fillRect(159,500,2,62);
+  // Lịch sử đi từ trái sang phải. Vòng viền vàng chỉ kết quả mới nhất.
   for(let i=0;i<10;i++) {
-    const v=s.history[9-i]?.result, color=v==='tai'?cyan:v==='xiu'?pink:v?gold:'#49425e';
-    const x=296+i*93;
-    box(c,x-36,507,72,72,36,v==='tai'?'#093349':v==='xiu'?'#440e3d':'#161327',color);
-    text(c,v?label[v][0]:'·',x,544,48,v?color:'#8e84af');
+    const v=s.history[9-i]?.result,x=232+i*99;
+    if(v && i===9) circle(c,x,531,48,ink,'#ffda85',4);
+    circle(c,x,531,40,v?colors[v]:'#194342',v?'#f8e4b9':'#4f7471',2);
+    text(c,v?label[v][0]:'·',x,531,50,v?cream:'#70928e',68);
   }
+}
+function backdrop(paper,poster) {
+  const canvas=createCanvas(W,H),c=canvas.getContext('2d');
+  c.drawImage(paper,0,0);
+  if(poster) {
+    // Chỉ vùng bát ở giữa chuyển động. Hai bên giữ nguyên nền giấy.
+    c.drawImage(poster,100,70,440,270,bowl.left+100,bowl.top+70,440,270);
+  }
+  for(const side of ['tai','xiu']) {
+    const x=side==='tai'?213:987;
+    text(c,label[side].toUpperCase(),x,227,155,colors[side],305,true);
+    trim(c,x,331,82);
+  }
+  return canvas;
 }
 async function render(s,now=Date.now(),balance) {
   if(!background) {
     fontSetup();
-    background=bowl.poster().catch(e=>{background=null;throw e;});
+    background=Promise.all([loadImage(path.join(dir,'ink.webp')),bowl.poster()])
+      .then(([paper,poster])=>({play:backdrop(paper,poster),result:backdrop(paper)}))
+      .catch(e=>{background=null;throw e;});
   }
-  const art=await background, open=s.round.phase==='open', totals=open?null:tally(s.round);
-  const canvas=createCanvas(W,H), c=canvas.getContext('2d');
-  backdrop(c,art);
-  for(const side of ['tai','xiu']) sideCard(c,side,totals?.[side],s.round.result===side);
-  middle(c,s.round);
-  footer(c,s,open?null:balance);
-  if(s.round.phase==='open' || s.round.phase==='rolling') return bowl.board(canvas,s.round.phase);
+  const layers=await background,r=s.round;
+  const canvas=createCanvas(W,H),c=canvas.getContext('2d');
+  c.drawImage(r.phase==='result'?layers.result:layers.play,0,0);
+  const title='PHIÊN #'+r.id;
+  text(c,title,600,45,44,ink,370);
+  const offset=Math.min(185,c.measureText(title).width/2)+62;
+  trim(c,600-offset,45,24);trim(c,600+offset,45,24);
+  middle(c,r);
+  footer(c,s,r.phase==='open'?null:balance);
+  if(r.phase==='open'||r.phase==='rolling') return bowl.board(canvas,r.phase);
   return canvas.encode('webp',90);
 }
-module.exports = { render, dir, face, fontSetup, text };
+module.exports={render,dir};

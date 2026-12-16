@@ -262,6 +262,26 @@ test('giveaway: unique entries, close on time, release unused budget and resist 
   assert.equal(result.draws[0].winners.length,2);
   assert.equal(prizes.payload(result.draws[0]).components.length,0);
 });
+test('Discord table shows only the side names on the left and right, with the score at reveal only',async t=>{
+  const {createCanvas}=require('@napi-rs/canvas');
+  const ctx=Object.getPrototypeOf(createCanvas(1,1).getContext('2d'));
+  const draw=t.mock.method(ctx,'fillText',ctx.fillText);
+  const s=game.initial(),r=game.next(s,'2','3',t0);
+  const art=require('../src/casino/art');
+  await art.render(s,t0);
+  const words=()=>draw.mock.calls.map(call=>call.arguments[0]);
+  assert.ok(words().includes('TÀI') && words().includes('XỈU'));
+  assert.ok(words().includes('ĐANG MỞ'));
+  assert.ok(words().includes('PHIÊN #1'));
+  const values=[3,5,4];
+  game.advance(s,r.endAt,()=>values.shift(),()=>0);
+  await art.render(s,r.endAt);
+  assert.ok(words().includes('ĐANG LẮC'));
+  assert.doesNotMatch(words().join(' '),/11\s*[–-]\s*17|4\s*[–-]\s*10|ĐIỂM|THẮNG/);
+  game.advance(s,r.revealAt);
+  await art.render(s,r.revealAt);
+  assert.ok(words().includes('TÀI THẮNG') && words().includes('12 ĐIỂM'));
+});
 test('Discord board keeps balances private, supports all in and custom modal',async t=>{
   t.mock.method(Date,'now',()=>t0);
   const s=game.initial(),ref=game.next(s,'2','3',t0);
@@ -270,6 +290,7 @@ test('Discord board keeps balances private, supports all in and custom modal',as
   assert.doesNotMatch(common.content,/15.861/);
   assert.deepEqual(common.components.slice(1).map(row=>row.toJSON().components.map(b=>b.label)),
     [['Tài','Xỉu','Ví của tôi','Lịch sử'],['Chữ lớn','Thống kê','Top','Luật']]);
+  assert.deepEqual(common.components[1].toJSON().components.slice(0,2).map(b=>b.style),[3,4]);
   const options=common.components[0].toJSON().components[0].options;
   assert.deepEqual(options.slice(-2).map(o=>o.value),['custom','all']);
   const personal=await ui.personal(s,'7','1','2',t0);
@@ -545,6 +566,13 @@ test('large web table shares the Discord round, rechecks channel access and stre
   t.after(()=>{server.closeAllConnections();server.close();});
   await require('node:events').once(server,'listening');
   const url='http://127.0.0.1:'+server.address().port+'/taixiu/1';
+  const paper=await fetch(new URL('/taixiu/art/ink.webp',url));
+  assert.equal(paper.headers.get('content-type'),'image/webp');
+  assert.equal(Buffer.from(await paper.arrayBuffer()).toString('ascii',8,12),'WEBP');
+  const html=await (await fetch(url,{headers:{'X-Test-User':'7'}})).text();
+  const arena=html.match(/<section class="arena"[\s\S]*?<\/section>/)[0];
+  assert.doesNotMatch(arena,/class="range"|11\s*[–-]\s*17|4\s*[–-]\s*10|ĐIỂM/);
+  assert.match(html,/Xỉu từ 4 đến 10 điểm\. Tài từ 11 đến 17 điểm/);
   for(const [file,delay] of [['bowl.gif',8],['rolling.gif',4]]) {
     const gif=await fetch(new URL('/taixiu/art/'+file,url));
     assert.equal(gif.headers.get('content-type'),'image/gif');

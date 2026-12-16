@@ -214,8 +214,8 @@
 #tx-keys div{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px;font-size:14px}
 #tx-keys span{background:#39374a;border-radius:6px;padding:6px 11px;font-weight:600}
 #tx-keys .tx-select{flex:1 0 90%;background:#14131e}
-#tx-keys .tx-blue{background:#535bee}
-#tx-keys .tx-red{background:#ad3561}
+#tx-keys .tx-green{background:#197345}
+#tx-keys .tx-red{background:#bb303b}
 #tx-jump{margin:12px 0}
 #tx-jump:not([hidden]){display:block}
 #tx-admin{border-top:1px solid var(--line);padding-top:14px}

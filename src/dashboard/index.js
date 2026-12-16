@@ -1623,7 +1623,7 @@ function mount(app) {
 
   // Các phông chữ đã dùng để vẽ thẻ nhạc, phục vụ trực tiếp từ bot.
   app.get('/dashboard/fonts/:name', (req,res) => {
-    if (!['Inter.ttf','InterBold.ttf','Barlow.ttf'].includes(req.params.name)) return res.sendStatus(404);
+    if (!['Inter.ttf','InterBold.ttf','Barlow.ttf','Lora.ttf'].includes(req.params.name)) return res.sendStatus(404);
     res.sendFile(path.join(__dirname,'../../assets/music',req.params.name),{maxAge:'7d'});
   });
 

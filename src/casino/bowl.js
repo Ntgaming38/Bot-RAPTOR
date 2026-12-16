@@ -1,6 +1,6 @@
 // Chỉ đọc hai loại GIF nội bộ do FFmpeg và @napi-rs/canvas tạo.
-// Khi thay số xu, chỉ mã hóa lại khung đầu. Các khung sau đã nén sẵn,
-// chỉ cập nhật vùng bát đĩa và giữ nguyên chữ, số xu, nút cùng lịch sử.
+// Mỗi pha chỉ mã hóa lại khung đầu. Các khung sau đã nén sẵn,
+// chỉ cập nhật vùng bát đĩa và giữ nguyên hai cửa cùng lịch sử.
 const fs=require('node:fs');
 const path=require('node:path');
 const {GifEncoder,loadImage}=require('@napi-rs/canvas');
