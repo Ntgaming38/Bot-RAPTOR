@@ -48,7 +48,10 @@ module.exports = {
       ccHandled = await require('../utils/customCommands').handleMessage(message, st);
     } catch {}
 
-    if (!ccHandled && st?.musicBoardChannelId === message.channelId) {
+    // Khi hai chức năng chung kênh, tránh phát cả câu hỏi về ví như tên bài.
+    const aiHere=st?.aiChatCfg?.channelId===message.channelId || message.mentions?.users?.has(message.client?.user?.id);
+    const chatFirst=aiHere && require('../utils/aiChat').canReply(st,message.channelId);
+    if (!ccHandled && !chatFirst && st?.musicBoardChannelId === message.channelId) {
       ccHandled = await require('../music/board').request(message, st);
     }
 

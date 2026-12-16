@@ -87,6 +87,7 @@ async function handle(i, client, id = i.customId) {
   const deny = () => i.reply({ flags, content: 'Thao tác không hợp lệ. Hãy mở /panel của bạn.' });
   if (owner !== i.user.id || !i.guildId) return deny();
   const value = i.values?.[0];
+  if (event === 'ask') return require('./aiActions').open(i,client,target);
   if (event === 'shelf') return require('../music/shelf').select(i, client, target, param);
   if (event === 'mood') {
     if (!value || value.length > 95 || !await allowed(i, client, 'aidj') || !await allowed(i, client, 'play')) return;

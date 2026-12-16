@@ -209,14 +209,22 @@ function guild(gid, user) {
 <button id="o-save">Lưu</button><p class="mut">Log nào tắt thì bot bỏ qua luôn, khỏi spam.</p></div>
 ${require('./musicView').html}
 <div id="p-ai" class="card" style="display:none"><h2>Trò chuyện với RAPTOR</h2>
-<p class="mut">AI chỉ trò chuyện trong <b>kênh riêng</b> được chọn bên dưới — nhắn trong kênh đó là bot trả lời bằng AI (Gemini miễn phí), tag ở kênh khác bot sẽ im lặng. Chưa chọn kênh riêng thì bot trả lời khi được tag <b>@RAPTOR</b> ở bất kỳ kênh nào. API key đặt ở Environment của Botkeep (biến <b>AI_API_KEY</b>), không nhập tại đây.</p>
 <label class="chk"><input type="checkbox" id="ai-on"> Bật AI Chat</label>
-<div id="ai-keystate" class="mut" style="margin:8px 0"></div>
-<div><label>Nhà cung cấp AI</label><select id="ai-provider"><option value="gemini">Gemini (mặc định — trả lời ngay)</option><option value="bridge">Bridge — Muse nick 2 (trả lời chậm 1–3 phút; quá 4 phút Gemini dự phòng)</option></select></div>
-<div id="ai-bridgestate" class="mut" style="margin:8px 0"></div>
-<div><label>Kênh chat riêng (để trống = chỉ trả lời khi được tag)</label><select id="ai-channel"></select></div>
-<div><label>Model (để trống = mặc định của hệ thống)</label><input id="ai-model" placeholder="gemini-3.8-flash"></div>
-<div><label>Tính cách của bot (để trống = mặc định)</label><textarea id="ai-persona" rows="4" maxlength="1000" placeholder="Bạn là RAPTOR, trợ lý AI thân thiện trong server Discord..."></textarea></div>
+<p class="mut">Trò chuyện miễn phí · 0 Coin mỗi tin. Trong kênh đã chọn, RAPTOR trả lời mà không cần tag. Ở kênh khác, bot im lặng.</p>
+<div class="grid">
+<div><label for="ai-channel">Kênh trò chuyện</label><select id="ai-channel"></select></div>
+<div><label for="ai-provider">Nguồn trả lời</label><select id="ai-provider"><option value="local">Trên VPS · Không phí API</option></select></div>
+</div>
+<p class="mut" id="ai-keystate" role="status"></p>
+<div id="ai-bridgestate" class="mut" hidden></div>
+<div id="ai-model-box" hidden><label for="ai-model">Mô hình Gemini</label><input id="ai-model" maxlength="60" placeholder="Mặc định của chủ bot"></div>
+<h3>Hội thoại</h3>
+<div><label for="ai-tone">Cách trò chuyện</label><select id="ai-tone"><option value="friendly">Thân thiện</option><option value="playful">Hài hước</option><option value="formal">Chuyên nghiệp</option></select></div>
+<label class="chk"><input type="checkbox" id="ai-memory" checked> Ghi nhớ riêng từng người trong kênh</label>
+<p class="mut">Sau 30 phút im lặng, bot quên ngữ cảnh. Nhắn “quên mình đi” để xóa sớm. Tin nhắn trên Discord vẫn được giữ.</p>
+<label class="chk"><input type="checkbox" id="ai-actions" checked> Điều khiển RAPTOR bằng tin nhắn</label>
+<p class="mut">Thử “Mở nhạc Sơn Tùng đi”, “Hôm nay tôi điểm danh chưa?” hoặc “Ai đang đứng đầu bảng xếp hạng?”. Số dư chỉ hiện cho người hỏi sau khi bấm nút.</p>
+<div><label for="ai-persona">Hướng dẫn riêng cho mô hình</label><textarea id="ai-persona" rows="3" maxlength="1000" placeholder="Ví dụ, xưng mình, gọi thành viên là bạn và trả lời ngắn gọn."></textarea></div>
 <button id="ai-save">Lưu AI Chat</button></div>
 <div id="p-v" class="card" style="display:none"><h2>Giveaway mặc định</h2>
 <div><label>Kênh đăng giveaway mặc định</label><select id="v-channel"></select></div>
@@ -410,8 +418,31 @@ async function api(m,url,body){
       }
     } catch(e) { toast('Chưa tải được bảng role. '+e.message); }
     const aic=await api('GET','/dashboard/api/guilds/'+G+'/aichat');
-    $('ai-on').checked=!!aic.enabled;opt('ai-channel',[{id:'',name:'— chỉ khi được tag —'}].concat(txt),aic.channelId,true);$('ai-model').value=(st.aiChatCfg&&st.aiChatCfg.model)||'';$('ai-persona').value=(st.aiChatCfg&&st.aiChatCfg.persona)||'';$('ai-keystate').textContent=aic.keySet?'✅ Đã có API key trong Environment — bot sẵn sàng trả lời.':'❌ Chưa có API key (AI_API_KEY) trong Botkeep Environment — bot chưa trả lời được.';
-    $('ai-provider').value=aic.provider||'gemini';if(aic.bridge){$('ai-bridgestate').textContent=aic.bridge.secretSet?('🌉 Cầu nối nick 2: đang chờ '+aic.bridge.pending+' tin · Gemini dự phòng trong 24h qua: '+aic.bridge.fallback24h+' tin.'):('⚠️ Chưa đặt AI_BRIDGE_SECRET trong Environment — cầu nối đang tắt; ở chế độ Bridge, tin sẽ do Gemini dự phòng trả lời sau ~4 phút.')}
+    $('ai-on').checked=!!aic.enabled;
+    const aiChannels=[{id:'',name:'Chỉ khi được tag @RAPTOR'},...levelChannels];
+    if(aic.channelId && !levelChannels.some(c=>c.id===aic.channelId))aiChannels.push({id:aic.channelId,name:'Kênh cũ không khả dụng · Hãy chọn lại',lock:true});
+    opt('ai-channel',aiChannels,aic.channelId||'');
+    $('ai-model').value=st.aiChatCfg?.model||'';
+    $('ai-persona').value=st.aiChatCfg?.persona||'';
+    $('ai-memory').checked=aic.memory!==false;
+    $('ai-actions').checked=aic.actions!==false;
+    $('ai-tone').value=aic.tone||'friendly';
+    const provider=$('ai-provider');
+    if(aic.external){
+      provider.add(new Option('Gemini · API bên ngoài','gemini'));
+      provider.add(new Option('Muse · Cầu nối AI','bridge'));
+    }
+    provider.value=aic.external && aic.provider?aic.provider:'local';
+    function updateSource(){
+      const local=provider.value==='local', bridge=provider.value==='bridge';
+      $('ai-model-box').hidden=local;
+      $('ai-bridgestate').hidden=!bridge;
+      $('ai-keystate').textContent=local?
+        (aic.local?.ready?'Ollama · '+aic.local.model+' đang sẵn sàng trên VPS.':'Chế độ cơ bản · Dùng được lệnh, hội thoại ngắn và tra cứu server. Cần mô hình Ollama trên VPS để hỏi đáp tự do.'):
+        (aic.keySet?'Gemini đã có khóa.':'Gemini chưa có khóa.')+' Dịch vụ ngoài có thể tính phí chủ bot.';
+      if(bridge)$('ai-bridgestate').textContent=aic.bridge?.secretSet?'Đang chờ '+aic.bridge.pending+' tin. Sau 4 phút, Gemini dự phòng nếu có khóa.':'Chưa bật cầu nối. RAPTOR sẽ dùng chế độ trên VPS.';
+    }
+    provider.addEventListener('change',updateSource);updateSource();
     loadInvites().catch(()=>{});
     const gb=await api('GET','/dashboard/api/guilds/'+G+'/goodbye');
     opt('g-channel',txt,gb.channelId,true);$('g-title').value=gb.title||'';$('g-text').value=gb.text||'';$('g-image').value=gb.imageUrl||'';if(gb.color)$('g-color').value=gb.color;
@@ -452,7 +483,16 @@ $('a-save').onclick=async()=>{try{const snapshot=studio.snapshot('a');const resu
 $('a-test').onclick=async()=>{if(!studio.checkSaved('a'))return;try{const d=await api('POST','/dashboard/api/guilds/'+G+'/announce/test');toast('Đã đăng bảng! Mở Discord xem');if(d.url)window.open(d.url,'_blank')}catch(e){toast('Lỗi: '+e.message+' (cần setup kênh + nội dung trước)')}};
 $('s-board-post').onclick=async()=>{try{const ch=$('s-board-ch').value;if(!ch){toast('Hãy chọn kênh text chứa bảng trước');return}let iv=parseInt($('s-board-int').value,10);if(!(iv>=30))iv=60;if(iv>3600)iv=3600;await api('PUT','/dashboard/api/guilds/'+G+'/stats',{boardChannelId:ch,boardIntervalSec:iv});const d=await api('POST','/dashboard/api/guilds/'+G+'/stats/board/post');$('s-board-state').textContent='Đang bật · chu kỳ '+iv+' giây · đã có tin bảng';toast('Đã đăng bảng trạng thái')}catch(e){toast('Lỗi: '+e.message)}};
 $('s-board-off').onclick=async()=>{try{await api('POST','/dashboard/api/guilds/'+G+'/stats/board/off');$('s-board-state').textContent='Đang tắt';$('s-board-ch').value='';studio.ready();toast('Đã tắt bảng trạng thái')}catch(e){toast('Lỗi: '+e.message)}};
-$('ai-save').onclick=async()=>{try{await api('PUT','/dashboard/api/guilds/'+G+'/aichat',{enabled:$('ai-on').checked,channelId:$('ai-channel').value||null,model:$('ai-model').value||null,persona:$('ai-persona').value||null,provider:$('ai-provider').value});toast('Đã lưu AI Chat')}catch(e){toast('Lỗi: '+e.message)}};
+$('ai-save').onclick=async()=>{
+  try{
+    await api('PUT','/dashboard/api/guilds/'+G+'/aichat',{
+      enabled:$('ai-on').checked,channelId:$('ai-channel').value||null,provider:$('ai-provider').value,
+      model:$('ai-model').value||null,persona:$('ai-persona').value||null,
+      tone:$('ai-tone').value,memory:$('ai-memory').checked,actions:$('ai-actions').checked,
+    });
+    toast('Đã lưu AI Chat');
+  }catch(e){toast('Lỗi lưu AI Chat. '+e.message)}
+};
 async function loadNick(){try{const d=await api('GET','/dashboard/api/guilds/'+G+'/botnick');$('nk-username').textContent=d.username||'RAPTOR';const cur=d.nickname?('Biệt danh hiện tại: <b>'+String(d.nickname).replace(/</g,'&lt;')+'</b>'):('Đang dùng tên gốc: <b>'+String(d.username||'').replace(/</g,'&lt;')+'</b>');$('nk-state').innerHTML=cur+(d.isOwner?' • Bạn là chủ bot — toàn quyền.':(d.granted?' • Bạn đã được chủ bot cấp quyền đổi biệt danh ✅':' • Tài khoản của bạn chưa được cấp quyền 🔒'));$('nk-locked').style.display=d.canEdit?'none':'block';if(d.myId)$('nk-myid').textContent=d.myId;$('nk-form').style.display=d.canEdit?'block':'none';if(d.canEdit)$('nk-name').value=d.nickname||''}catch(e){$('nk-state').textContent='Lỗi tải: '+e.message}}
 $('nk-myid').onclick=()=>{try{navigator.clipboard.writeText($('nk-myid').textContent);toast('Đã copy ID của bạn')}catch(e){}};
 $('nk-save').onclick=async()=>{try{const d=await api('PUT','/dashboard/api/guilds/'+G+'/botnick',{nickname:$('nk-name').value});toast(d.nickname?('Đã đặt biệt danh: '+d.nickname):'Đã gỡ biệt danh');loadNick()}catch(e){toast('Lỗi: '+e.message)}};

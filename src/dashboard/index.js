@@ -1543,7 +1543,7 @@ function mount(app) {
     res.json({ ok: true, ...cfg });
   });
 
-  // ===== AI Chat (Gemini qua endpoint tương thích OpenAI; key chỉ ở env) =====
+  // AI Chat chỉ dùng API ngoài khi chủ VPS cho phép.
   app.get('/dashboard/api/guilds/:gid/aichat', guard, async (req, res) => {
     const aiChat = require('../utils/aiChat');
     const st = await require('../utils/guildSettings').getGuildSettings(req.params.gid);
@@ -1557,20 +1557,33 @@ function mount(app) {
         fallback24h: await aiBridge.countFallback24h(req.params.gid),
       };
     } catch {}
-    res.json({ ...cfg, keySet: aiChat.keyConfigured(), bridge });
+    const local=await require('../utils/aiLocal').status();
+    res.json({ ...cfg, keySet:aiChat.keyConfigured(), bridge,local,external:aiChat.externalAllowed() });
   });
 
   app.put('/dashboard/api/guilds/:gid/aichat', guard, messageStyle.validate, async (req, res) => {
     const b = req.body || {};
-    const cfg = {
-      look:req.body?.look,
-      enabled: b.enabled === true,
-      channelId: String(b.channelId || '') || null,
-      persona: String(b.persona || '').trim().slice(0, 1000) || null,
-      model: String(b.model || '').trim().slice(0, 60) || null,
-      provider: b.provider === 'bridge' ? 'bridge' : 'gemini',
+    const ai=require('../utils/aiChat'), gs=require('../utils/guildSettings');
+    const gid=req.params.gid;
+    const old=(await gs.getGuildSettings(gid,{strict:true})).aiChatCfg || {};
+    const provider=b.provider??ai.cfgOf({aiChatCfg:old}).provider;
+    if(!['local','bridge','gemini'].includes(provider))return res.status(400).json({error:'Nguồn AI không hợp lệ.'});
+    if(provider!=='local' && !ai.externalAllowed())return res.status(403).json({error:'Chủ bot đã khóa dịch vụ AI bên ngoài.'});
+    const channelId=b.channelId===undefined?old.channelId||null:b.channelId||null;
+    if(channelId && channelId!==old.channelId && !levelChannel(client?.guilds.cache.get(gid),channelId))
+      return res.status(400).json({error:'Chọn kênh văn bản mà bot có quyền xem và gửi tin.'});
+    for(const key of ['memory','actions','enabled']) if(b[key]!==undefined && typeof b[key]!=='boolean')
+      return res.status(400).json({error:'Hãy chọn bật hoặc tắt.'});
+    const cfg={
+      look:b.look===undefined?old.look:b.look,
+      enabled:b.enabled??(old.enabled===true),channelId,provider,
+      memory:b.memory??(old.memory!==false),actions:b.actions??(old.actions!==false),
+      tone:Object.hasOwn(require('../utils/aiLocal').styles,b.tone)?b.tone:old.tone||'friendly',
+      persona:String(b.persona===undefined?old.persona||'':b.persona||'').trim().slice(0,1000)||null,
+      model:String(b.model===undefined?old.model||'':b.model||'').trim().slice(0,60)||null,
     };
-    await require('../utils/guildSettings').saveGuildSettings(req.params.gid, { aiChatCfg: cfg });
+    await gs.saveGuildSettings(gid,{aiChatCfg:cfg});
+    if(!cfg.enabled || !cfg.memory || old.channelId!==channelId || old.provider!==provider)ai.clearGuild(gid);
     res.json({ ok: true, ...cfg });
   });
 

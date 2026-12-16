@@ -4,6 +4,13 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.49 — 2026-12-16 · Trợ lý tiếng Việt trên VPS, 0 Coin
+
+- AI Chat dùng chức năng có sẵn và Ollama trên VPS. Chặn API ngoài, Muse và Gemini dự phòng theo mặc định, kể cả khi đã lưu khóa cũ. Xem trạng thái bằng `/ai status`.
+- Tách ngữ cảnh theo người, server và kênh. Thêm ba phong cách, ghi nhớ cách xưng hô và sở thích trong phiên, cho phép tự xóa bằng “quên mình đi”. Không gửi trả lời đang chờ khi đổi kênh hoặc tắt AI.
+- Cho điều khiển nhạc bằng tin nhắn tiếng Việt. Tôn trọng quyền DJ, kênh thoại, bảo trì và lệnh đã tắt. Ví, điểm danh và tra cứu thứ hạng dùng nút dành cho người hỏi. Không tự dùng Coin hoặc thực thi văn bản do AI trả về.
+- Thêm cài đặt ghi nhớ, điều khiển và trạng thái mô hình trên Dashboard. Kiểm thử bằng `npm test`, mô phỏng Discord, Ollama và kiểm tra giao diện ở 320, 390, 1.366 px.
+
 ## 1.0.48 — 2026-12-16 · Danh sách server, thông báo cấp độ và ví Coin
 
 - Chủ bot xem tổng số, tên và ID các server RAPTOR đang tham gia trên Dashboard, kể cả khi chưa tham gia server đó. Tách quyền xem khỏi quyền quản lý, kiểm tra tại API và không lưu danh sách vào phiên đăng nhập.

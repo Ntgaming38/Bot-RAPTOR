@@ -437,3 +437,26 @@ test('currency label in the check-in settings matches the live preview and its i
   assert.match($('tx-starting').textContent,/5\.000 ¥/);
   check();
 });
+
+test('AI Chat defaults to local, previews tone and sends server preferences without a key',async t=>{
+  const {doc,$,click,input,writes,check}=await dashboard(t);
+  await click('t-ai');
+  assert.equal($('ai-provider').value,'local');
+  assert.equal($('ai-provider').options.length,1);
+  assert.equal($('ai-model-box').hidden,true);
+  assert.match($('ai-keystate').textContent,/cơ bản/);
+  $('ai-on').click();
+  await input('ai-channel','99');
+  await input('ai-tone','playful');
+  await click('ai-memory');
+  assert.match($('ai-pv').textContent,/tám chuyện/);
+  assert.match($('ai-pv').textContent,/welcome/);
+  await click('ai-save');
+  assert.equal(writes.at(-1).key,'aichat');
+  const b=writes.at(-1).body;
+  assert.equal(b.actions,true);assert.equal(b.memory,false);
+  assert.equal(b.tone,'playful');assert.equal(b.provider,'local');
+  assert.equal(b.channelId,'99');assert.equal(b.enabled,true);
+  assert.equal(doc.querySelector('#ai-key'),null);
+  check();
+});

@@ -31,7 +31,7 @@ function useMongo() {
   try { return require('../db').isMongo(); } catch { return false; }
 }
 function secretConfigured() {
-  return !!(process.env.AI_BRIDGE_SECRET || '').trim();
+  return require('./aiChat').externalAllowed() && !!(process.env.AI_BRIDGE_SECRET || '').trim();
 }
 
 // ── Lưu trữ JSON (fallback) ────────────────────────────────────────────────
@@ -237,8 +237,9 @@ async function deliverAnswer(client, item, rawText) {
   const ch = guild.channels?.cache?.get(item.channelId)
     || (guild.channels?.fetch ? await guild.channels.fetch(item.channelId).catch(() => null) : null);
   if (!ch || (typeof ch.isTextBased === 'function' && !ch.isTextBased())) return { ok: false, answer };
-  const style=(await require('./guildSettings').getGuildSettings(item.guildId).catch(()=>null))?.aiChatCfg?.look;
-  const message=require('./messageStyle').content(answer,style);
+  const cfg=await aiChat.current(item.guildId,item.channelId,'bridge');
+  if(!cfg) return {ok:false,obsolete:true};
+  const message=require('./messageStyle').content(answer,cfg.look);
   let posted = false;
   if (item.messageId && typeof ch.messages?.fetch === 'function') {
     const orig = await ch.messages.fetch(item.messageId).catch(() => null);
@@ -249,8 +250,8 @@ async function deliverAnswer(client, item, rawText) {
   }
   if (!posted) await ch.send({ ...message, allowedMentions: { parse: [] } });
   try {
-    aiChat.pushHistory(
-      `${item.guildId}:${item.channelId}`,
+    if(cfg.memory)aiChat.pushHistory(
+      aiChat.conversationKey(item.guildId,item.channelId,item.authorId),
       { role: 'user', content: `${item.authorName || 'Bạn'}: ${item.content}` },
       answer,
     );
@@ -262,6 +263,10 @@ async function sendOnce(client, item, text, via) {
   const claimed = await transition(item.itemId, OPEN_STATES, { state: 'sending', leasedAt: Date.now() });
   if (!claimed) return 'closed';
   const delivered = await deliverAnswer(client, claimed, text);
+  if (delivered.obsolete) {
+    await closeItem(item.itemId,{state:'expired'},['sending']);
+    return 'closed';
+  }
   if (!delivered.ok) {
     // No Discord send was attempted. A later worker can safely retry.
     await transition(item.itemId, ['sending'], { state: 'pending', leasedAt: null });
@@ -277,19 +282,15 @@ async function processFallbacks(client, items) {
   const aiChat = require('./aiChat');
   for (const item of items) {
     try {
-      if (!aiChat.keyConfigured()) {
+      const cfg=await aiChat.current(item.guildId,item.channelId,'bridge');
+      if (!cfg || !aiChat.keyConfigured()) {
         await closeItem(item.itemId, { state: 'expired' });
         continue;
       }
-      const st = await require('./guildSettings').getGuildSettings(item.guildId).catch(() => null);
-      const cfg = aiChat.cfgOf(st);
-      const guild = client
-        ? (client.guilds?.cache?.get(item.guildId) || (client.guilds?.fetch ? await client.guilds.fetch(item.guildId).catch(() => null) : null))
-        : null;
-      const key = `${item.guildId}:${item.channelId}`;
+      const key=aiChat.conversationKey(item.guildId,item.channelId,item.authorId);
       const userTurn = { role: 'user', content: `${item.authorName || 'Bạn'}: ${item.content}` };
-      const turns = [...aiChat.getHistory(key), userTurn].slice(-10);
-      const ctx = guild ? await aiChat.buildServerContext(guild, item.content) : '';
+      const turns = [...(cfg.memory?aiChat.getHistory(key):[]), userTurn].slice(-10);
+      const ctx = item.context || '';
       const raw = await aiChat.callModel(cfg, turns, ctx);
       const result = await sendOnce(client, item, raw, 'gemini-fallback');
       if (result === 'failed') await closeItem(item.itemId, { state: 'expired' });
@@ -335,13 +336,14 @@ async function resolveChannel(client, guildId, channelId) {
 }
 
 async function refreshTypingOnce(client) {
-  if (!client) return;
+  if (!client || !secretConfigured()) return;
   const pairs = await openChannelPairs().catch(() => []);
   const seen = new Set();
   for (const { guildId, channelId } of pairs) {
     if (seen.has(channelId)) continue;
     seen.add(channelId);
     try {
+      if(!await require('./aiChat').current(guildId,channelId,'bridge')) continue;
       const ch = await resolveChannel(client, guildId, channelId);
       if (ch && typeof ch.sendTyping === 'function') await ch.sendTyping();
     } catch {}
@@ -350,7 +352,7 @@ async function refreshTypingOnce(client) {
 
 let started = false;
 function startLoop(client) {
-  if (started) return;
+  if (started || !secretConfigured()) return;
   started = true;
   const { supervise } = require('./operations');
   supervise(client, 'AI', () => tick(client), SWEEP_MS);
@@ -381,7 +383,12 @@ function registerRoutes(app, { getClient } = {}) {
   app.get('/ai-bridge/pending', guardSecret, async (req, res) => {
     try {
       const items = await leasePending(5);
-      res.json({ items: items.map(publicItem) });
+      const allowed=[];
+      for(const item of items){
+        if(await require('./aiChat').current(item.guildId,item.channelId,'bridge')) allowed.push(publicItem(item));
+        else await closeItem(item.itemId,{state:'expired'});
+      }
+      res.json({items:allowed});
     } catch (e) {
       console.warn('[aiBridge] pending lỗi:', e?.message || e);
       res.status(500).json({ error: 'queue' });
@@ -402,7 +409,7 @@ function registerRoutes(app, { getClient } = {}) {
     res.json({ ok: true });
   });
 
-  console.log('🌉 Đã gắn endpoint cầu nối AI: /ai-bridge/*');
+  if(secretConfigured())console.log('🌉 Đã gắn endpoint cầu nối AI: /ai-bridge/*');
 }
 
 module.exports = {

@@ -2,6 +2,38 @@
 
 Bot hoàn chỉnh, chạy 24/24, lệnh slash `/`, dễ thêm chức năng mới.
 
+## RAPTOR 1.0.49 · Trò chuyện và điều khiển bot bằng tiếng Việt
+
+**AI Chat không trừ Coin.** Sau khi cập nhật, bot mặc định dùng chế độ trên VPS kể cả khi đã lưu khóa Gemini hoặc từng chọn Muse. Lệnh, tra cứu server và trả lời cơ bản chạy ngay khi quản trị viên bật AI Chat. Hỏi đáp tự do cần một mô hình cài trên VPS. Tài nguyên máy chủ vẫn do chủ bot quản lý.
+
+### Bật trên Discord
+
+1. Vào **Dashboard → Trò chuyện AI**, bật AI Chat và chọn kênh. Nếu bỏ trống, RAPTOR chỉ trả lời khi được tag. Nên chọn kênh riêng với kênh nhận yêu cầu bài hát. Khi đặt trùng kênh, AI Chat được ưu tiên.
+2. Chọn **Thân thiện**, **Hài hước** hoặc **Chuyên nghiệp**. Hai tùy chọn ghi nhớ và điều khiển bằng tin nhắn có thể bật tắt riêng. Bấm **Lưu AI Chat**.
+3. Dùng `/ai status` để xem trạng thái mô hình và kênh. Các lệnh `/ai on`, `/ai off`, `/ai channel`, `/ai persona` và `/ai reset` dành cho người quản lý server.
+
+| Thử nhắn trong kênh đã chọn | RAPTOR xử lý |
+|---|---|
+| Gọi tôi là Minh nhé. Tôi thích nhạc Trịnh. (gửi từng tin) | Ghi nhớ biệt danh và sở thích nếu đã bật ghi nhớ |
+| Xưng em, gọi tôi là anh | Ghi nhận cách xưng hô |
+| Quên mình đi | Xóa ngữ cảnh của chính người hỏi tại kênh này |
+| Nội quy server là gì? | Tìm kênh nội quy công khai mà mọi người có thể đọc |
+| Raptor mở nhạc Sơn Tùng đi | Tìm và phát bài đầu tiên, kiểm tra lại phòng thoại và quyền trước khi phát |
+| Tạm dừng nhạc, tiếp tục phát nhạc, chuyển bài, âm lượng 30% (mỗi lần một yêu cầu) | Dùng các lệnh nhạc hiện có, giữ quy tắc DJ và bỏ phiếu |
+| Hôm nay tôi điểm danh chưa? Tôi còn bao nhiêu Coin? | Nút mở ví chỉ cho người hỏi. Không tự điểm danh hoặc trừ tiền |
+| Điểm danh | Mở nút xác nhận nhận thưởng |
+| Ai đang đứng đầu bảng xếp hạng? | Chọn xem thứ hạng Coin hoặc cấp độ, không công khai số dư |
+| Mở bảng quản trị, mở thư viện nhạc, RAPTOR làm được gì? | Mở bảng chức năng cá nhân để tiếp tục theo quyền Discord |
+
+Mô hình chỉ tạo văn bản. Bot chỉ thực hiện thao tác nhận diện trực tiếp từ lời người dùng, không thực thi chỉ dẫn sinh ra bởi mô hình. Tránh gửi thông tin nhạy cảm trong kênh chat chung. Bộ nhớ hội thoại tách theo server, kênh và người, lưu trong RAM tối đa 20 tin, dùng 10 tin gần nhất, hết hạn sau 30 phút không tương tác hoặc khi bot khởi động lại. `/ai reset` xóa bộ nhớ của cả kênh. Việc xóa bộ nhớ không xóa tin trên Discord.
+
+### Hỏi đáp tự do trên VPS
+
+- Cài [Ollama cho Linux](https://docs.ollama.com/linux) trên cùng máy với RAPTOR nếu VPS đủ tài nguyên. Để chỉ dùng mô hình cục bộ, đặt `OLLAMA_NO_CLOUD=1` trong môi trường **dịch vụ Ollama** theo [hướng dẫn chính thức](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features). Giữ cổng 11434 chỉ nghe trên máy.
+- Tải mô hình một lần bằng `ollama pull qwen3:1.7b`. Kiểm tra bằng `ollama list` và `/ai status` sau khoảng 30 giây. Không cần thêm khóa API. Bot không tự tải mô hình.
+- Để chọn mô hình khác đã có trên máy, đặt `AI_LOCAL_MODEL` trong môi trường RAPTOR rồi khởi động lại bot. Đặt `AI_LOCAL_MODEL=off` để chỉ dùng chế độ cơ bản. Khi mô hình không khả dụng hoặc trả lời quá chậm, bot vẫn nhận lệnh và trò chuyện đơn giản.
+- Giữ `AI_ALLOW_EXTERNAL=false` để khóa API bên ngoài. Chỉ khi chủ VPS chủ động đặt `AI_ALLOW_EXTERNAL=true` thì Gemini và Muse mới có thể hoạt động theo cấu hình server, kể cả cài đặt đã lưu trước 1.0.49. Các dịch vụ ngoài có thể thu phí và nhận nội dung chat. Không gửi khóa trong Discord.
+
 ## RAPTOR 1.0.48 · Danh sách server, cấp độ và ví Coin
 
 Trên **Dashboard → Chọn server**, mở **Server RAPTOR đang tham gia** để xem tổng số, tên và ID của các server hiện có bot. Tìm theo tên hoặc ID và bấm **Làm mới** để cập nhật. Danh sách chỉ hiện với chủ ứng dụng Discord hoặc chủ nhóm sở hữu ứng dụng. Nếu đặt `BOT_OWNER_ID`, chỉ tài khoản Discord có ID đó xem được. Quyền quản lý vẫn xét riêng theo từng server.
@@ -159,7 +191,7 @@ Bảng riêng chỉ người mở điều khiển được. Nếu bot không có
 | Chẩn đoán nhạc | `/musiccheck` đọc thử phần đầu âm thanh YouTube của video mẫu 0909mbJpvGY, thử tìm SoundCloud, kiểm tra chương trình và trạng thái voice. Kết quả nguồn lưu 60 giây. Kiểm tra không phát âm thanh vào phòng. |
 | Hệ thống | `/botstatus` hiển thị CPU tiến trình theo một lõi, RAM, ping, thời gian chạy và kho dữ liệu. `/changelog` xem năm bản gần nhất. |
 | Quản lý máy chủ | `/diagnose` kiểm tra thêm tác vụ nền và cấu hình AI. `/errorlog` hiện lỗi hệ thống trong phiên và lỗi nhạc gần đây của server, chỉ hiển thị nhóm lỗi. |
-| Bảo trì | `/maintenance` xem trạng thái hoặc bật/tắt một nhóm lệnh trong server. AI bảo trì sẽ ngừng nhận câu hỏi mới. Các tác vụ đã bắt đầu được giữ nguyên. `/disconnect` và `/musiccheck` vẫn dùng được nếu được bật trên Dashboard. |
+| Bảo trì | `/maintenance` xem trạng thái hoặc bật/tắt một nhóm lệnh trong server. AI bảo trì sẽ ngừng nhận câu hỏi mới và bỏ qua câu trả lời đang chờ. `/disconnect` và `/musiccheck` vẫn dùng được nếu được bật trên Dashboard. |
 | AI Chat | `/ai status` xem nhà cung cấp. `/ai reset` xóa ngữ cảnh hội thoại trong bộ nhớ của kênh hiện tại, giữ tin nhắn Discord và các kênh khác. |
 
 Tủ nhạc và thống kê lưu trong MongoDB khi bot đã chọn Mongo lúc khởi động,

@@ -179,7 +179,13 @@ test('lyrics follow timestamps, including centiseconds, pauses, seeking and song
   t.mock.timers.tick(3000);
   assert.equal(edits.length, 2);
 });
+function allowRemoteForTest(t){
+  const old=process.env.AI_ALLOW_EXTERNAL;
+  process.env.AI_ALLOW_EXTERNAL='true';
+  t.after(()=>{if(old===undefined)delete process.env.AI_ALLOW_EXTERNAL;else process.env.AI_ALLOW_EXTERNAL=old;});
+}
 test('AI DJ respects opt-in, strips links and falls back without sending user context', async t => {
+  allowRemoteForTest(t);
   const ai = require('../src/utils/aiChat');
   const dj = require('../src/commands/music/aidj');
   t.mock.method(ai, 'keyConfigured', () => true);
@@ -189,12 +195,13 @@ test('AI DJ respects opt-in, strips links and falls back without sending user co
   });
   await dj.suggestions({}, 'chill', '1');
   assert.equal(call.mock.callCount(),0);
-  const st = { aiChatCfg: { enabled: true } };
+  const st = { aiChatCfg: { enabled: true, provider:'gemini' } };
   assert.deepEqual((await dj.suggestions(st,'chill','1')).list, ['Tên bài - Nghệ sĩ']);
   call.mock.mockImplementation(async () => { throw Error('offline'); });
   assert.match((await dj.suggestions(st,'night','1')).source, /có sẵn/);
 });
 test('AI retry omits unsupported reasoning parameter without relying on Discord message scope', async t => {
+  allowRemoteForTest(t);
   const ai = require('../src/utils/aiChat');
   const bodies = [];
   t.mock.method(global, 'fetch', async (_, opts) => {

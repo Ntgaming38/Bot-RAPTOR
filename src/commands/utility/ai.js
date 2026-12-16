@@ -40,26 +40,29 @@ module.exports = {
       return interaction.editReply({ content: 'Đã xóa bộ nhớ AI của kênh này. Tin nhắn Discord vẫn được giữ.' });
     }
     if (sub === 'status') {
-      return interaction.editReply({
-        content: [
-          'Nhà cung cấp · ' + (cfg.provider === 'bridge' ? 'Cầu nối AI · Gemini dự phòng' : 'Gemini'),
-          `**AI Chat:** ${cfg.enabled ? '🟢 Đang bật' : '⚪ Đang tắt'}`,
-          'Gemini · ' + (aiChat.keyConfigured() ? 'Đã cấu hình' : 'Chưa cấu hình AI_API_KEY'),
-          `**Model:** ${cfg.model}`,
-          `**Kênh chat riêng:** ${cfg.channelId ? `<#${cfg.channelId}>` : 'chưa đặt (chỉ trả lời khi được tag @RAPTOR)'}`,
-          `**Tính cách:** ${cfg.persona.slice(0, 200)}${cfg.persona.length > 200 ? '…' : ''}`,
-        ].join('\n'),
-      });
+      const local=cfg.provider==='local' ? await require('../../utils/aiLocal').status() : null;
+      const source=local ? (local.ready?'Ollama trên VPS · '+local.model:'Cơ bản trên VPS · chưa có mô hình sẵn sàng')
+        : cfg.provider==='bridge'?'Muse qua cầu nối · Gemini dự phòng':'Gemini · '+cfg.model;
+      return interaction.editReply({content:[
+        '**AI Chat** · '+(cfg.enabled?'🟢 Đang bật':'⚪ Đang tắt')+' · 0 Coin',
+        'Nguồn trả lời · '+source,
+        'API bên ngoài · '+(aiChat.externalAllowed()?'Chủ bot cho phép':'Đã khóa'),
+        'Kênh · '+(cfg.channelId?'<#'+cfg.channelId+'>':'Khi được tag @RAPTOR'),
+        'Ghi nhớ theo người · '+(cfg.memory?'30 phút':'Tắt'),
+        'Điều khiển bằng tin nhắn · '+(cfg.actions?'Bật':'Tắt'),
+        'Tính cách · '+cfg.persona.slice(0,200),
+      ].join('\n'),allowedMentions:{parse:[]}});
     }
     if (sub === 'on' || sub === 'off') {
-      await gs.saveGuildSettings(interaction.guildId, { aiChatCfg: { ...cfg, enabled: sub === 'on', persona: st.aiChatCfg?.persona || null, model: st.aiChatCfg?.model || null } });
-      return interaction.editReply({ embeds: [successEmbed(sub === 'on'
-        ? `Đã bật AI Chat. ${(cfg.provider === 'bridge' || aiChat.keyConfigured()) ? (cfg.channelId ? 'AI chỉ trò chuyện trong kênh chat riêng đã đặt.' : 'Tag @RAPTOR để trò chuyện — hoặc đặt kênh riêng bằng /ai channel.') : '⚠️ Cần cấu hình AI_API_KEY để Gemini trả lời.'}`
-        : 'Đã tắt AI Chat.')] });
+      await gs.saveGuildSettings(interaction.guildId, { aiChatCfg: { ...st.aiChatCfg, enabled:sub==='on' } });
+      if(sub==='off')aiChat.clearGuild(interaction.guildId);
+      const tip=cfg.channelId?'Chỉ trò chuyện trong <#'+cfg.channelId+'>.':'Tag @RAPTOR hoặc chọn kênh bằng /ai channel.';
+      return interaction.editReply({embeds:[successEmbed(sub==='on'?'Đã bật AI Chat · 0 Coin. '+tip:'Đã tắt AI Chat.')]});
     }
     if (sub === 'channel') {
       const ch = interaction.options.getChannel('channel');
       await gs.saveGuildSettings(interaction.guildId, { aiChatCfg: { ...(st.aiChatCfg || {}), channelId: ch ? ch.id : null } });
+      aiChat.clearGuild(interaction.guildId);
       return interaction.editReply({ embeds: [successEmbed(ch
         ? `Đã đặt ${ch} làm kênh chat riêng — cứ nhắn trong kênh này là bot trả lời, khỏi cần tag. AI sẽ CHỈ trả lời trong kênh này, tag ở kênh khác bot sẽ im lặng.`
         : 'Đã gỡ kênh chat riêng — bot chỉ trả lời khi được tag @RAPTOR.')] });

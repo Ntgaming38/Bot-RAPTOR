@@ -141,3 +141,26 @@ test('disabled levels also pause scheduled leaderboards and prevent public rank 
   }
   assert.equal(require('../src/utils/telegramControl')._test.togglePatch('leveling',{},true),null);
 });
+
+test('AI server settings require a manager, cannot enable external services and preserve existing customizations',async t=>{
+  const {client}=discord(), old=process.env.AI_ALLOW_EXTERNAL;
+  t.after(()=>{if(old===undefined) delete process.env.AI_ALLOW_EXTERNAL;else process.env.AI_ALLOW_EXTERNAL=old;});
+  delete process.env.AI_ALLOW_EXTERNAL;
+  let st={aiChatCfg:{provider:'gemini',enabled:true,persona:'Tự nhiên',model:'custom'}};
+  t.mock.method(settings,'getGuildSettings',async()=>st);
+  t.mock.method(settings,'saveGuildSettings',async(gid,patch)=>{assert.equal(gid,'80');st={...st,...patch};});
+  t.mock.method(require('../src/utils/aiLocal'),'status',async()=>({model:'local',ready:true}));
+  const request=await mount(t,client), save=body=>request('20','guilds/80/aichat',body);
+  assert.equal((await request('10','guilds/80/aichat',{enabled:true})).status,403);
+  assert.equal((await (await save()).json()).provider,'local');
+  for(const provider of ['gemini','bridge'])assert.equal((await save({provider})).status,403);
+  assert.equal((await save({channelId:'1'})).status,400);
+  assert.equal((await save({actions:'false'})).status,400);
+  assert.equal((await save({channelId:'81',actions:false,memory:false,tone:'formal'})).status,200);
+  const cfg=await (await save()).json();
+  assert.equal(cfg.enabled,true);assert.equal(cfg.external,false);
+  assert.equal(cfg.actions,false);assert.equal(cfg.memory,false);
+  assert.equal(cfg.channelId,'81');assert.equal(cfg.tone,'formal');
+  assert.equal(cfg.persona,'Tự nhiên');
+  assert.equal(cfg.local.ready,true);
+});

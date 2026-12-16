@@ -253,8 +253,13 @@ async function request(message, st) {
   const { author, guild, client, member, channel } = message;
   if (!guild || author.bot || message.webhookId || !st?.musicBoardChannelId || message.channelId !== st.musicBoardChannelId) return false;
   const raw = message.content.trim();
-  const previous = client.player?.nodes?.get(guild.id);
   if (!raw || raw.startsWith('/') || raw.startsWith(st.prefix || '!')) return false;
+  return requestSong(message,raw,latest=>latest?.musicBoardChannelId===message.channelId);
+}
+async function requestSong(message,raw,stillAllowed) {
+  const {author,guild,client,member,channel}=message;
+  if(!guild || !raw || author.bot || message.webhookId) return false;
+  const previous=client.player?.nodes?.get(guild.id);
   const key = guild.id + ':' + author.id;
   if (requests.has(key)) return true;
   const reply = async data => {
@@ -271,7 +276,8 @@ async function request(message, st) {
     const { query, searchEngine } = resolvePlayable(raw);
     const knownTrack = isSearchEngine(searchEngine) ? (await client.player.search(query, { searchEngine, requestedBy: author })).tracks[0] : null;
     if (isSearchEngine(searchEngine) && !knownTrack) throw Error('No results');
-    if (previous?.deleted || (await policy.readPolicy(guild.id))?.musicBoardChannelId !== message.channelId) return true;
+    const latest=await policy.readPolicy(guild.id);
+    if (previous?.deleted || !latest || !stillAllowed(latest) || policy.reason(latest,client.commands.get('play'))) return true;
     if (member.voice.channelId !== voiceChannel.id || (guild.members.me.voice.channelId && guild.members.me.voice.channelId !== voiceChannel.id)) return true;
     await playUrl(client.player, { voiceChannel, url: knownTrack?.url || query, knownTrack, requestedBy: author, textChannel: channel, guildId: guild.id });
     await message.react('✅').catch(() => {});
@@ -279,4 +285,4 @@ async function request(message, st) {
   finally { requests.delete(key); }
   return true;
 }
-module.exports = { musicView, controls, details, configure, refresh, register, handle, request, enabled: gid => active.has(gid) };
+module.exports = { musicView, controls, details, configure, refresh, register, handle, request, requestSong, enabled: gid => active.has(gid) };

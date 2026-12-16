@@ -139,7 +139,7 @@ module.exports = function previews($, ctx, templates, describe, ordinal) {
       color:'#e9c33c',footer:(val('sb-emoji')||'⭐')+' '+(val('sb-th')||3),tip:yes('sb-on')?'Mẫu đăng khi tin đạt đủ lượt bình chọn.':'Starboard đang tắt.'}),
     'sf-save':()=>({target:ch('sf-ch'),body:'🎬 **Video mới trên TikTok!**\n[Tiêu đề video]\n[Liên kết đến video mới]',
       tip:yes('sf-on')?'Mẫu thông báo khi có video mới. Bot kiểm tra nguồn mỗi 10 phút.':'Thông báo video đang tắt.'}),
-    'ai-save':()=>({target:val('ai-channel')?ch('ai-channel'):'Khi thành viên nhắc đến bot',body:'[Câu trả lời của RAPTOR cho thành viên]',
+    'ai-save':()=>({target:val('ai-channel')?ch('ai-channel'):'Khi thành viên nhắc đến bot',body:({friendly:'Chào bạn! Hôm nay bạn thế nào?',playful:'RAPTOR có mặt! Hôm nay tám chuyện hay bật nhạc nào?',formal:'Xin chào. Tôi có thể giúp bạn tìm thông tin server hoặc điều khiển nhạc.'})[val('ai-tone')],
       tip:yes('ai-on')?'Minh họa vị trí phản hồi bằng '+selected('ai-provider')+'. Xem trước không gọi AI.':'Trò chuyện AI đang tắt.'}),
     'x-save':()=>({target:val('x-channel')?ch('x-channel'):'Chưa chọn kênh',body:'🎉 @'+viewer()+' đã lên **level 2**!',
       tip:val('x-on')!=='1'?'Hệ thống cấp độ đang tắt.':(val('x-msg')!=='1'?'Thông báo lên cấp đang tắt. ':val('x-channel')?'Chỉ gửi vào kênh đã chọn. ':'Chưa chọn kênh nên bot không gửi tin. ')+

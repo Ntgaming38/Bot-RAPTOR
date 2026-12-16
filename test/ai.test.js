@@ -26,7 +26,14 @@ test('snapshot lists and counts public voice channels only', async () => {
   assert.doesNotMatch(snapshot, /private|unknown|missing/);
 });
 
+function enableExternal(t){
+  const previous=process.env.AI_ALLOW_EXTERNAL;
+  process.env.AI_ALLOW_EXTERNAL='true';
+  t.after(()=>{if(previous===undefined)delete process.env.AI_ALLOW_EXTERNAL;else process.env.AI_ALLOW_EXTERNAL=previous;});
+}
 test('Gemini queues by channel, enforces capacity and explains cooldown', async t => {
+  enableExternal(t);
+  t.mock.method(require('../src/utils/guildSettings'),'getGuildSettings',async()=>({aiChatCfg:{enabled:true,provider:'gemini'}}));
   const oldKey = process.env.AI_API_KEY;
   process.env.AI_API_KEY = 'test';
   t.after(() => {
@@ -44,13 +51,14 @@ test('Gemini queues by channel, enforces capacity and explains cooldown', async 
       channelId, content: id, client: { user: { id: '42' } }, author: { id },
       guild: { id: 'guild' }, channel: { sendTyping: async () => {} },
       reply: async ({ content }) => replies.push([id, content]),
-    }, { aiChatCfg: { enabled: true, channelId } });
+    }, { aiChatCfg: { enabled: true, channelId, provider:'gemini' } });
   }
   const tasks = [ask('a', 'first'), ask('b', 'second'), ask('c', 'third')];
   tasks.push(ask('d', 'fourth'));
   for (let i = 0; i < 5; i++) tasks.push(ask('a', 'queued' + i));
   await ask('a', 'overflow');
   await ask('b', 'second');
+  await new Promise(resolve=>setImmediate(resolve));
   assert.equal(started.length, 3);
   assert.match(replies.find(([id]) => id === 'overflow')[1], /đã đầy/);
   assert.match(replies.find(([id]) => id === 'second')[1], /4 giây/);
@@ -64,14 +72,15 @@ test('Gemini queues by channel, enforces capacity and explains cooldown', async 
 });
 
 test('Muse and fallback share one send claim, even with a stale fallback item', async t => {
+  enableExternal(t);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'raptor-ai-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const utils = path.join(dir, 'src', 'utils');
   fs.mkdirSync(utils, { recursive: true });
-  for (const name of ['aiBridge', 'aiChat', 'jsonStore', 'messageStyle']) {
+  for (const name of ['aiBridge', 'aiChat', 'aiLocal', 'jsonStore', 'messageStyle']) {
     fs.copyFileSync(require.resolve('../src/utils/' + name), path.join(utils, name + '.js'));
   }
-  fs.writeFileSync(path.join(utils, 'guildSettings.js'), 'exports.getGuildSettings = async () => ({});');
+  fs.writeFileSync(path.join(utils, 'guildSettings.js'), "exports.getGuildSettings = async () => ({aiChatCfg:{provider:'bridge',enabled:true}});");
   const bridge = require(path.join(utils, 'aiBridge'));
   const chat = require(path.join(utils, 'aiChat'));
   t.mock.method(chat, 'keyConfigured', () => true);
