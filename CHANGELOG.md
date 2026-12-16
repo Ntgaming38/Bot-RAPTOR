@@ -4,6 +4,12 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.44 — 2026-12-16 · Bỏ thông báo riêng kết quả Tài Xỉu
+
+- Không gửi DM hoặc phản hồi riêng tự động khi thắng, thua hoặc hoàn xu; bỏ hẹn gửi và xóa tin kết quả. Bảng chung vẫn công bố kết quả; số dư và lịch sử vẫn cập nhật như trước.
+- Sửa lời hướng dẫn khi xác nhận lựa chọn. Điểm Danh và thông báo lỗi vẫn chỉ hiện cho người thao tác.
+- Cập nhật kiểm thử thắng/thua/hoàn xu, khôi phục phiên và ghi dữ liệu thất bại, xác nhận không gửi tin riêng và không trả xu hai lần.
+
 ## 1.0.43 — 2026-12-16 · Điểm danh ngay trên bảng Tài Xỉu
 
 - Bảng chung, bảng riêng và bản xem trước chỉ hiển thị số giây còn lại khi chọn cửa. Bot vẫn khóa theo mốc đã lưu, giữ nguyên nhịp lắc và trả kết quả.

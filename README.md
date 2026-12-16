@@ -2,7 +2,7 @@
 
 Bot hoàn chỉnh, chạy 24/24, lệnh slash `/`, dễ thêm chức năng mới.
 
-## RAPTOR 1.0.43 · Bảng Tài Xỉu
+## RAPTOR 1.0.44 · Bảng Tài Xỉu
 
 Hai bên bảng hiện **TÀI** màu xanh ngọc và **XỈU** màu đỏ son. Bấm **Luật** trên Discord hoặc **Luật chơi** trên bàn web để xem khoảng điểm. Trên bảng chung, vòng vàng đánh dấu kết quả mới nhất, ở cuối hàng lịch sử bên phải.
 
@@ -20,7 +20,7 @@ Bấm **Tài**, **Xỉu** hoặc chọn mức xu rồi nhấn **Gửi** để x�
 
 Bảng riêng mới nhất của bạn trong mỗi server đếm cùng nhịp với bảng chung. Bảng theo dõi tối đa 5 phút và dừng sau khi hiện kết quả. Bấm **Làm mới** hoặc mở lại **Ví của tôi** để tiếp tục. Sau khi bot khởi động lại, hãy mở lại bảng riêng. Bảng chung tự khôi phục.
 
-**Kết quả cá nhân** hiện sau khi mở bát. Nếu bạn đặt trên Discord, bot gửi phản hồi chỉ bạn thấy và tự gỡ sau 30 giây. Nếu đặt trên web, kết quả hiện ngay dưới bàn và bot gửi tin nhắn trực tiếp trên Discord. Ví dụ, đặt 500 xu và trúng thì lãi 500 xu, nhận tổng 1.000 xu gồm cả gốc. Nếu trượt, 500 xu đã trừ khi xác nhận là toàn bộ số xu mất. Bộ ba hoàn lại 500 xu. Mỗi kết quả ghi số dư sau phiên. Nếu bot khởi động lại giữa phiên hoặc phản hồi riêng bị lỗi, bot sẽ thử nhắn trực tiếp. Nếu bạn chặn tin nhắn, hãy xem lại trong **Ví của tôi** hoặc **Thống kê**. Mục **Thống kê** tóm tắt 50 kết quả chung và 10 lượt riêng gần nhất.
+**Kết quả cá nhân** hiện sau khi mở bát. Bot không tự gửi tin nhắn riêng hoặc phản hồi thắng/thua trên Discord. Xem kết quả chung trên bảng; kết quả cá nhân nằm trong Ví của tôi, Thống kê và dưới bàn web. Ví dụ, đặt 500 xu và trúng thì lãi 500 xu, nhận tổng 1.000 xu gồm cả gốc. Nếu trượt, 500 xu đã trừ khi xác nhận là toàn bộ số xu mất. Bộ ba hoàn lại 500 xu. Mỗi kết quả ghi số dư sau phiên. Bạn có thể xem lại trong **Ví của tôi** hoặc **Thống kê** kể cả sau khi bot khởi động lại. Mục **Thống kê** tóm tắt 50 kết quả chung và 10 lượt riêng gần nhất.
 
 **Lịch sử** nằm cạnh **Ví của tôi** trên bảng chung và có trong bảng cá nhân. Bot mở tin chỉ bạn thấy. Chọn một trong 50 phiên đã kết thúc, mỗi trang có tối đa 10 phiên. Bạn xem được ba mặt xúc xắc, tổng điểm, kết quả, giờ mở bát, số người và tổng xu từng cửa. Chỉ bạn thấy lựa chọn, lãi/lỗ hoặc khoản hoàn và số dư sau phiên của mình. Phiên cũ hiển thị các thông tin đã lưu.
 

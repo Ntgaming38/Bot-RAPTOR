@@ -90,7 +90,7 @@ async function showChoice(i,id,action,original,side) {
     .setCustomId(['tx',id,'confirm',r.messageId,u.balance,view].join(':'))
     .addTextDisplayComponents(new TextDisplayBuilder().setContent('**Ví của bạn · '+coins(u.balance)+'**\n'+
       (value==='all'?'⚠️ Tất tay. Nếu thua, số dư sẽ về 0.':'Chọn toàn bộ số dư là tất tay.')+
-      '\nBấm Gửi để xác nhận. Bot sẽ báo kết quả riêng khi mở bát.'))
+      '\nBấm Gửi để xác nhận. Xem kết quả trên bảng chung hoặc trong Ví của tôi.'))
     .addLabelComponents(new LabelBuilder().setLabel('Cửa đã chọn').setStringSelectMenuComponent(select),
       new LabelBuilder().setLabel('Số xu').setDescription('Nhập số nguyên, không kèm dấu phân cách.').setTextInputComponent(input));
   return i.showModal(modal);
@@ -106,7 +106,6 @@ async function submitChoice(i,id,original,balance,view) {
   const s=await store.update(i.guildId,state=>{
     game.confirmChoice(state,ref,i.user.id,side,amount,amount===Number(balance),Date.now());
   });
-  service.watchResult(i,ref.id);
   service.betsChanged(i.guildId,s);
   // Chỉ sửa phản hồi riêng của người chơi. Bảng công khai do service làm mới.
   if(view!=='public' && i.message?.flags?.has(MessageFlags.Ephemeral)) {

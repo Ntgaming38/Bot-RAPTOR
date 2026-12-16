@@ -297,11 +297,12 @@ test('Discord board keeps balances private, supports all in and custom modal',as
   t.mock.method(store,'update',async(gid,fn)=>{fn(s);return s;});
   t.mock.method(store,'read',async()=>s);
   t.mock.method(service,'betsChanged',()=>{});
-  const watched=t.mock.method(service,'watchResult',()=>{});
+
   const i={guildId:'1',channelId:'2',user:{id:'7'},message:{id:'3'},customId:'tx:1:amount',
     showModal:async m=>m.toJSON(),isFromMessage:()=>true};
   const all=await ui.handle({...i,values:['all']});
   assert.match(all.components[0].content,/Tất tay/);
+  assert.match(all.components[0].content,/Xem kết quả trên bảng chung hoặc trong Ví của tôi/);
   assert.equal(all.components[2].component.value,'15861');
   assert.equal(s.users[7].balance,15861);
   const typed=await ui.handle({...i,values:['custom']});
@@ -318,7 +319,7 @@ test('Discord board keeps balances private, supports all in and custom modal',as
   s.users[7].balance--;
   await ui.handle(submit);
   assert.equal(acks,2);
-  assert.equal(watched.mock.callCount(),1);
+
   assert.equal(notices.length,1); // Thành công không sinh tin nhắn mới.
   assert.equal(s.users[7].balance,0);
   assert.equal(s.round.bets[7].amount,15861);
@@ -1323,14 +1324,14 @@ test('Discord login returns a non-manager to their table only after state valida
   assert.equal((await get('/dashboard/callback?code=test&state='+state,cookie)).status,400);
 });
 
-test('Discord reports each confirmed bet once and privately after settlement, including zero balance',async t=>{
+test('Discord settles confirmed bets without private follow-ups, including zero balance',async t=>{
   const db=json(t)(),notes=[],deleted=[];
   let now=t0;
   const svc=createService({store:db,now:()=>now});
   t.mock.timers.enable({apis:['setTimeout']});
   t.mock.method(Date,'now',()=>now);
   t.mock.method(store,'update',db.update);
-  t.mock.method(service,'watchResult',svc.watchResult);
+
   t.mock.method(service,'betsChanged',()=>{});
   await db.update('1',s=>game.next(s,'2','3',now));
   async function bet(uid,side,amount) {
@@ -1351,11 +1352,7 @@ test('Discord reports each confirmed bet once and privately after settlement, in
   now+=4000;
   await svc.tick('1');
   await svc.tick('1');
-  assert.equal(notes.length,3);
-  assert.ok(notes.every(n=>n.flags===MessageFlags.Ephemeral));
-  assert.match(notes.find(n=>n.uid==='7').content,/Trúng \+500 xu.*5 \+ 4 \+ 3 = 12.*Nhận 1\.000 xu gồm 500 xu tiền gốc.*Số dư sau phiên · 5\.500 xu/s);
-  assert.match(notes.find(n=>n.uid==='8').content,/Trượt -500 xu.*không trừ thêm.*4\.500 xu/s);
-  assert.match(notes.find(n=>n.uid==='9').content,/Trượt -5\.000 xu.*Số dư sau phiên · 0 xu/s);
+  assert.equal(notes.length,0);
   const s=await db.read('1');
   assert.equal(s.users[7].balance,5500);
   assert.equal(s.users[8].balance,4500);
@@ -1363,11 +1360,14 @@ test('Discord reports each confirmed bet once and privately after settlement, in
   assert.doesNotMatch(board.caption(s,now),/Số dư|4\.500 xu/);
   assert.doesNotMatch(JSON.stringify(s),/webhook|followUp|note-/);
   t.mock.timers.tick(30000);
-  assert.deepEqual(deleted.sort(),['note-7','note-8','note-9']);
+  assert.deepEqual(deleted,[]);
+  assert.equal(s.users[7].recent.length,1);
+  assert.equal(s.users[8].recent.length,1);
+  assert.equal(s.users[9].recent.length,1);
 });
 
-test('triples report a refund even after a board move, and the saved balance survives later transactions',async t=>{
-  const open=json(t),db=open(),notes=[];
+test('triples preserve refund history even after a board move and later transactions',async t=>{
+  const open=json(t),db=open();
   let now=t0;
   const svc=createService({store:db,now:()=>now});
   t.mock.timers.enable({apis:['setTimeout']});
@@ -1378,10 +1378,8 @@ test('triples report a refund even after a board move, and the saved balance sur
     game.advance(s,r.endAt,()=>3);
     now=r.revealAt;
   });
-  svc.watchResult({guildId:'1',user:{id:'7'},followUp:async body=>notes.push(body)},1);
+
   await svc.tick('1');
-  assert.equal(notes.length,1);
-  assert.match(notes[0].content,/Hoàn 500 xu.*Bộ ba.*Lãi\/lỗ 0 xu.*5\.000 xu/s);
   await db.update('1',s=>game.claim(s,'7',now));
   const s=await open().read('1');
   const model=require('../src/dashboard/table').model(s,'7',now);
@@ -1461,9 +1459,9 @@ test('web clock counts every second through delayed updates, then displays only 
   assert.equal(el('errbox').textContent,'');
 });
 
-test('a failed commit suppresses the notification and a failed Discord reply never pays twice',async t=>{
+test('a failed commit does not pay, and retry settles exactly once',async t=>{
   const db=json(t)();
-  let now=t0,sends=0;
+  let now=t0;
   t.mock.timers.enable({apis:['setTimeout']});
   await db.update('1',s=>{
     const r=game.next(s,'2','3',now);
@@ -1473,16 +1471,14 @@ test('a failed commit suppresses the notification and a failed Discord reply nev
     now=r.revealAt;
   });
   const svc=createService({store:db,now:()=>now});
-  svc.watchResult({guildId:'1',user:{id:'7'},followUp:async()=>{sends++;throw new Error('expired');}},1);
+
   const update=t.mock.method(db,'update');
   update.mock.mockImplementationOnce(async()=>{throw new Error('write failed');});
   await assert.rejects(svc.tick('1'),/write failed/);
-  assert.equal(sends,0);
-  const warn=t.mock.method(console,'warn',()=>{});
+  assert.equal((await db.read('1')).round.phase,'rolling');
+  assert.equal((await db.read('1')).users[7].balance,4500);
   await svc.tick('1');
   await svc.tick('1');
-  assert.equal(sends,1);
-  assert.equal(warn.mock.callCount(),1);
   const s=await db.read('1');
   assert.equal(s.users[7].balance,5500);
   assert.equal(s.users[7].recent.length,1);
@@ -1815,7 +1811,7 @@ async function panelFixture(t) {
   const ref=await svc.open(d.guild,d.channel,true);
   for(const key of ['read','update']) t.mock.method(store,key,db[key]);
   for(const key of ['open','showPanel','betsChanged','clockReport']) t.mock.method(service,key,svc[key]);
-  t.mock.method(service,'watchResult',()=>{});
+
   function view(uid,action='personal') {
     const list=[];
     const reply={id:'private'+uid,flags:{has:f=>f===MessageFlags.Ephemeral}};
@@ -1991,10 +1987,10 @@ test('private watching ends on a result, can be renewed, and stops on shutdown',
   assert.equal(list.length,total+3);
 });
 
-test('settlement notifies web, restored and expired bets privately, never sends twice or leaks balances',async t=>{
+test('settlement never DMs web or restored bets, pays once and keeps balances private',async t=>{
   const db=json(t)(),d=discord();
   t.mock.timers.enable({apis:['setTimeout']});
-  const direct=[],privateReplies=[];
+  const direct=[];
   d.client.users={async send(uid,body) {
     direct.push({uid,...body});
     if(uid==='11') throw new Error('private messages blocked');
@@ -2010,23 +2006,17 @@ test('settlement notifies web, restored and expired bets privately, never sends 
     // Phục hồi một phiên cũ đã chốt xúc xắc.
     Object.assign(r,{phase:'rolling',dice:[5,4,3],revealAt:now});
   });
-  svc.watchResult({guildId:'1',user:{id:'9'},async followUp(body){privateReplies.push(body);}},1);
-  svc.watchResult({guildId:'1',user:{id:'10'},async followUp(){throw new Error('expired');}},1);
+
+
   const warn=t.mock.method(console,'warn',()=>{});
   await Promise.all([svc.tick('1'),svc.tick('1')]);
   await new Promise(resolve=>setImmediate(resolve));
-  assert.deepEqual(direct.map(d=>d.uid).sort(),['10','11','7','8']);
-  assert.equal(privateReplies.length,1);
-  assert.equal(privateReplies[0].flags,MessageFlags.Ephemeral);
-  assert.match(privateReplies[0].content,/Trúng \+100 xu/);
-  assert.match(direct.find(d=>d.uid==='7').content,/Trúng \+500 xu.*Nhận 1\.000 xu.*Số dư sau phiên · 5\.500 xu/s);
-  assert.match(direct.find(d=>d.uid==='8').content,/Trượt -5\.000 xu.*Số dư sau phiên · 0 xu/s);
-  assert.match(direct.find(d=>d.uid==='10').content,/Trượt -150 xu.*4\.850 xu/s);
-  assert.ok(direct.every(d=>d.allowedMentions.parse.length===0));
+  assert.deepEqual(direct,[]);
   assert.ok(d.edited.every(e=>!e.body.content.includes('Số dư')));
-  assert.equal(warn.mock.callCount(),1);
+  assert.equal(warn.mock.callCount(),0);
   const saved=await db.read('1');
   assert.equal(saved.history.length,1);
+  assert.deepEqual(['7','8','9','10','11'].map(uid=>saved.users[uid].balance),[5500,0,5100,4850,5200]);
   assert.equal(saved.users['11'].balance,5200);
   assert.equal(saved.users['11'].recent.length,1);
   assert.doesNotMatch(JSON.stringify(saved),/webhook|followUp|interaction/);

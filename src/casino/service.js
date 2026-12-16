@@ -3,7 +3,6 @@ const game=require('./game');
 const {check}=game;
 const board=require('./board');
 const prizes=require('./prizes');
-const {createNotices}=require('./results');
 const {createPanels}=require('./panels');
 const {editText}=require('./countdown');
 const {store:defaultStore}=require('./store');
@@ -54,7 +53,6 @@ function clockSummary(clock) {
 }
 function createService({store=defaultStore,now=Date.now,render=board.payload}={}) {
   let client;
-  const notices=createNotices();
   const panels=createPanels(now);
   const locks=new Map(), timers=new Map(), moves=new Map(), sticky=new Map(), draws=new Map();
   function serial(gid,fn) {
@@ -162,15 +160,14 @@ function createService({store=defaultStore,now=Date.now,render=board.payload}={}
     else wake(gid);
   }
   async function tick(gid) {
-    // Chỉ báo kết quả sau khi ghi thành công, kể cả khi bảng đang bận hoặc đã bị xóa.
+    // Chốt kết quả sau khi ghi thành công, kể cả khi bảng đang bận hoặc đã bị xóa.
     let settled=false;
     const s=await store.update(gid,state=>{
       const changed=game.advance(state,now());
-      // Khi Mongo thử lại, chỉ lần ghi thực sự chốt phiên mới được báo xu.
+      // Khi Mongo thử lại, chỉ lần ghi thực sự chốt phiên mới được xử lý.
       settled=changed && state.round.phase==='result';
       return changed;
     });
-    if(settled) notices.deliver(gid,s,client);
     remember(gid,s);
     track(gid,s);
     panels.sync(gid,s);
@@ -453,7 +450,7 @@ function createService({store=defaultStore,now=Date.now,render=board.payload}={}
     if(client) resume(i.guildId,s);
     return panels.show(i,s,large,refresh,keepImage);
   }
-  return {start,open,configure,wake,betsChanged,onChat,tick,move,startDraw,resolveDraw,watchResult:notices.watch,showPanel,
+  return {start,open,configure,wake,betsChanged,onChat,tick,move,startDraw,resolveDraw,showPanel,
     clockReport:gid=>reports.get(gid)};
 }
 module.exports={ createService,service:createService(),checkChannel };
