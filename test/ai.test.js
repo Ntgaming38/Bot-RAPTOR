@@ -77,7 +77,7 @@ test('Muse and fallback share one send claim, even with a stale fallback item', 
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const utils = path.join(dir, 'src', 'utils');
   fs.mkdirSync(utils, { recursive: true });
-  for (const name of ['aiBridge', 'aiChat', 'aiLocal', 'jsonStore', 'messageStyle']) {
+  for (const name of ['aiBridge', 'aiChat', 'aiLocal', 'aiResponse', 'jsonStore', 'messageStyle']) {
     fs.copyFileSync(require.resolve('../src/utils/' + name), path.join(utils, name + '.js'));
   }
   fs.writeFileSync(path.join(utils, 'guildSettings.js'), "exports.getGuildSettings = async () => ({aiChatCfg:{provider:'bridge',enabled:true}});");

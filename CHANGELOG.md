@@ -4,6 +4,13 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.53 — 2026-12-16 · AI trả lời cụ thể hơn
+
+- Bỏ yêu cầu chỉ viết 1–2 câu và trần 100 token của Qwen3 0.6B. Câu hỏi thông thường dùng tối đa 320 token, giải thích nhiều ý dùng tối đa 480 token, yêu cầu ngắn gọn dùng tối đa 128 token. Tăng thời gian chờ theo độ dài, giữ một luồng xử lý và 0 Coin.
+- Đọc đủ câu hỏi tới 2.000 ký tự và giữ thêm ngữ cảnh cho câu hỏi tiếp theo. Ưu tiên nội quy công khai khi cần giải thích luật. Báo khi mô hình dừng vì giới hạn độ dài.
+- Phân biệt câu hỏi thông thường với lệnh xem bảng xếp hạng và nhiệm vụ. Trả lời số liệu thành viên, online và phòng thoại công khai trong cùng một tin. Giải thích điểm danh theo cấu hình từng server, không làm lộ số dư.
+- Kiểm tra bằng `npm test`, đối chiếu câu trả lời thật với Qwen và mô phỏng quy trình nâng cấp VPS.
+
 ## 1.0.52 — 2026-12-16 · Qwen3 0.6B trên VPS
 
 - Khi thiếu Ollama, bot cũ chỉ trả lời theo mẫu. Chủ bot có thể cài Qwen3 0.6B từ Dashboard hoặc Console. Chạy riêng trên VPS với một luồng tính toán, kiểm tra toàn vẹn tệp và xác nhận bằng câu trả lời thử. Giữ nguyên kênh, quyền bật AI từng server và mức phí 0 Coin.

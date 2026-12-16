@@ -279,3 +279,57 @@ test('the user can forget their own chat even while on cooldown and other users 
   assert.doesNotMatch((await ask('Tên tôi là gì?')).content,/Sen/);
   assert.match((await ask('Tên tôi là gì?',{author:{id:'16'}})).content,/Rùa/);
 });
+
+test('Qwen answers all parts, retains the end of follow-ups and honors short requests',async t=>{
+  const {ask}=setup(t);
+  process.env.AI_LOCAL_MODEL='qwen3:0.6b';
+  const calls=[];
+  const previous='Mục một. '+'Nội dung. '.repeat(110)+'Ví dụ cuối cùng.';
+  t.mock.method(global,'fetch',async(url,req)=>{
+    if(url.endsWith('/show'))return Response.json({details:{format:'gguf'}});
+    const body=JSON.parse(req.body);
+    calls.push(body);
+    return Response.json({message:{content:calls.length===1?previous:'Đã trả lời.'}});
+  });
+  const question='Yêu cầu: '+'chủ đề '.repeat(165)+'Gợi ý 3 cách học và ví dụ từng cách.';
+  await ask(question);
+  await ask('Nói rõ hơn về ví dụ cuối cùng.');
+  await ask('Trả lời ngắn gọn thôi nhé.');
+  await ask('Bạn nghĩ gì về chủ đề này?');
+  assert.deepEqual(calls.map(c=>c.options.num_predict),[480,480,128,320]);
+  assert.equal(calls[0].messages.at(-1).content,question);
+  assert.match(calls[0].messages[0].content,/đủ 3 mục/);
+  assert.doesNotMatch(calls[0].messages[0].content,/1–2 câu ngắn|120 từ/);
+  assert.match(calls[1].messages[2].content,/Ví dụ cuối cùng/);
+  assert.ok(calls.every(c=>c.options.num_thread===1 && c.options.num_ctx===3072 && !c.think));
+  assert.match((await ask('a'.repeat(2001))).content,/chia thành/);
+  assert.equal(calls.length,4);
+});
+
+test('AI gives a concrete check-in explanation from guild config without changing a wallet',async t=>{
+  const {ask,guild}=setup(t);
+  const config={base:420,checkInMinutes:23,currency:'Xu',checkInMode:'fixed'};
+  t.mock.method(store,'read',async gid=>{assert.equal(gid,guild.id);return {config};});
+  const update=t.mock.method(store,'update',()=>assert.fail('wallet change'));
+  const first=await ask('Điểm danh mỗi lần được bao nhiêu xu, phải chờ bao lâu?');
+  assert.match(first.content,/420 Xu/);
+  assert.match(first.content,/23 phút/);
+  config.checkInMode='tiered';
+  const second=await ask('Hướng dẫn điểm danh');
+  assert.match(second.content,/420 Xu.*210 Xu.*42 Xu/);
+  assert.equal(update.mock.callCount(),0);
+  assert.equal(actions.parse('Top 3 cách học tiếng Nhật là gì?'),null);
+  assert.equal(actions.parse('Nhiệm vụ của CPU là gì?'),null);
+});
+
+test('compound server questions cover all requested counts and exclude private voice',async t=>{
+  const {ask,guild}=setup(t);
+  guild.roles={everyone:{}};
+  for(const [id,visible] of [['v1',true],['v2',false]]){
+    guild.channels.cache.set(id,{id,type:2,permissionsFor:()=>({has:()=>visible})});
+    guild.members.cache.set(id,{displayName:visible?'An':'Private',voice:{channelId:id},presence:{status:'online'}});
+  }
+  const body=await ask('Server có bao nhiêu thành viên, bao nhiêu người đang online và bao nhiêu người trong voice?');
+  assert.match(body.content,/9 thành viên.*2 người đang online.*phòng thoại công khai có 1 người/s);
+  assert.doesNotMatch(body.content,/Private/);
+});

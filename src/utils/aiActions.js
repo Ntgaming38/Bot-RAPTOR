@@ -26,8 +26,12 @@ function parse(text) {
   if(section)return ({'ticket':'ticket','ho tro':'ticket','kiem duyet':'moderation','quan tri':'moderation','giveaway':'giveaway','thu vien nhac':'library','tien ich':'utility','he thong':'system','giai tri':'fun'})[section];
   // Không lẫn câu hỏi về ví với yêu cầu nhận thưởng.
   if(/\b(diem danh|diemdanh|check[ -]?in)\b/.test(q)){
+    if(/\b(bao lau|may phut|bao nhieu phut|bao nhieu (coin|xu)|duoc may|thuong|moi lan|cach (de )?diem danh|huong dan|hoat dong the nao)\b/.test(q) && !/\b(con lai|so du|con bao nhieu|hom nay toi|hom nay minh)\b/.test(q))return 'checkinInfo';
     return /^(?:hay )?(?:diem danh|diemdanh|check[ -]?in)(?: hom nay)?$/.test(q)?'diemdanh':'coin';
   }
+  // “Top 3 cách học” hay “nhiệm vụ của CPU” là câu hỏi, không phải lệnh mở bảng.
+  if(/\btop \d+\b/.test(q) && !/\b(coin|xu|xp|level|cap|bxh|giau nhat)\b/.test(q))return null;
+  if(/\bnhiem vu cua\b/.test(q) && !/\bnhiem vu cua (minh|toi|to|em)\b/.test(q))return null;
   if(/\b(top|bxh|bang xep hang|dung dau|dan dau|giau nhat|nhieu (coin|xu) nhat)\b/.test(q)){
     if(/\b(coin|xu|giau)\b/.test(q)) return 'rich';
     if(/\b(xp|cap|level)\b/.test(q)) return 'leaderboard';
@@ -75,6 +79,16 @@ async function handle(message,action,st){
     if(action==='top')return prompt(message,['rich','leaderboard'],'Bạn muốn xem bảng xếp hạng nào?');
     if(action==='panel')return prompt(message,['panel','nowplaying','coin','quests'],
       'Thử “Mở nhạc Sơn Tùng đi”, “Tạm dừng nhạc”, “Âm lượng 30%” hoặc “Hôm nay tôi điểm danh chưa?”. Mở bảng lệnh để xem thêm.');
+    if(action==='checkinInfo'){
+      const {config}=await require('../casino/store').store.read(guild.id);
+      if(!canUse(await require('./guildSettings').getGuildSettings(guild.id,{strict:true}),channelId))return false;
+      const game=require('../casino/game');
+      const amount=n=>game.coins(game.checkInValue(config.base,n),config.currency);
+      const rewards=config.checkInMode==='tiered'
+        ? 'Trong ngày, 4 lượt đầu nhận '+amount(0)+'/lượt, lượt 5–8 nhận '+amount(4)+'/lượt và từ lượt 9 nhận '+amount(8)+'/lượt. Lượt đầu ngày còn có thể được thưởng chuỗi.'
+        : 'Mỗi lần điểm danh bạn nhận **'+amount(0)+'**.';
+      return prompt(message,['diemdanh','coin'],rewards+'\nBạn có thể nhận tiếp sau **'+config.checkInMinutes+' phút** kể từ lần nhận trước. Bấm **Điểm danh** để nhận hoặc **Ví của tôi** để xem riêng thời gian còn lại.');
+    }
     if(action==='coin')return prompt(message,['coin'],'Bấm **Ví của tôi** để xem số dư, lượt điểm danh hôm nay và thời gian nhận tiếp. Chỉ bạn xem được.');
     if(action==='diemdanh')return prompt(message,['diemdanh'],'Bấm **Điểm danh** để nhận thưởng. Kết quả chỉ hiện cho bạn.');
     if(Object.hasOwn(buttons,action))return prompt(message,[action],'Bấm nút bên dưới để mở trong Discord.');

@@ -43,7 +43,7 @@ Bộ hẹn giờ chạy ngay lần đầu và kiểm tra lại khoảng 2 phút 
 
 Nếu đang cập nhật, hãy chờ lượt đó kết thúc trước khi sửa mã trên VPS. Bộ cập nhật chạy từ bản cài riêng trong `.git` để vẫn khôi phục được khi bản mới lỗi. Khi cần nâng cấp chính bộ cập nhật hoặc đổi đường dẫn Node.js, chạy lại dòng cài đặt.
 
-## RAPTOR 1.0.49 · Trò chuyện và điều khiển bot bằng tiếng Việt
+## RAPTOR 1.0.53 · Trò chuyện và điều khiển bot bằng tiếng Việt
 
 **AI Chat không trừ Coin.** Sau khi cập nhật, bot mặc định dùng chế độ trên VPS kể cả khi đã lưu khóa Gemini hoặc từng chọn Muse. Lệnh, tra cứu server và trả lời cơ bản chạy ngay khi quản trị viên bật AI Chat. Hỏi đáp tự do cần một mô hình cài trên VPS. Tài nguyên máy chủ vẫn do chủ bot quản lý.
 
@@ -70,10 +70,13 @@ Mô hình chỉ tạo văn bản. Bot chỉ thực hiện thao tác nhận diệ
 
 ### Hỏi đáp tự do trên VPS
 
+Bạn có thể yêu cầu RAPTOR so sánh theo tiêu chí, hướng dẫn từng bước hoặc nêu số ví dụ cụ thể. Khi cần câu trả lời nhanh, thêm “trả lời ngắn gọn”. Bot tiếp nhận tối đa 2.000 ký tự mỗi tin. Với câu dài hơn, bot nhắc bạn chia tin để tránh bỏ sót ý cuối. Câu trả lời chi tiết có thể mất hơn một phút trên VPS ít CPU. Khi hỏi phần thưởng và thời gian chờ điểm danh, RAPTOR đọc cấu hình thật của server mà không tự nhận thưởng.
+
+
 **Qwen3 0.6B dùng CPU trên Linux x64**. Trong **Dashboard → Trò chuyện AI**, chọn **Trên VPS** rồi **Cài Qwen trên VPS**. Chỉ chủ ứng dụng Discord hoặc tài khoản được đặt làm `BOT_OWNER_ID` mới có nút cài cho toàn máy. Chờ báo sẵn sàng, bật AI Chat cho server và lưu. Có thể dùng `/ai status` để xem trạng thái và kênh. Mô hình nhỏ có thể trả lời sai, phù hợp hơn với các câu ngắn.
 
 - Cần `curl`, `tar`, môi trường chạy được bản Linux x64 của llama.cpp và khoảng 1 GB RAM khả dụng. RAPTOR tải một lần khoảng 547 MB từ bản phát hành llama.cpp b13372 và kho mô hình Ollama. Kiểm tra SHA-256 trước khi giải nén hoặc dùng lại. Không cần chạy dịch vụ Ollama hay mở cổng Internet.
-- Tiến trình riêng chỉ nghe trên loopback, dùng khóa tạm, một luồng tính toán, tối đa 100 token mỗi lượt, nhả mô hình khi rảnh 120 giây. Nếu bot chạy bằng root, Qwen chạy bằng UID/GID 65534 và dùng bộ nhớ đệm `/var/cache/bot-raptor-ai`. Tài khoản thường dùng `data/ai-local`.
+- Tiến trình riêng chỉ nghe trên loopback, dùng khóa tạm, một luồng tính toán, tối đa 320 token cho câu thường, 480 token cho yêu cầu giải thích và 128 token khi bạn yêu cầu ngắn gọn, nhả mô hình khi rảnh 120 giây. Nếu bot chạy bằng root, Qwen chạy bằng UID/GID 65534 và dùng bộ nhớ đệm `/var/cache/bot-raptor-ai`. Tài khoản thường dùng `data/ai-local`.
 - Thay cho nút cài, chạy `node scripts/setup-ai.cjs && systemctl restart bot-raptor.service` trong thư mục dự án bằng tài khoản chạy bot. Đặt `AI_LOCAL_AUTO=true` nếu muốn tự cài khi Discord đăng nhập và thiếu mô hình Ollama mặc định. Đặt `AI_LOCAL_AUTO=false` để chặn Qwen đi kèm. Lệnh tắt `AI_LOCAL_MODEL=off` luôn được ưu tiên.
 - `/health` chỉ cung cấp trạng thái chung. Với Qwen đi kèm, `ai.status=ready` xác nhận mô hình đã tạo được văn bản khi khởi động. `basic` là chỉ dùng tính năng cơ bản. Khi khởi động lỗi, kiểm tra nhật ký `journalctl -u bot-raptor.service -g ai-local -n 15 --no-pager`. Mỗi server vẫn tự bật hoặc tắt AI và chọn kênh.
 

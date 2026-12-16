@@ -62,7 +62,7 @@ test('Qwen stays private, starts once, waits for real content and leaves ready s
   assert.deepEqual(await two,await one);
   assert.equal(await inst.chat([{role:'user',content:'Test'}]),'Tokyo');
   assert.equal(calls.length,2);
-  assert.equal(calls[1].max_tokens,100);
+  assert.equal(calls[1].max_tokens,320);
   assert.doesNotMatch(JSON.stringify(inst.status()),/127\.0|51023|private|Tokyo/);
   child.kill();
   assert.equal(inst.status().ready,false);
@@ -100,7 +100,7 @@ test('Dashboard reads and messages never install a model, owner activation only 
     const status=()=>({phase:'ready',ready:true,model:'qwen3:0.6b',engine:'llama.cpp'});
     return {start:async()=>status(),status,chat:async turns=>{
       assert.equal(turns.length,4);
-      assert.ok(turns[0].content.length<1400);
+      assert.ok(turns[0].content.length<3300);
       assert.equal(turns.at(-1).content,'Lời nhắn mới nhất');
       return 'Tokyo';
     }};
@@ -144,4 +144,14 @@ test('Enabled Qwen starts once across reconnects, with useful feedback during st
   assert.match((await local.status()).note,/tải Qwen/);
   assert.match(local.fallback('Thủ đô Nhật Bản?',{}),/tải Qwen/);
   assert.match(local.fallback('Xin chào',{}),/Chào/);
+});
+
+test('Local replies keep a complete sentence and explain the cutoff only when the model hit its limit',()=>{
+  const {finish,plan,timeout}=require('../src/utils/aiResponse');
+  assert.equal(finish('Câu đầy đủ.','stop'),'Câu đầy đủ.');
+  const cut=finish('1. Học từ mới.\n2. Sau đó bạn nên','length');
+  assert.match(cut,/Học từ mới\.\n\n.*giới hạn/);
+  assert.doesNotMatch(cut,/Sau đó|2\./);
+  assert.equal(plan('vi sao bau troi xanh?').limit,480);
+  assert.ok(timeout(480)>timeout(320));
 });

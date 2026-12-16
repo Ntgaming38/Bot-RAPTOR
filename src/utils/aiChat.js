@@ -8,7 +8,7 @@ const DEFAULT_PERSONA = 'Bạn là RAPTOR, trợ lý AI thân thiện trong serv
 const HISTORY_TURNS = 20;          // số tin tối đa của một người trong một kênh
 const HISTORY_TTL_MS = 30 * 60_000; // quên ngữ cảnh sau 30 phút im lặng
 const USER_COOLDOWN_MS = 4_000;
-const MAX_INPUT_CHARS = 1000;
+const MAX_INPUT_CHARS = 2000;
 const MAX_OUTPUT_CHARS = 1900;
 
 const history = new Map();
@@ -263,23 +263,23 @@ async function buildActivityContext(guild) {
   }
 }
 
-async function buildServerContext(guild, userText) {
+async function buildServerContext(guild, userText, compact=false) {
   try {
     if (!guild || !guild.members || !guild.members.cache) return '';
     const members = [...guild.members.cache.values()];
-    if (!members.length) return '';
+
     const humans = members.filter((m) => !m.user?.bot);
     const bots = members.length - humans.length;
     const statusOf = (m) => m.presence?.status || 'offline';
     const onlineHumans = humans.filter((m) => statusOf(m) !== 'offline');
     const count = (s) => onlineHumans.filter((m) => statusOf(m) === s).length;
     const inVoice = members.filter((m) => m.voice?.channelId && visibleToEveryone(guild, guild.channels?.cache?.get(m.voice.channelId)));
-    const lines = [
+    const lines = members.length ? [
       `Server "${guild.name}": ${members.length} thành viên (${humans.length} người, ${bots} bot). `
       + `Đang online ${onlineHumans.length} người (online ${count('online')}, treo máy ${count('idle')}, bận ${count('dnd')}), `
       + `offline ${humans.length - onlineHumans.length} người. Đang trong kênh voice công khai: ${inVoice.length} người.`,
-    ];
-    if (wantsMemberList(userText)) {
+    ] : [];
+    if (members.length && wantsMemberList(userText)) {
       if (onlineHumans.length) {
         const names = onlineHumans.slice(0, MAX_LIST_NAMES)
           .map((m) => `${cleanName(m.displayName || m.user?.username)} (${STATUS_LABEL[statusOf(m)] || 'đang online'})`);
@@ -301,7 +301,7 @@ async function buildServerContext(guild, userText) {
     if (dir) lines.push(dir);
     if (wantsRules(userText)) {
       const rules = await getRulesContext(guild);
-      if (rules) lines.push(rules);
+      if (rules) lines.unshift(rules);
     }
     if (wantsStats(userText)) {
       const stats = await buildStatsContext(guild);
@@ -311,6 +311,7 @@ async function buildServerContext(guild, userText) {
       const act = await buildActivityContext(guild);
       if (act) lines.push(act);
     }
+    if(compact || !lines.length)return lines.join('\n');
     return '[DỮ LIỆU THẬT CỦA SERVER — lấy trực tiếp từ Discord ngay lúc này. Khi được hỏi về server '
       + '(ai đang online, bao nhiêu thành viên, ai trong voice, kênh nào dùng để làm gì, role nào, luật server, '
       + 'ai top level/coin, hoạt động gần đây...), '
@@ -433,18 +434,27 @@ async function serverAnswer(guild,text) {
     return await getRulesContext(guild) || 'Mình chưa tìm thấy kênh nội quy công khai.';
   if(/^(?:danh sach |xem |liet ke |cac )*(?:kenh|vai tro|role)(?: (?:cong khai|trong server|cua server))?[.?!]*$/.test(q))
     return buildDirectoryContext(guild) || 'Mình chưa tìm thấy kênh công khai.';
-  if(/(?:bao nhieu (?:nguoi|thanh vien)|so thanh vien|ai (?:dang )?(?:online|o (?:trong )?(?:voice|phong thoai)|trong voice))/.test(q)){
+  const total=/\b(?:bao nhieu (?:thanh vien|nguoi)|so thanh vien|tong so)\b(?! (?:dang |trong )?(?:online|voice|o voice|phong thoai))/.test(q);
+  const online=/\bonline\b/.test(q), voice=/\b(voice|phong thoai)\b/.test(q);
+  if((total || online || voice) && /\b(bao nhieu|so thanh vien|tong so|ai dang|ai trong|ai o|ai online|nhung ai)\b/.test(q)){
     const members=[...(guild.members?.cache?.values()||[])].filter(m=>!m.user?.bot);
-    if(/voice|phong thoai/.test(q)){
-      const names=members.filter(m=>m.voice?.channelId && visibleToEveryone(guild,guild.channels?.cache?.get(m.voice.channelId)))
-        .map(m=>cleanName(m.displayName||m.user.username));
-      return names.length?'Đang ở phòng thoại công khai có '+names.slice(0,25).join(', ')+'.':'Chưa thấy ai ở phòng thoại công khai.';
+    const parts=[];
+    if(total && guild.memberCount!=null)
+      parts.push(cleanName(guild.name)+' có '+guild.memberCount.toLocaleString('vi-VN')+' thành viên, tính cả bot.');
+    const showNames=/\b(ai|danh sach|liet ke)\b/.test(q);
+    function group(label,list,suffix=''){
+      const names=showNames?list.slice(0,15).map(m=>cleanName(m.displayName||m.user?.username)).join(', '):'';
+      return label+' có '+list.length+' người'+suffix+(names?' gồm '+names+(list.length>15?' và '+(list.length-15)+' người khác':''):'')+'.';
     }
-    if(/online/.test(q)){
-      const names=members.filter(m=>m.presence?.status && m.presence.status!=='offline').map(m=>cleanName(m.displayName||m.user.username));
-      return names.length?'Mình thấy '+names.length+' người đang online, gồm '+names.slice(0,25).join(', ')+'.':'Mình chưa thấy dữ liệu thành viên online.';
+    if(online){
+      const visible=members.filter(m=>m.presence?.status && m.presence.status!=='offline');
+      parts.push(visible.length?group('Hiện tại',visible,' đang online'):'Mình chưa thấy dữ liệu thành viên online.');
     }
-    if(guild.memberCount!=null) return cleanName(guild.name)+' có '+guild.memberCount.toLocaleString('vi-VN')+' thành viên, tính cả bot.';
+    if(voice){
+      const visible=members.filter(m=>m.voice?.channelId && visibleToEveryone(guild,guild.channels?.cache?.get(m.voice.channelId)));
+      parts.push(visible.length?group('Trong phòng thoại công khai',visible):'Chưa thấy ai ở phòng thoại công khai.');
+    }
+    if(parts.length)return parts.join('\n');
   }
   if(/hoat dong (?:server|gan day|hom nay)|server (?:co gi|hom nay)/.test(q))
     return await buildActivityContext(guild) || 'Mình chưa có thống kê hoạt động của server.';
@@ -457,8 +467,9 @@ async function maybeReply(message,st){
   const botId=message.client?.user?.id;
   const mentioned=message.mentions?.users?.has(botId);
   if(!botId || (!cfg.channelId && !mentioned))return false;
-  const text=String(message.content||'').replace(new RegExp('<@!?'+botId+'>','g'),'').trim().slice(0,MAX_INPUT_CHARS);
+  const text=String(message.content||'').replace(new RegExp('<@!?'+botId+'>','g'),'').trim();
   if(!text || text.startsWith('/'))return false;
+  if(text.length>MAX_INPUT_CHARS)return notifyUser(message,'Tin này dài hơn 2.000 ký tự. Bạn chia thành vài tin để mình đọc đủ các ý nhé.');
   const gid=message.guild.id,uid=message.author.id,channelId=message.channelId;
   const key=conversationKey(gid,channelId,uid);
   const speech=text.replace(/^raptor(?: ơi| oi)?[\s,!]+/i,'');
@@ -506,10 +517,11 @@ async function runReply(job){
     return !!live && !job.cancelled && live.memory===cfg.memory;
   };
   if(!await valid())return false;
-  const compact=cfg.provider==='local' && cfg.model==='qwen3:0.6b' && cfg.persona===DEFAULT_PERSONA;
+  const small=cfg.provider==='local' && cfg.model==='qwen3:0.6b';
+  const compact=small && cfg.persona===DEFAULT_PERSONA;
   const settings={...cfg,persona:local.persona(compact?{...cfg,persona:''}:cfg,profile)};
   const name=cleanName(message.member?.displayName || author.username || 'Bạn');
-  const userTurn={role:'user',content:name+': '+text};
+  const userTurn={role:'user',content:small?text:name+': '+text};
   const prior=cfg.memory ? getHistory(key) : [];
   const turns=[...prior,userTurn].slice(-10);
   const typing=async()=>{try{await message.channel?.sendTyping?.();}catch{}};
@@ -525,7 +537,7 @@ async function runReply(job){
           authorId:author.id,authorName:name,content:text,context});
         return true;
       }
-      const ctx=aboutServer(text)?(await buildServerContext(guild,text)).slice(0,3500):'';
+      const ctx=aboutServer(text)?(await buildServerContext(guild,text,small)).slice(0,3500):'';
       if(!await valid())return false;
       const useRemote=cfg.provider==='gemini' && keyConfigured();
       answer=sanitize(await callModel({...settings,provider:useRemote?'gemini':'local'},turns,ctx));

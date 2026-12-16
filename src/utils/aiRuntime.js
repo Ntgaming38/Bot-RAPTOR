@@ -1,5 +1,6 @@
 // Qwen chỉ chạy trên loopback. Mọi tệp thực thi và trọng số đều có kích thước và SHA-256 cố định.
 const fs = require('node:fs');
+const reply = require('./aiResponse');
 const fsp = fs.promises;
 const path = require('node:path');
 const os = require('node:os');
@@ -92,7 +93,7 @@ async function prepare(dir, progress) {
 function launch({bin, file}, key) {
   const child = spawn(path.join(bin,'llama-server'), [
     '--offline','--model',file,'--threads','1','--threads-batch','1','--threads-http','2','--parallel','1',
-    '--ctx-size','2048','--n-gpu-layers','0','--host','127.0.0.1','--port','0','--no-ui','--no-slots',
+    '--ctx-size',String(reply.contextSize),'--n-gpu-layers','0','--host','127.0.0.1','--port','0','--no-ui','--no-slots',
     '--no-warmup','--reasoning','off','--sleep-idle-seconds','120','--cache-ram','0',
     '--batch-size','256','--ubatch-size','128','--load-mode','none',
   ], {cwd:bin, stdio:['ignore','pipe','pipe'], ...(ROOT ? {uid:65534,gid:65534} : {}),
@@ -125,12 +126,13 @@ function listen(child) {
 }
 
 async function generate(url, key, messages, limit) {
-  const res = await fetch(url, {method:'POST', redirect:'error', signal:AbortSignal.timeout(45_000),
+  const res = await fetch(url, {method:'POST', redirect:'error', signal:AbortSignal.timeout(limit===12 ? 45_000 : reply.timeout(limit)),
     headers:{'Content-Type':'application/json', Authorization:'Bearer ' + key},
-    body:JSON.stringify({messages, stream:false, temperature:0.5, max_tokens:limit})});
+    body:JSON.stringify({messages, stream:false, temperature:0.35, max_tokens:limit})});
   if (!res.ok) throw Error('inference');
   const result = await res.json();
-  const answer = String(result?.choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?<\/think>/gi,'').trim();
+  const choice = result?.choices?.[0];
+  const answer = reply.finish(choice?.message?.content, choice?.finish_reason);
   if (!answer) throw Error('empty');
   return answer;
 }
@@ -189,11 +191,11 @@ function createRuntime({dir=CACHE, install=prepare, run=launch, report=()=>{}} =
     job = boot().then(status).finally(() => { job = null; });
     return job;
   }
-  async function chat(messages) {
+  async function chat(messages, limit=reply.normal) {
     if (!status().ready || !child) return '';
     const current = child;
     try {
-      return await generate(url, key, messages, 100);
+      return await generate(url, key, messages, limit);
     } catch (err) {
       if (child === current && (err.name === 'TimeoutError' || err.name === 'TypeError')) {
         failed(err.name === 'TimeoutError' ? 'timeout' : 'failed');
