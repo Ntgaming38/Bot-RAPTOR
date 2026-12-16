@@ -817,8 +817,7 @@ for(const placement of ['sticky','pin']) test(placement+' renews an old board on
   assert.equal(saved.round.nextAt,t0+69000);
   assert.equal(saved.history.length,1);
   assert.equal(saved.users['7'].balance,5100);
-  assert.equal(notices.length,1);
-  assert.match(notices[0].body.content,/Trúng \+100 xu/);
+  assert.equal(notices.length,0); // 1.0.44 bỏ tin riêng kết quả, xem trên bảng chung.
   await step(6000);
   const r=(await db.read('1')).round;
   assert.equal(r.id,2);
@@ -829,7 +828,7 @@ for(const placement of ['sticky','pin']) test(placement+' renews an old board on
     assert.equal(d.edited.at(-1).id,msg.id);
     expectCountdown(d.edited.at(-1).body.content,n);
   }
-  assert.equal(notices.length,1);
+  assert.equal(notices.length,0); // 1.0.44 bỏ tin riêng kết quả.
 });
 
 for(const [placement,age] of [['normal',36000000],['sticky',60000]]) test(placement+' keeps the same link for a fixed or recent message',async t=>{
@@ -857,7 +856,7 @@ test('failed pin keeps the original board, result and timer and deletes only the
   assert.match(d.edited.at(-1).body.content,/Tài thắng/);
   await step(6000);
   assert.equal((await db.read('1')).round.id,2);
-  assert.equal(notices.length,1);
+  assert.equal(notices.length,0); // 1.0.44 bỏ tin riêng kết quả.
 });
 
 test('a late replacement cannot overwrite the next round or remove its original board',async t=>{
@@ -867,7 +866,7 @@ test('a late replacement cannot overwrite the next round or remove its original 
   d.channel.send=async body=>{await gate.promise;return send(body);};
   t.mock.method(console,'warn',()=>{});
   await step(4000);
-  assert.equal(notices.length,1);
+  assert.equal(notices.length,0); // 1.0.44 bỏ tin riêng kết quả.
   await step(6000);
   const next=(await db.read('1')).round;
   assert.equal(next.id,2);

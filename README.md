@@ -2,7 +2,7 @@
 
 Bot hoàn chỉnh, chạy 24/24, lệnh slash `/`, dễ thêm chức năng mới.
 
-## RAPTOR 1.0.44 · Bảng Tài Xỉu
+## RAPTOR 1.0.45 · Sửa kiểm thử đổi bảng Tài Xỉu
 
 Hai bên bảng hiện **TÀI** màu xanh ngọc và **XỈU** màu đỏ son. Bấm **Luật** trên Discord hoặc **Luật chơi** trên bàn web để xem khoảng điểm. Trên bảng chung, vòng vàng đánh dấu kết quả mới nhất, ở cuối hàng lịch sử bên phải.
 

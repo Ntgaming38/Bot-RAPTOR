@@ -4,6 +4,12 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.45 — 2026-12-16 · Sửa kiểm thử đổi bảng Tài Xỉu
+
+- 1.0.44 bỏ tin riêng kết quả nhưng 4 kiểm thử đổi bảng (1.0.41) vẫn chờ DM `notices.length === 1`, làm `npm test` rớt 4/169 (đổi bảng sticky/pin, ghim lỗi, thay bảng muộn). Bản đổi bảng vẫn chạy đúng — chỉ khẳng định kiểm thử là cũ.
+- Sửa 4 kiểm thử đó về `notices.length === 0`, bỏ khẳng định nội dung DM "Trúng +100 xu". Không đổi code chạy.
+- Kiểm tra bằng `npm test`: 169/169 xanh.
+
 ## 1.0.44 — 2026-12-16 · Bỏ thông báo riêng kết quả Tài Xỉu
 
 - Không gửi DM hoặc phản hồi riêng tự động khi thắng, thua hoặc hoàn xu; bỏ hẹn gửi và xóa tin kết quả. Bảng chung vẫn công bố kết quả; số dư và lịch sử vẫn cập nhật như trước.
