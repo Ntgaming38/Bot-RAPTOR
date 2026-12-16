@@ -11,10 +11,9 @@ const {service,createService,checkChannel}=require('../src/casino/service');
 const ui=require('../src/casino/interactions');
 const routes=require('../src/dashboard/casino');
 const t0=Date.parse('2026-12-15T00:00:00+07:00'),day=game.periods(t0).day;
-function expectDeadline(content,endAt,left) {
-  const until=Math.ceil(endAt/1000);
-  assert.equal(content.split('\n')[1],'## ⏱️ Còn '+left+' giây · Khóa lúc <t:'+until+':T>');
-  assert.doesNotMatch(content,/<t:\d+:R>|Khi cập nhật còn|🔴/);
+function expectCountdown(content,left) {
+  assert.equal(content.split('\n')[1],'## ⏱️ Còn '+left+' giây');
+  assert.doesNotMatch(content,/<t:\d+:[RT]>|Khóa lúc|Khi cập nhật còn|🔴/);
 }
 function json(t) {
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'raptor-xu-'));
@@ -289,7 +288,7 @@ test('Discord board keeps balances private, supports all in and custom modal',as
   const common=await board.payload(s);
   assert.doesNotMatch(common.content,/15.861/);
   assert.deepEqual(common.components.slice(1).map(row=>row.toJSON().components.map(b=>b.label)),
-    [['Tài','Xỉu','Ví của tôi','Lịch sử'],['Chữ lớn','Thống kê','Top','Luật']]);
+    [['Tài','Xỉu','Ví của tôi','Lịch sử'],['Điểm Danh','Thống kê','Top','Luật']]);
   assert.deepEqual(common.components[1].toJSON().components.slice(0,2).map(b=>b.style),[3,4]);
   const options=common.components[0].toJSON().components[0].options;
   assert.deepEqual(options.slice(-2).map(o=>o.value),['custom','all']);
@@ -442,6 +441,39 @@ test('claim command and wallet button share the same blocking timer and keep rep
   assert.equal((await db.read('1')).users[7].balance,5100);
 });
 
+test('public green check-in works in all phases and shares the private 30-minute cooldown with /diemdanh',async t=>{
+  const db=json(t)(),command=require('../src/commands/fun/diemdanh');
+  let now=t0;
+  t.mock.method(Date,'now',()=>now);
+  t.mock.method(store,'update',db.update);
+  t.mock.method(require('../src/utils/quests'),'listFor',async()=>[]);
+  t.mock.method(require('../src/casino/art'),'render',async()=>Buffer.from('sample'));
+  const s=await db.update('1',state=>game.next(state,'2','3',now));
+  const i={guildId:'1',user:{id:'7'},message:{id:'3'},
+    deferReply:async b=>assert.equal(b.flags,MessageFlags.Ephemeral),editReply:async b=>b};
+  for(const phase of ['open','rolling','result']) {
+    const b=await board.payload(s,now,'1');
+    const buttons=b.components.at(-1).toJSON().components;
+    assert.deepEqual(buttons.map(x=>x.label),['Điểm Danh','Thống kê','Top','Luật']);
+    assert.equal(buttons[0].custom_id,'coin:daily');
+    assert.equal(buttons[0].style,3);
+    if(phase==='open') {
+      i.customId=buttons[0].custom_id;
+      const receipt=await ui.handle(i);
+      assert.match(receipt.embeds[0].description,/\+100 xu.*5\.100 xu/s);
+      assert.doesNotMatch(b.content,/5\.100 xu/);
+      assert.match((await command.execute(i)).content,/điểm danh lại/);
+    }
+    now=phase==='open'?s.round.endAt:s.round.revealAt;
+    game.advance(s,now,()=>3);
+  }
+  now=t0+30*60*1000-1;
+  assert.match((await ui.handle(i)).content,/điểm danh lại/);
+  now++;
+  assert.match((await ui.handle(i)).embeds[0].description,/5\.200 xu/);
+  assert.equal((await db.read('1')).users[7].balance,5200);
+});
+
 test('wide attachment and text mode show live totals, hide other wallets and clear old embeds',async t=>{
   const s=game.initial(),r=game.next(s,'2','3',t0);
   s.history=[{result:'tai'},{result:'xiu'}];
@@ -456,13 +488,13 @@ test('wide attachment and text mode show live totals, hide other wallets and cle
   assert.match(common.content,/Tài · 1\.234 xu/);
   assert.match(common.content,/Xỉu · 2\.000 xu/);
   assert.doesNotMatch(common.content,/3\.766 xu/);
-  expectDeadline(common.content,r.endAt,58);
+  expectCountdown(common.content,58);
   assert.match(common.files[0].description,/Đang nhận lựa chọn/);
-  assert.doesNotMatch(common.files[0].description,/<t:/);
+  assert.doesNotMatch(common.files[0].description,/<t:|Còn \d+ giây|Khóa lúc/);
   const changed=structuredClone(s);
   game.choose(changed,changed.round,'9','tai',100,t0+2000);
   const later=await board.payload(changed,t0+57000,'1');
-  expectDeadline(later.content,r.endAt,2);
+  expectCountdown(later.content,2);
   assert.match(later.content,/Tài · 1\.334 xu/);
   assert.ok(common.files[0].attachment.equals(later.files[0].attachment));
   t.mock.method(store,'read',async()=>s);
@@ -619,7 +651,7 @@ test('Discord and web use the same 59-second deadline, including the last millis
   assert.equal(r.endAt,view.endAt);
   for(let n=0;n<59;n++) {
     const text=board.caption(s,t0+n*1000);
-    expectDeadline(text,r.endAt,59-n);
+    expectCountdown(text,59-n);
     assert.equal(text,board.caption(s,t0+n*1000+999));
   }
   game.choose(s,r,'7','tai',50,view.endAt-1);
@@ -705,10 +737,10 @@ test('upgrade an idle board, close a stale popup, keep recent results private, n
   assert.deepEqual(s.users['7'],latest);
   assert.equal(s.history.length,1);
 });
-function expectText(body,endAt,left) {
+function expectText(body,left) {
   assert.deepEqual(Object.keys(body).sort(),['allowedMentions','content']);
   assert.deepEqual(body.allowedMentions,{parse:[]});
-  expectDeadline(body.content,endAt,left);
+  expectCountdown(body.content,left);
 }
 
 test('idle board counts 59 to 1 using one GIF, text-only edits and zero database polling',async t=>{
@@ -717,12 +749,12 @@ test('idle board counts 59 to 1 using one GIF, text-only edits and zero database
   const reads=t.mock.method(db,'read',db.read);
   assert.equal(ref.endAt,t0+59000);
   assert.equal(d.sent.length,1);
-  expectDeadline(d.sent[0].body.content,ref.endAt,59);
+  expectCountdown(d.sent[0].body.content,59);
   for(let n=1;n<59;n++) {
     await step(1000);
     assert.equal(d.edited.length,n);
     assert.equal(d.edited.at(-1).id,ref.messageId);
-    expectText(d.edited.at(-1).body,ref.endAt,59-n);
+    expectText(d.edited.at(-1).body,59-n);
   }
   await step(999);
   assert.equal(writes.mock.callCount(),0);
@@ -741,7 +773,7 @@ test('idle board counts 59 to 1 using one GIF, text-only edits and zero database
   assert.equal(d.edited.at(-1).body.files[0].name,'raptor.webp');
   await step(6000);
   assert.equal(d.edited.length,61);
-  expectDeadline(d.edited.at(-1).body.content,t0+69000+59000,59);
+  expectCountdown(d.edited.at(-1).body.content,59);
   assert.equal(d.sent.length,1);
 });
 
@@ -794,7 +826,7 @@ for(const placement of ['sticky','pin']) test(placement+' renews an old board on
   for(let n=59;n>0;n--) {
     if(n<59) await step(1000);
     assert.equal(d.edited.at(-1).id,msg.id);
-    expectDeadline(d.edited.at(-1).body.content,r.endAt,n);
+    expectCountdown(d.edited.at(-1).body.content,n);
   }
   assert.equal(notices.length,1);
 });
@@ -845,7 +877,7 @@ test('a late replacement cannot overwrite the next round or remove its original 
   assert.equal(d.sent.length,2);
   assert.ok(!d.sent[1].pinned);
   assert.deepEqual(d.deleted,[d.sent[1].id]);
-  expectText(d.edited.at(-1).body,next.endAt,58);
+  expectText(d.edited.at(-1).body,58);
 });
 
 test('stats privately report missing public seconds to managers only, independently of wallet ticks',async t=>{
@@ -858,7 +890,7 @@ test('stats privately report missing public seconds to managers only, independen
   const wallet=view('7');
   await ui.handle(wallet.i);
   for(let n=1;n<=59;n++) await step(1000);
-  expectDeadline(wallet.list[37].content,ref.endAt,22);
+  expectCountdown(wallet.list[37].content,22);
   const admin=view('7','stats');
   admin.i.memberPermissions.has=flag=>flag===P.ManageGuild;
   await ui.handle(admin.i);
@@ -888,7 +920,7 @@ test('slow render, sending and pinning share one published and persisted deadlin
   };
   const {round,config}=await svc.configure(d.guild,{...game.defaults,channelId:'2',placement:'pin'});
   assert.equal(round.endAt,t0+325+59000);
-  expectDeadline(d.sent[0].body.content,round.endAt,59);
+  expectCountdown(d.sent[0].body.content,59);
   assert.equal((await db.read('1')).round.endAt,round.endAt);
   await svc.configure(d.guild,{...config,enabled:false});
   now+=60000;t.mock.timers.tick(60000);
@@ -906,15 +938,15 @@ test('simultaneous bets update just the text, then lock, reveal and settle on ti
   await step(0);
   assert.equal(d.edited.length,1);
   const combined=d.edited[0].body;
-  expectText(combined,ref.endAt,59);
+  expectText(combined,59);
   assert.match(combined.content,/Tài · 350 xu/);
   assert.match(combined.content,/Xỉu · 500 xu/);
   await svc.tick('1');
   assert.equal(d.edited.length,1);
   await step(1000);
-  expectText(d.edited.at(-1).body,ref.endAt,58);
+  expectText(d.edited.at(-1).body,58);
   await step(57999);
-  expectText(d.edited.at(-1).body,ref.endAt,1);
+  expectText(d.edited.at(-1).body,1);
   const count=d.edited.length;
   assert.equal(render.mock.callCount(),1);
   const bet=await db.update('1',s=>game.choose(s,ref,'10','tai',50,Date.now()));
@@ -941,7 +973,7 @@ test('simultaneous bets update just the text, then lock, reveal and settle on ti
   await step(1);
   assert.equal(d.edited.length,count+3);
   assert.match(d.edited.at(-1).body.content,/Phiên #2/);
-  expectDeadline(d.edited.at(-1).body.content,t0+69000+59000,59);
+  expectCountdown(d.edited.at(-1).body.content,59);
 });
 
 test('ten fast bets across two seconds share ticks, including those on a boundary',async t=>{
@@ -954,7 +986,7 @@ test('ten fast bets across two seconds share ticks, including those on a boundar
   }
   assert.equal(Date.now(),t0+2000);
   assert.equal(d.edited.length,3);
-  for(const [i,{body}] of d.edited.entries()) expectText(body,ref.endAt,59-i);
+  for(const [i,{body}] of d.edited.entries()) expectText(body,59-i);
   assert.equal(render.mock.callCount(),1);
   assert.match(d.edited.at(-1).body.content,/Tài · 500 xu\*\* · 5 người/);
   assert.match(d.edited.at(-1).body.content,/Xỉu · 500 xu\*\* · 5 người/);
@@ -986,10 +1018,10 @@ test('ten bets in two seconds during a pending edit produce a single follow-up w
   const last=d.edited[1].body;
   assert.match(last.content,/Tài · 500 xu\*\* · 5 người/);
   assert.match(last.content,/Xỉu · 500 xu\*\* · 5 người/);
-  expectText(last,ref.endAt,57);
+  expectText(last,57);
   assert.equal((await db.read('1')).round.endAt,ref.endAt);
   await step(56999);
-  expectText(d.edited.at(-1).body,ref.endAt,1);
+  expectText(d.edited.at(-1).body,1);
   await step(1);
   assert.match(d.edited.at(-1).body.content,/Đã khóa/);
 });
@@ -1006,17 +1038,17 @@ test('429 drops a single tick, never logs request data and never retries a stale
     return edit(id,body);
   };
   await step(1000);
-  expectText(calls[0],ref.endAt,58);
+  expectText(calls[0],58);
   await step(999);
   assert.equal(calls.length,1);
   assert.equal(d.edited.length,0);
   await step(1);
-  expectText(d.edited[0].body,ref.endAt,57);
+  expectText(d.edited[0].body,57);
   await step(1000);
   await step(1000);
   assert.equal(calls.length,4);
   assert.equal(d.edited.length,2);
-  expectText(d.edited[1].body,ref.endAt,55);
+  expectText(d.edited[1].body,55);
   assert.equal(warn.mock.callCount(),1);
   assert.match(warn.mock.calls[0].arguments[0],/429/);
   assert.doesNotMatch(warn.mock.calls[0].arguments[0],/private-webhook/);
@@ -1030,7 +1062,7 @@ test('a timer firing one millisecond early never repeats the opening second',asy
   assert.equal(d.edited.length,0);
   await step(1);
   assert.equal(d.edited.length,1);
-  expectText(d.edited[0].body,ref.endAt,58);
+  expectText(d.edited[0].body,58);
 });
 
 test('a short local REST wait on the main board keeps 23, 22, 21 in sync with the private board',async t=>{
@@ -1136,7 +1168,7 @@ test('a late Discord reply skips missed boundaries and never queues or overlaps 
     if(d.edited.length===1) await new Promise(resolve=>{release=resolve;});
   };
   await step(1000);
-  expectText(d.edited[0].body,ref.endAt,58);
+  expectText(d.edited[0].body,58);
   await step(2250);
   assert.equal(d.edited.length,1);
   release();
@@ -1145,7 +1177,7 @@ test('a late Discord reply skips missed boundaries and never queues or overlaps 
   assert.equal(d.edited.length,1);
   await step(1);
   assert.equal(d.edited.length,2);
-  expectText(d.edited[1].body,ref.endAt,55);
+  expectText(d.edited[1].body,55);
   assert.equal(render.mock.callCount(),1);
 });
 
@@ -1161,15 +1193,15 @@ test('a 1100 ms public edit still displays the next second, without blocking the
   };
   await step(1000);
   await step(1000);
-  expectText(wallet.list.at(-1),ref.endAt,57);
+  expectText(wallet.list.at(-1),57);
   assert.equal(d.edited.length,1);
   await step(100);
   release();
   await step(0);
-  expectText(d.edited.at(-1).body,ref.endAt,57);
+  expectText(d.edited.at(-1).body,57);
   await step(900);
   assert.equal(d.edited.length,3);
-  expectText(d.edited.at(-1).body,ref.endAt,56);
+  expectText(d.edited.at(-1).body,56);
   assert.equal(wallet.list.length,4);
 });
 
@@ -1186,7 +1218,7 @@ test('private panels and settlement continue while the public edit is stuck',asy
   };
   for(let n=1;n<59;n++) {
     await step(1000);
-    expectText(panel.list.at(-1),ref.endAt,59-n);
+    expectText(panel.list.at(-1),59-n);
     assert.equal(d.edited.length,1);
   }
   assert.equal(render.mock.callCount(),1);
@@ -1214,7 +1246,7 @@ test('restart reuses the stored endAt and stops editing deleted messages without
     await new Promise(resolve=>setImmediate(resolve));
   };
   await step(0);
-  expectDeadline(d.edited[0].body.content,round.endAt,46);
+  expectCountdown(d.edited[0].body.content,46);
   let attempts=0;
   d.channel.messages.edit=async()=>{attempts++;throw Object.assign(new Error('gone'),{code:10008});};
   for(const uid of ['7','8']) {
@@ -1588,7 +1620,7 @@ test('dashboard preview shows the opening countdown on rolling without posting a
   for(const mode of ['personal','large']) {
     phase.value=mode;
     phase.dispatchEvent(new window.Event('input',{bubbles:true}));
-    assert.match(window.document.getElementById('tx-hint').textContent,/⏱️ Còn 59 giây · Khóa lúc .*Ví của bạn/s);
+    assert.match(window.document.getElementById('tx-hint').textContent,/⏱️ Còn 59 giây\n.*Ví của bạn/s);
   }
 });
 
@@ -1754,7 +1786,7 @@ test('public table starts before music and recovers a missing channel on the nex
   const svc=createService({store:db,now:()=>t0,render:async()=>({})});
   t.mock.timers.enable({apis:['setTimeout']});
   const ref=await svc.open(d.guild,d.channel,true);
-  expectDeadline(d.sent[0].body.content,ref.endAt,59);
+  expectCountdown(d.sent[0].body.content,59);
   d.guild.channels.cache.clear();
   d.guild.channels.fetch=async id=>{
     assert.equal(id,'2');
@@ -1766,7 +1798,7 @@ test('public table starts before music and recovers a missing channel on the nex
   t.mock.timers.tick(0);
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(d.edited.length,1);
-  expectDeadline(d.edited[0].body.content,ref.endAt,59);
+  expectCountdown(d.edited[0].body.content,59);
   assert.match(d.edited[0].body.content,/Xỉu · 200 xu/);
   assert.equal((await db.read('1')).round.endAt,ref.endAt);
   assert.equal(d.sent.length,1);
@@ -1820,10 +1852,10 @@ test('wallet, large text and /casino tick together with only text and keep the o
     if(n!==50) await step(n===49?750:1000);
     for(const {list} of [wallet,large,slash]) {
       assert.equal(list.length,51-n);
-      if(n===50) expectDeadline(list[0].content,ref.endAt,n);
-      else expectText(list.at(-1),ref.endAt,n);
+      if(n===50) expectCountdown(list[0].content,n);
+      else expectText(list.at(-1),n);
     }
-    expectText(d.edited.at(-1).body,ref.endAt,n);
+    expectText(d.edited.at(-1).body,n);
     assert.equal(render.mock.callCount(),3);
   }
   assert.equal(reads.mock.callCount(),0);
@@ -1840,7 +1872,7 @@ test('wallet, large text and /casino tick together with only text and keep the o
   await step(1000);
   for(const {list} of [wallet,large,slash]) {
     assert.equal(list.length,54);
-    expectText(list.at(-1),t0+69000+59000,58);
+    expectText(list.at(-1),58);
   }
   assert.ok(d.edited.every(({body})=>!/Ví của bạn|800 xu/.test(body.content)));
 });
@@ -1855,7 +1887,7 @@ test('refresh and modal reuse the deadline, keep balances private and retire sup
   await step(1000);
   assert.equal(list.length,2);
   assert.equal(large.list.length,2);
-  expectText(large.list.at(-1),ref.endAt,57);
+  expectText(large.list.at(-1),57);
   const invalid=view('8');
   invalid.reply.id=ref.messageId;
   await ui.handle(invalid.i);
@@ -1870,8 +1902,8 @@ test('refresh and modal reuse the deadline, keep balances private and retire sup
   assert.equal(large.list.length,2);
   assert.equal(modal.list.length,2);
   assert.equal(modal.list[0].files,undefined);
-  expectDeadline(modal.list[0].content,ref.endAt,57);
-  expectText(modal.list.at(-1),ref.endAt,56);
+  expectCountdown(modal.list[0].content,57);
+  expectText(modal.list.at(-1),56);
   assert.match(modal.list[0].content,/Ví của bạn · 4\.500 xu.*Đã chọn/s);
   assert.doesNotMatch(d.edited.at(-1).body.content,/4\.500/);
   assert.equal(invalid.list.length,1);
@@ -1894,7 +1926,7 @@ test('wallet refresh and stake confirmation keep the same GIF and only change pe
   assert.equal(list.at(-1).components.length,2);
   await step(0);
   await step(1000);
-  expectText(list.at(-1),ref.endAt,58);
+  expectText(list.at(-1),58);
   assert.match(list.at(-1).content,/Ví của bạn · 4\.500 xu.*Đã chọn/s);
   assert.doesNotMatch(d.edited.at(-1).body.content,/4\.500/);
   assert.equal(render.mock.callCount(),2);
@@ -1930,7 +1962,7 @@ test('slow or closed private panels cannot stall public totals or replay interme
   await bet('13');
   assert.equal(slow.list.length,3);
   assert.match(other.list.at(-1).content,/Tài · 400 xu/);
-  expectText(other.list.at(-1),ref.endAt,54);
+  expectText(other.list.at(-1),54);
 });
 
 test('private watching ends on a result, can be renewed, and stops on shutdown',async t=>{
@@ -1951,7 +1983,7 @@ test('private watching ends on a result, can be renewed, and stops on shutdown',
   await ui.handle({...i,message:reply,customId:'tx:4:large:100'});
   await step(1000);
   assert.match(list.at(-1).content,/Phiên #5/);
-  expectText(list.at(-1),t0+4*69000+59000,57);
+  expectText(list.at(-1),57);
   await svc.configure(d.guild,{...game.defaults,channelId:'2',enabled:false});
   assert.deepEqual(list.at(-1).components,[]);
   assert.match(list.at(-1).content,/Bảng đã đóng/);

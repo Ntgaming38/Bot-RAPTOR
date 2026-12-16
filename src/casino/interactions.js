@@ -6,7 +6,7 @@ const game=require('./game');
 const results=require('./results');
 const {view:historyView}=require('./history');
 const {check,coins}=game;
-const {row,button}=require('./board');
+const {row,button,dailyButton}=require('./board');
 const {personal}=require('./panels');
 const prizes=require('./prizes');
 const quests=require('../utils/quests');
@@ -35,7 +35,7 @@ function walletView(s,uid,list,now,notice='') {
   ];
   return {embeds:[{color:0x9865ff,title:'🪙 Ví xu • RAPTOR',description:lines.filter(Boolean).join('\n'),
     footer:{text:'Đặt lại lượt chơi và nhiệm vụ lúc 00:00 giờ Việt Nam • Xu ảo, không quy đổi'}}],
-    components:[row(button('coin:daily','Điểm danh',1),button('coin:earn','Kiếm xu',3))]};
+    components:[row(dailyButton(),button('coin:earn','Kiếm xu',3))]};
 }
 async function wallet(i,action) {
   const gid=i.guildId,uid=i.user.id;

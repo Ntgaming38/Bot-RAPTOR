@@ -1,7 +1,7 @@
 const {durations}=require('../casino/game');
 
 const html=`<section id="p-casino" class="card" style="display:none">
-<h2>Tài Xỉu · Tokyo Neon</h2>
+<h2>Tài Xỉu</h2>
 <p class="mut" id="tx-status" role="status"></p>
 <fieldset id="tx-settings" disabled>
 <div class="grid">
@@ -19,7 +19,7 @@ const html=`<section id="p-casino" class="card" style="display:none">
 <div id="tx-keys"></div></div>
 <div><h3>Xem trước trong Discord</h3>
 <label for="tx-phase">Trạng thái mẫu</label><select id="tx-phase"><option value="waiting">Chưa có người chọn</option><option value="open">Đang chọn</option><option value="rolling">Lắc xúc xắc</option><option value="result">Kết quả</option><option value="personal">Bảng cá nhân</option><option value="large">Chữ lớn</option></select>
-<p class="mut">Bảng mẫu. Khi chọn cửa, bot cập nhật số giây và tổng xu trong phần chữ, giữ nguyên ảnh. Nếu Discord chậm, hãy xem giờ khóa hoặc Mở bàn lớn. Bảng riêng theo dõi tối đa 5 phút, bấm Làm mới để tiếp tục. Sau 4 giây lắc và 6 giây hiện kết quả, bot tự mở phiên tiếp theo kể cả khi chưa có người chọn.</p>
+<p class="mut">Bảng mẫu. Khi chọn cửa, bot cập nhật số giây và tổng xu trong phần chữ, giữ nguyên ảnh. Bấm Điểm Danh để nhận xu mỗi 30 phút, dùng chung thời gian chờ với /diemdanh. Bảng riêng theo dõi tối đa 5 phút, bấm Làm mới để tiếp tục. Sau 4 giây lắc và 6 giây hiện kết quả, bot tự mở phiên tiếp theo kể cả khi chưa có người chọn.</p>
 <p><b>Ví ban đầu · 5.000 xu</b></p><p id="tx-income" class="mut"></p>
 <p class="mut">/casino mở bảng cá nhân. /coin nhận thưởng từ 20 tin nhắn và 15 phút voice có bật XP thoại. Xu chỉ dùng trong server.</p>
 <button id="tx-save">Lưu và đăng bảng</button>
@@ -49,7 +49,7 @@ function mount($,G,api,toast) {
     if(!large && el('image').getAttribute('src')!==url) el('image').src=url;
     const waiting=phase==='waiting',rolling=phase==='rolling',result=phase==='result';
     const hint=rolling?'Đã khóa lựa chọn · Đang lắc xúc xắc…\n🎲 Mở bát sau 4 giây':result?'3 + 5 + 4 = 12 · Tài thắng':
-      '⏱️ Còn '+num('seconds')+' giây · Khóa lúc 19:03:01';
+      '⏱️ Còn '+num('seconds')+' giây';
     el('hint').classList.toggle('tx-big',large);
     el('hint').textContent=[hint,waiting?'Tài · 0 xu · 0 người':'Tài · 700 xu · 2 người',
       waiting?'Xỉu · 0 xu · 0 người':'Xỉu · 1.000 xu · 1 người',
@@ -57,8 +57,8 @@ function mount($,G,api,toast) {
       priv?'Ví của bạn · 5.000 xu\n'+num('plays')+' lượt còn lại · Chỉ bạn nhìn thấy':
         (waiting||phase==='open'?'Chọn cửa hoặc số xu, rồi xác nhận trong cửa sổ bật lên.':'')].filter(Boolean).join('\n');
     const links=el('domain').hidden?['Mở bàn lớn ↗']:[];
-    const rows=priv?[[large?'Xem ảnh':'Chữ lớn','Làm mới','Lịch sử'],[...links,'Ví & nhiệm vụ','Điểm danh']]:
-      [[...(result||rolling?[]:['Tài','Xỉu']),'Ví của tôi','Lịch sử'],[...links,'Chữ lớn','Thống kê','Top','Luật']];
+    const rows=priv?[[large?'Xem ảnh':'Chữ lớn','Làm mới','Lịch sử'],[...links,'Ví & nhiệm vụ','Điểm Danh']]:
+      [[...(result||rolling?[]:['Tài','Xỉu']),'Ví của tôi','Lịch sử'],[...links,'Điểm Danh','Thống kê','Top','Luật']];
     if(!result&&!rolling) rows.unshift(['Chọn số xu hoặc Tất tay ▾']);
     el('keys').replaceChildren(...rows.map(keys=>{
       const line=document.createElement('div');
@@ -66,7 +66,7 @@ function mount($,G,api,toast) {
         const span=document.createElement('span');
         span.textContent=k;
         if(k.endsWith('▾')) span.className='tx-select';
-        if(k==='Tài') span.className='tx-green';
+        if(k==='Tài'||k==='Điểm Danh') span.className='tx-green';
         if(k==='Xỉu') span.className='tx-red';
         line.append(span);
       }

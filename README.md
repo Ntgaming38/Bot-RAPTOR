@@ -2,7 +2,7 @@
 
 Bot hoàn chỉnh, chạy 24/24, lệnh slash `/`, dễ thêm chức năng mới.
 
-## RAPTOR 1.0.42 · Bảng Tài Xỉu
+## RAPTOR 1.0.43 · Bảng Tài Xỉu
 
 Hai bên bảng hiện **TÀI** màu xanh ngọc và **XỈU** màu đỏ son. Bấm **Luật** trên Discord hoặc **Luật chơi** trên bàn web để xem khoảng điểm. Trên bảng chung, vòng vàng đánh dấu kết quả mới nhất, ở cuối hàng lịch sử bên phải.
 
@@ -10,13 +10,13 @@ Bát sứ úp trên đĩa lắc nhẹ khi nhận cược, tăng tốc trong 4 gi
 
 ![Bát úp trên đĩa khi khóa lựa chọn](docs/taixiu-lac.gif)
 
-**Bảng chung và bảng riêng trên Discord** hiển thị số giây còn lại và giờ khóa theo múi giờ của bạn. Trong 59 giây chọn cửa, bot cập nhật số giây, tổng xu và số người qua phần chữ. Ảnh giữ nguyên để tránh nhấp nháy. Nếu Discord phản hồi chậm hoặc giới hạn tốc độ, bot bỏ qua số đã trễ. Giờ khóa vẫn giữ nguyên. Bấm **Mở bàn lớn** để theo dõi đồng hồ trên web trong cả lúc chọn cửa và 4 giây lắc.
+**Bảng chung và bảng riêng trên Discord** hiển thị số giây còn lại. Trong 59 giây chọn cửa, bot cập nhật số giây, tổng xu và số người qua phần chữ. Ảnh giữ nguyên để tránh nhấp nháy. Nếu Discord phản hồi chậm hoặc giới hạn tốc độ, bot bỏ qua số đã trễ. Giờ khóa vẫn giữ nguyên. Bấm **Mở bàn lớn** để theo dõi đồng hồ trên web trong cả lúc chọn cửa và 4 giây lắc.
 
 Ở chế độ **Bám cuối kênh** và **Ghim tin nhắn**, nếu bảng sẽ tròn một giờ trước khi phiên kế tiếp mở bát, bot đăng bảng mới lúc hiện kết quả và dọn bảng cũ. Link đến tin nhắn thay đổi. Muốn giữ link cố định, chọn **Giữ nguyên vị trí**. Discord có thể giới hạn việc sửa tin cũ (mã 30046).
 
 Quản trị viên có quyền **Quản lý máy chủ** có thể bấm **Thống kê** sau khi khóa lựa chọn để xem số mốc Discord đã xác nhận, các giây bị thiếu, độ trễ và lỗi giới hạn. Nếu bot vừa khởi động lại hoặc vừa chuyển bảng, số liệu chỉ tính từ lúc bắt đầu theo dõi tin hiện tại. Discord xác nhận đã nhận bản sửa không đảm bảo mọi thiết bị đã hiển thị kịp.
 
-Bấm **Tài**, **Xỉu** hoặc chọn mức xu rồi nhấn **Gửi** để xác nhận trước khi hết giờ. Dùng `/casino`, **Ví của tôi** hoặc **Chữ lớn** để mở bảng riêng. Chỉ bạn thấy số dư của mình.
+Bấm **Tài**, **Xỉu** hoặc chọn mức xu rồi nhấn **Gửi** để xác nhận trước khi hết giờ. Bấm **Điểm Danh** màu xanh lá để nhận xu mỗi 30 phút, dùng chung thời gian chờ với `/diemdanh`. Dùng `/casino` hoặc **Ví của tôi** để mở bảng riêng, nơi bạn có thể chọn **Chữ lớn**. Chỉ bạn thấy số dư của mình.
 
 Bảng riêng mới nhất của bạn trong mỗi server đếm cùng nhịp với bảng chung. Bảng theo dõi tối đa 5 phút và dừng sau khi hiện kết quả. Bấm **Làm mới** hoặc mở lại **Ví của tôi** để tiếp tục. Sau khi bot khởi động lại, hãy mở lại bảng riêng. Bảng chung tự khôi phục.
 

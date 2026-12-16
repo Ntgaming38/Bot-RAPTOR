@@ -4,6 +4,12 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.43 — 2026-12-16 · Điểm danh ngay trên bảng Tài Xỉu
+
+- Bảng chung, bảng riêng và bản xem trước chỉ hiển thị số giây còn lại khi chọn cửa. Bot vẫn khóa theo mốc đã lưu, giữ nguyên nhịp lắc và trả kết quả.
+- Nút Điểm Danh màu xanh lá thay Chữ lớn trên bảng chung. Nút dùng chung ví và thời gian chờ 30 phút với /diemdanh, chỉ người bấm thấy kết quả nhận xu. Chữ lớn vẫn có trong Ví của tôi.
+- Kiểm tra bằng node --check, npm test, mô phỏng đếm đủ 59 giây và thử điểm danh bằng nút lẫn lệnh ngay trước và đúng mốc 30 phút.
+
 ## 1.0.42 — 2026-12-16 · Bảng Tài Xỉu gọn hơn trên điện thoại
 
 - Hai bên ảnh chỉ hiện TÀI và XỈU. Bỏ khoảng điểm khỏi mặt bảng Discord, bản xem trước và nút chọn trên web. Người chơi vẫn xem được cách tính điểm trong Luật.
