@@ -47,7 +47,7 @@ function plaque(c,x,y,w,h) {
   c.arc(x,y+h,r,0,-Math.PI/2,true);c.lineTo(x,y+r);
   c.arc(x,y,r,Math.PI/2,0,true);c.closePath();
 }
-function card(c,x,side,stats) {
+function card(c,x,side,stats,currency) {
   const accent=colors[side];
   const paper=c.createLinearGradient(x-140,170,x+140,440);
   paper.addColorStop(0,'#e8bb7f');paper.addColorStop(.32,'#fff1ce');
@@ -61,7 +61,7 @@ function card(c,x,side,stats) {
   text(c,label[side].toUpperCase(),x,stats?242:284,stats?94:107,accent,249);
   trim(c,x,stats?301:361,87,'#904021');
   if(stats) {
-    text(c,coins(stats.total),x,344,46,ink,252);
+    text(c,coins(stats.total,currency),x,344,46,ink,252);
     text(c,stats.count+' người',x,397,39,ink,244);
   }
   c.restore();
@@ -89,10 +89,10 @@ function header(c,r) {
   capsule(c,976,81,244,60);
   text(c,status,976,79,34,cream,208);
 }
-function reveal(c,r) {
+function reveal(c,r,currency) {
   r.dice.forEach((n,i)=>face(c,n,464+136*i));
   text(c,r.dice.reduce((a,b)=>a+b,0)+' ĐIỂM',600,353,45,cream,365);
-  const status=r.result==='draw'?'BỘ BA · HOÀN XU':label[r.result].toUpperCase()+' THẮNG';
+  const status=r.result==='draw'?'BỘ BA · HOÀN '+currency.toUpperCase():label[r.result].toUpperCase()+' THẮNG';
   capsule(c,600,424,408,70,colors[r.result]);
   text(c,status,600,421,41,cream,367);
 }
@@ -100,7 +100,7 @@ function footer(c,s,balance) {
   if(balance!=null) {
     capsule(c,600,524,744,91);
     text(c,'Ví của bạn',392,524,40,cream,254);
-    text(c,coins(balance),743,524,51,'#ffda88',400);
+    text(c,coins(balance,s.config?.currency),743,524,51,'#ffda88',400);
     return;
   }
   capsule(c,600,524,684,91,'#350606');
@@ -133,11 +133,12 @@ async function render(s,now=Date.now(),balance) {
   const canvas=createCanvas(W,H),c=canvas.getContext('2d');
   c.drawImage(r.phase==='result'?cached.result:cached.play,0,0);
   header(c,r);
-  // Không đóng băng tổng xu vào GIF lúc đang nhận lựa chọn. Phần chữ cập nhật trực tiếp.
+  // Không đóng băng tổng Coin vào GIF lúc đang nhận lựa chọn. Phần chữ cập nhật trực tiếp.
   const totals=r.phase==='rolling'||r.phase==='result'?tally(r):null;
-  card(c,211,'tai',totals?.tai);
-  card(c,989,'xiu',totals?.xiu);
-  if(r.phase==='result') reveal(c,r);
+  const currency=s.config?.currency || 'Coin';
+  card(c,211,'tai',totals?.tai,currency);
+  card(c,989,'xiu',totals?.xiu,currency);
+  if(r.phase==='result') reveal(c,r,currency);
   footer(c,s,r.phase==='open'?null:balance);
   if(r.phase==='open'||r.phase==='rolling') return bowl.board(canvas,r.phase);
   return canvas.encode('webp',90);

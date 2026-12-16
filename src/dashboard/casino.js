@@ -81,9 +81,10 @@ function mount(app,guard,getClient) {
   }));
   app.post(path+'/prize',guard,protect,route(async(req,res,guild)=>{
     const member=await manager(req,guild),host=member.id;
-    check(member.permissions.has(P.Administrator),'Chỉ quản trị viên được phát xu.');
+    check(member.permissions.has(P.Administrator),'Chỉ quản trị viên được phát Coin.');
     const {type,amount,recipient,count,duration,channelId,requestId}=req.body;
-    check(Number.isInteger(amount) && amount>0 && amount<=prizes.maxPrize,'Số xu từ 1 đến 2.000.');
+    const label=(await store.read(guild.id)).config?.currency || 'Coin';
+    check(Number.isInteger(amount) && amount>0,'Số '+label+' từ 1 trở lên (không giới hạn mỗi người).');
     let note;
     if(type==='gift') {
       check(typeof recipient==='string' && /^\d{1,20}$/.test(recipient),'Nhập ID Discord của người nhận.');
@@ -91,13 +92,13 @@ function mount(app,guard,getClient) {
       check(target && !target.user.bot,'Không tìm thấy thành viên trong server.');
       check(typeof requestId==='string' && /^[a-z0-9-]{8,60}$/.test(requestId),'Mã yêu cầu không hợp lệ.');
       await store.update(guild.id,s=>prizes.grant(s,{id:host+'-'+requestId,host,recipient,amount,reason:'Quà của quản trị viên'},Date.now()));
-      note=host+' tặng '+coins(amount)+' cho '+recipient;
+      note=host+' tặng '+coins(amount,label)+' cho '+recipient;
     } else {
       check(type==='draw' && [5,10,30,60].includes(duration),'Kiểm tra thời lượng giveaway.');
       const ch=guild.channels.cache.get(channelId);
       check(ch?.permissionsFor(member)?.has([P.ViewChannel,P.SendMessages]),'Chọn kênh bạn có thể gửi tin.');
       const msg=await service.startDraw(ch,{host,count,amount,endsAt:Date.now()+duration*60000});
-      note=host+' mở '+count+' giải × '+coins(amount)+' · '+msg.id;
+      note=host+' mở '+count+' giải × '+coins(amount,label)+' · '+msg.id;
     }
     require('../utils/activity').record(guild.id,'giveaway',note).catch(()=>{});
     res.json({ok:true});

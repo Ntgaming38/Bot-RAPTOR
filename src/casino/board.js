@@ -5,11 +5,11 @@ const art=require('./art');
 function row(...buttons) { return new ActionRowBuilder().addComponents(...buttons); }
 function button(id,label,style=2) { return new ButtonBuilder().setCustomId(id).setLabel(label).setStyle(style); }
 function dailyButton() { return button('coin:daily','Điểm Danh',ButtonStyle.Success); }
-function selector(prefix,ref='',side='') {
-  const options=game.amounts.map(a=>({label:game.coins(a),value:String(a)}));
-  options.push({label:'Nhập số xu',value:'custom'},{label:'Tất tay',value:'all',description:'Dùng toàn bộ số dư sau khi xác nhận'});
+function selector(prefix,ref='',side='',currency=game.DEFAULT_CURRENCY) {
+  const options=game.amounts.map(a=>({label:game.coins(a,currency),value:String(a)}));
+  options.push({label:'Nhập số '+currency,value:'custom'},{label:'Tất tay',value:'all',description:'Dùng toàn bộ số dư sau khi xác nhận'});
   const suffix=ref?':'+ref+':'+side:'';
-  return row(new StringSelectMenuBuilder().setCustomId(prefix+'amount'+suffix).setPlaceholder('Chọn số xu hoặc Tất tay').addOptions(options));
+  return row(new StringSelectMenuBuilder().setCustomId(prefix+'amount'+suffix).setPlaceholder('Chọn số '+currency+' hoặc Tất tay').addOptions(options));
 }
 // Liên kết dùng chung chỉ chứa ID server. Người chơi đăng nhập bằng Discord.
 function tableLink(gid,cfg=config) {
@@ -28,9 +28,10 @@ function secondsLeft(r,now) {
 }
 function status(s,now) {
   const r=s.round;
+  const currency=s.config?.currency || game.DEFAULT_CURRENCY;
   if(r.phase==='result') {
     const total=r.dice.reduce((a,b)=>a+b,0);
-    return r.dice.join(' + ')+' = '+total+' · '+(r.result==='draw'?'Bộ ba, hoàn xu':game.label[r.result]+' thắng')+
+    return r.dice.join(' + ')+' = '+total+' · '+(r.result==='draw'?'Bộ ba, hoàn '+currency:game.label[r.result]+' thắng')+
       (r.nextAt?'\nPhiên tiếp theo <t:'+Math.ceil(r.nextAt/1000)+':R>':'');
   }
   if(r.phase==='rolling') {
@@ -48,11 +49,11 @@ function status(s,now) {
 
 // Dùng chữ Discord cho thông tin chính, kể cả khi thành viên ẩn ảnh.
 function summary(s,now,large=false) {
-  const r=s.round, totals=game.tally(r);
+  const r=s.round, totals=game.tally(r), currency=s.config?.currency || game.DEFAULT_CURRENCY;
   const lines=['# 🎲 Tài Xỉu · Phiên #'+r.id, '## '+status(s,now)];
   for(const side of ['tai','xiu']) {
     const {count,total}=totals[side];
-    const title=game.label[side]+' · '+game.coins(total);
+    const title=game.label[side]+' · '+game.coins(total,currency);
     lines.push(large?'# '+title+'\n## '+count+' người':'**'+title+'** · '+count+' người');
   }
   if(large) {
@@ -65,7 +66,7 @@ async function display(s,now,balance,large=false) {
   // Xóa embed từ bảng 1.0.26 khi sửa tin cũ. Gửi tệp ảnh ngang trực tiếp.
   const body={content:summary(s,now,large),allowedMentions:{parse:[]},embeds:[],files:[],components:[]};
   if(!large) {
-    // Không đính kèm mô tả ảnh. Trạng thái và tổng xu đã có trong nội dung tin.
+    // Không đính kèm mô tả ảnh. Trạng thái và tổng Coin đã có trong nội dung tin.
     body.files.push({attachment:await art.render(s,now,balance),
       name:s.round.phase==='rolling'?'rolling.gif':s.round.phase==='open'?'raptor.gif':'raptor.webp'});
   }
@@ -75,7 +76,7 @@ function caption(s,now) {
   const text=summary(s,now);
   if(s.round.phase!=='open'||now>=s.round.endAt) return text;
   return text+
-    '\nChọn cửa hoặc số xu, rồi xác nhận trong cửa sổ bật lên.';
+    '\nChọn cửa hoặc số '+(s.config?.currency || game.DEFAULT_CURRENCY)+', rồi xác nhận trong cửa sổ bật lên.';
 }
 async function payload(s,now=Date.now(),gid) {
   const r=s.round, prefix='tx:'+r.id+':';
@@ -83,7 +84,7 @@ async function payload(s,now=Date.now(),gid) {
   const actions=[];
   body.content=caption(s,now);
   if(r.phase==='open' && now<r.endAt) {
-    body.components.push(selector(prefix));
+    body.components.push(selector(prefix,'','',s.config?.currency || game.DEFAULT_CURRENCY));
     actions.push(button(prefix+'tai','Tài',3),button(prefix+'xiu','Xỉu',4));
   }
   const link=tableLink(gid);

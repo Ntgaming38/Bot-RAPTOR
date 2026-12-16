@@ -1,20 +1,21 @@
-// Rep + Credits + Points kiểu ProBot.
+// Rep + Points kiểu ProBot.
 // Lưu trữ dual-mode như các util khác: Mongo (model SocialProfile) khi backend
 // chốt 'mongo' lúc boot, ngược lại JSON nguyên tử (data/social.json).
 // Mọi hàm đều async — phía Mongo dùng update có điều kiện/$inc nguyên tử.
+// Tiền tệ duy nhất là Coin (utils/currency.js, ví trong bản ghi casino).
+// Module này KHÔNG còn giữ credits hay daily nữa (bỏ từ 1.0.47).
 const path = require('node:path');
 const { writeJsonAtomic, readJson } = require('./jsonStore');
 
 const FILE = path.join(__dirname, '..', '..', 'data', 'social.json');
 const REP_COOLDOWN_MS = 24 * 3600 * 1000;
-const DAILY_CREDITS = 100;
 
 function useMongo() {
   try { return require('../db').isMongo(); } catch { return false; }
 }
 function model() { return require('../db').SocialProfile; }
 
-const BLANK = () => ({ rep: 0, credits: 0, points: 0, lastRepAt: 0, lastRepTo: null, lastDailyAt: 0 });
+const BLANK = () => ({ rep: 0, points: 0, lastRepAt: 0, lastRepTo: null });
 
 // ---------- JSON mode ----------
 function load() { return readJson(FILE, {}); }
@@ -29,24 +30,9 @@ function profileIn(db, guildId, userId) {
 function shape(doc) {
   if (!doc) return BLANK();
   return {
-    rep: doc.rep || 0, credits: doc.credits || 0, points: doc.points || 0,
-    lastRepAt: doc.lastRepAt || 0, lastRepTo: doc.lastRepTo ?? null, lastDailyAt: doc.lastDailyAt || 0,
+    rep: doc.rep || 0, points: doc.points || 0,
+    lastRepAt: doc.lastRepAt || 0, lastRepTo: doc.lastRepTo ?? null,
   };
-}
-
-// BXH credits giàu nhất server — cho AI Chat và các bề mặt tra cứu sau này.
-async function getTopCredits(guildId, limit = 10) {
-  if (useMongo()) {
-    const docs = await model().find({ guildId, credits: { $gt: 0 } }).sort({ credits: -1 }).limit(limit).lean();
-    return docs.map((d, i) => ({ rank: i + 1, userId: d.userId, credits: d.credits || 0 }));
-  }
-  const db = load();
-  return Object.entries(db[guildId] || {})
-    .map(([userId, p]) => ({ userId, credits: p.credits || 0 }))
-    .filter((x) => x.credits > 0)
-    .sort((a, b) => b.credits - a.credits)
-    .slice(0, limit)
-    .map((x, i) => ({ rank: i + 1, ...x }));
 }
 
 async function getProfile(guildId, userId) {
@@ -100,38 +86,6 @@ async function giveRep(guildId, giverId, targetId) {
   return { ok: true, rep: target.rep };
 }
 
-async function claimDaily(guildId, userId) {
-  const now = Date.now();
-  if (useMongo()) {
-    const M = model();
-    const since = now - REP_COOLDOWN_MS;
-    let doc = await M.findOneAndUpdate(
-      { guildId, userId, $or: [{ lastDailyAt: { $lte: since } }, { lastDailyAt: { $exists: false } }] },
-      { $set: { lastDailyAt: now }, $inc: { credits: DAILY_CREDITS } },
-      { returnDocument: 'after' },
-    ).lean();
-    if (!doc) {
-      const existing = await M.findOne({ guildId, userId }).lean();
-      if (existing) return { ok: false, retryAfterMs: REP_COOLDOWN_MS - (now - (existing.lastDailyAt || 0)) };
-      doc = await M.findOneAndUpdate(
-        { guildId, userId },
-        { $set: { lastDailyAt: now }, $inc: { credits: DAILY_CREDITS } },
-        { upsert: true, returnDocument: 'after' },
-      ).lean();
-    }
-    return { ok: true, credits: doc?.credits ?? DAILY_CREDITS, amount: DAILY_CREDITS };
-  }
-  const db = load();
-  const p = profileIn(db, guildId, userId);
-  if (now - (p.lastDailyAt || 0) < REP_COOLDOWN_MS) {
-    return { ok: false, retryAfterMs: REP_COOLDOWN_MS - (now - p.lastDailyAt) };
-  }
-  p.lastDailyAt = now;
-  p.credits += DAILY_CREDITS;
-  save(db);
-  return { ok: true, credits: p.credits, amount: DAILY_CREDITS };
-}
-
 // Cộng/trừ có kẹp sàn 0 — phía Mongo dùng pipeline update để giữ nguyên tử.
 async function addField(guildId, userId, field, amount) {
   if (useMongo()) {
@@ -150,7 +104,6 @@ async function addField(guildId, userId, field, amount) {
 }
 
 async function addPoints(guildId, userId, amount) { return addField(guildId, userId, 'points', amount); }
-async function addCredits(guildId, userId, amount) { return addField(guildId, userId, 'credits', amount); }
 
 // Chuyển một lần dữ liệu JSON cũ → Mongo khi bot chạy ở chế độ Mongo:
 // economy trước đây CHỈ có JSON, nên lần đầu bật dual-mode mà không chuyển thì
@@ -169,8 +122,8 @@ async function migrateJsonOnce() {
           { guildId, userId },
           {
             $setOnInsert: {
-              rep: p.rep || 0, credits: p.credits || 0, points: p.points || 0,
-              lastRepAt: p.lastRepAt || 0, lastRepTo: p.lastRepTo ?? null, lastDailyAt: p.lastDailyAt || 0,
+              rep: p.rep || 0, points: p.points || 0,
+              lastRepAt: p.lastRepAt || 0, lastRepTo: p.lastRepTo ?? null,
             },
           },
           { upsert: true },
@@ -184,4 +137,4 @@ async function migrateJsonOnce() {
   }
 }
 
-module.exports = { getProfile, getTopCredits, giveRep, claimDaily, addPoints, addCredits, migrateJsonOnce, DAILY_CREDITS, REP_COOLDOWN_MS };
+module.exports = { getProfile, giveRep, addPoints, migrateJsonOnce, REP_COOLDOWN_MS };

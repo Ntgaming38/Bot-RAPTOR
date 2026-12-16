@@ -19,8 +19,11 @@ function createStore(dir = path.join(__dirname,'../../data/casino'), database = 
   async function read(gid) {
     const s = database.isMongo() ? await collection().findOne({ _id:gid }) || initial() : readFile(gid);
     // Chỉ bổ sung trường mới. Giữ mốc nhận xu và phiên đang chạy của server cũ.
+    // Một số bản ghi cũ có thể thiếu hẳn config — tạo lại từ mặc định.
+    s.config ??= { ...defaults };
     s.config.checkInMinutes ??= defaults.checkInMinutes;
     s.config.checkInMode ??= defaults.checkInMode;
+    s.config.currency ??= defaults.currency;
     return s;
   }
   const jobs = new Map(), listeners=new Map();

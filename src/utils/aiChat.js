@@ -194,7 +194,7 @@ async function getRulesContext(guild) {
 // không được bịa số liệu.
 function wantsStats(text) {
   const t = String(text || '').toLowerCase();
-  return /(top|bảng xếp hạng|bxh|xếp hạng|giàu nhất|nhiều (tiền|credits|điểm)|đại gia|level cao|xp cao|đứng đầu|dẫn đầu)/.test(t);
+  return /(top|bảng xếp hạng|bxh|xếp hạng|giàu nhất|nhiều (tiền|coin|điểm)|đại gia|level cao|xp cao|đứng đầu|dẫn đầu)/.test(t);
 }
 
 function wantsActivity(text) {
@@ -216,9 +216,11 @@ async function buildStatsContext(guild) {
     }
   } catch {}
   try {
-    const rich = await require('./social').getTopCredits(guild.id, 10);
+    const currency = require('./currency');
+    const label = await currency.getCurrency(guild.id);
+    const rich = await currency.getTopCoins(guild.id, 10);
     if (rich?.length) {
-      lines.push('Bảng xếp hạng Credits (giàu nhất): ' + rich.map((e) => `${e.rank}. ${memberName(guild, e.userId) || 'một thành viên'} — ${e.credits} credits`).join('; ') + '.');
+      lines.push('Bảng xếp hạng ' + label + ' (giàu nhất): ' + rich.map((e) => `${e.rank}. ${memberName(guild, e.userId) || 'một thành viên'} — ${currency.format(e.coins, label)}`).join('; ') + '.');
     }
   } catch {}
   try {
@@ -312,7 +314,7 @@ async function buildServerContext(guild, userText) {
     }
     return '[DỮ LIỆU THẬT CỦA SERVER — lấy trực tiếp từ Discord ngay lúc này. Khi được hỏi về server '
       + '(ai đang online, bao nhiêu thành viên, ai trong voice, kênh nào dùng để làm gì, role nào, luật server, '
-      + 'ai top level/credits, hoạt động gần đây...), '
+      + 'ai top level/coin, hoạt động gần đây...), '
       + 'hãy dùng dữ liệu này để trả lời cụ thể; '
       + `đừng nói là bạn không có quyền xem.]\n${lines.join('\n')}`;
   } catch {
@@ -322,7 +324,7 @@ async function buildServerContext(guild, userText) {
 
 // Ngữ cảnh đính kèm cho một tin ở chế độ bridge: nick 2 không tự tra được dữ
 // liệu Discord nên bot gói sẵn lịch sử kênh rút gọn + snapshot server + BXH
-// XP/credits + hoạt động 24h (luôn kèm, không chờ câu hỏi khớp như đường
+// XP/coin + hoạt động 24h (luôn kèm, không chờ câu hỏi khớp như đường
 // Gemini — nick 2 không hỏi lại được). Tái dùng đúng các nguồn dữ liệu ở trên.
 async function buildBridgeContext(guild, userText, key) {
   const parts = [];

@@ -1,6 +1,6 @@
 const { SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
 const { embed, errorEmbed } = require('../../utils/embeds');
-const { getProfile, addCredits } = require('../../utils/social');
+const currency = require('../../utils/currency');
 const { getGuildSettings } = require('../../utils/guildSettings');
 const gacha = require('../../utils/gacha');
 
@@ -14,7 +14,7 @@ module.exports = {
   group: 'fun',
   data: new SlashCommandBuilder()
     .setName('gacha')
-    .setDescription('Mở hộp gacha bằng credits — trúng role và quà ngẫu nhiên')
+    .setDescription('Mở hộp gacha bằng Coin — trúng role và quà ngẫu nhiên')
     .addSubcommand((sc) => sc.setName('info').setDescription('Xem giá mở hộp và tỉ lệ các phần quà'))
     .addSubcommand((sc) => sc.setName('open').setDescription('Mở 1 hộp gacha')),
   async execute(interaction) {
@@ -23,18 +23,19 @@ module.exports = {
     if (!prizes.length) {
       return interaction.reply({ content: '🎁 Hộp gacha chưa được cấu hình — quản trị viên thêm phần quà ở dashboard, mục **Shop → Hộp gacha**.', ephemeral: true });
     }
+    const label = await currency.getCurrency(interaction.guildId);
     if (sub === 'info') {
       const list = gacha.odds(prizes).map((p) => `• **${p.name}** — ${p.pct}%`).join('\n');
-      const bal = (await getProfile(interaction.guildId, interaction.user.id)).credits;
-      return interaction.reply({ embeds: [embed({ title: '🎁 Hộp gacha', description: `Giá mở: **${cost}** credits/hộp\n\n${list}\n\n💰 Số dư của bạn: **${bal}** credits — mở bằng \`/gacha open\`` })] });
+      const bal = await currency.getBalance(interaction.guildId, interaction.user.id);
+      return interaction.reply({ embeds: [embed({ title: '🎁 Hộp gacha', description: `Giá mở: **${currency.format(cost, label)}**/hộp\n\n${list}\n\n💰 Số dư của bạn: **${currency.format(bal, label)}** — mở bằng \`/gacha open\`` })] });
     }
-    const profile = await getProfile(interaction.guildId, interaction.user.id);
-    if ((profile.credits || 0) < cost) {
-      return interaction.reply({ embeds: [errorEmbed(`Chưa đủ credits: mở hộp cần **${cost}**, bạn có **${profile.credits || 0}**. Làm nhiệm vụ /quests hoặc /credits daily để kiếm thêm nhé.`)], ephemeral: true });
+    const bal = await currency.getBalance(interaction.guildId, interaction.user.id);
+    if (bal < cost) {
+      return interaction.reply({ embeds: [errorEmbed(`Chưa đủ ${label}: mở hộp cần **${currency.format(cost, label)}**, bạn có **${currency.format(bal, label)}**. Làm nhiệm vụ /quests hoặc /diemdanh để kiếm thêm nhé.`)], ephemeral: true });
     }
     const prize = gacha.pick(prizes);
     if (!prize) return interaction.reply({ embeds: [errorEmbed('Hộp gacha đang lỗi cấu hình (tỉ lệ trống).')], ephemeral: true });
-    let balance = await addCredits(interaction.guildId, interaction.user.id, -cost);
+    const balance = await currency.addCoins(interaction.guildId, interaction.user.id, -cost);
     let granted = '';
     if (prize.roleId) {
       const member = await interaction.guild.members.fetch(interaction.user.id).catch(() => null);
@@ -49,7 +50,7 @@ module.exports = {
     return interaction.reply({
       embeds: [embed({
         title: '🎉 Mở hộp gacha!',
-        description: `${interaction.user} mở hộp và trúng...\n\n🏆 **${prize.name}**${granted}\n\n💰 Số dư còn lại: **${balance}** credits.`,
+        description: `${interaction.user} mở hộp và trúng...\n\n🏆 **${prize.name}**${granted}\n\n💰 Số dư còn lại: **${currency.format(balance, label)}**.`,
       })],
     });
   },

@@ -55,7 +55,7 @@ async function main() {
     console.warn('[mongo] bỏ qua, dùng JSON:', e.message);
   }
   // Economy trước đây chỉ có JSON: chuyển một lần sang Mongo (nếu đang ở chế độ
-  // Mongo) để số dư credits/rep/points của mọi người không bị "về 0".
+  // Mongo) để số dư Coin/rep/points của mọi người không bị "về 0".
   try { await require('./utils/social').migrateJsonOnce(); } catch (e) { console.warn('[social] migrate bỏ qua:', e?.message); }
 
   const client = new Client({

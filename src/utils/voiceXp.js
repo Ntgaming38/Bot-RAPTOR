@@ -20,8 +20,9 @@ async function tickVoiceXp(client) {
           try {
             const qb = await require('./quests').bumpVoice(guild.id, member.id);
             if (qb?.completed) {
-              member.send(`🎯 Bạn vừa hoàn thành nhiệm vụ **${qb.completed.name}** (+${qb.completed.reward} credits) khi ở kênh voice trong server ${guild.name}!`).catch(() => {});
-              require('./activity').record(guild.id, 'quest', `@${member.user.tag} hoàn thành nhiệm vụ “${qb.completed.name}” (+${qb.completed.reward} credits)`).catch(() => {});
+              const label = await require('./currency').getCurrency(guild.id);
+              member.send(`🎯 Bạn vừa hoàn thành nhiệm vụ **${qb.completed.name}** (+${require('./currency').format(qb.completed.reward, label)}) khi ở kênh voice trong server ${guild.name}!`).catch(() => {});
+              require('./activity').record(guild.id, 'quest', `@${member.user.tag} hoàn thành nhiệm vụ “${qb.completed.name}” (+${require('./currency').format(qb.completed.reward, label)})`).catch(() => {});
             }
           } catch {}
           if (res?.leveled) {

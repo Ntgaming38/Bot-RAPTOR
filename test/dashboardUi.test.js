@@ -347,7 +347,7 @@ test('Tài Xỉu shows the private wallet, previews giveaway totals and waits fo
   assert.match($('tx-image').src,/seconds=59/);
   await input('tx-phase','personal');
   assert.match($('tx-image').src,/phase=personal/);
-  assert.match($('tx-hint').textContent,/5\.000 xu/);
+  assert.match($('tx-hint').textContent,/5\.000 Coin/);
   assert.match($('tx-keys').textContent,/Chữ lớn/);
   await input('tx-phase','large');
   assert.equal($('tx-image').hidden,true);
@@ -362,7 +362,7 @@ test('Tài Xỉu shows the private wallet, previews giveaway totals and waits fo
   await input('tx-kind','draw');
   await input('tx-destination','99');
   await input('tx-count','3');
-  assert.match($('tx-award-preview').textContent,/1\.500 xu/);
+  assert.match($('tx-award-preview').textContent,/1\.500 Coin/);
   await click('tx-save');
   await click('tx-award');
   assert.deepEqual(writes,[]);

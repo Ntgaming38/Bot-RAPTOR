@@ -1341,7 +1341,7 @@ function mount(app) {
     res.json({ ok: true, count: rules.length });
   });
 
-  // Shop bằng credits (hiển thị bằng /shop, mua bằng /shop buy)
+  // Shop bằng Coin (hiển thị bằng /shop, mua bằng /shop buy)
   const cleanShop = (list) => (Array.isArray(list) ? list : []).slice(0, 30).map((it, i) => ({
     id: String(it.id || `item${i + 1}`).toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 24) || `item${i + 1}`,
     name: String(it.name || 'Mặt hàng').slice(0, 60),

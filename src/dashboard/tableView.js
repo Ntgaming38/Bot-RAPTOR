@@ -15,7 +15,7 @@ function html() {
     <header>
       <div class="brand"><img src="/dashboard/logo.jpg" alt="RAPTOR"></div>
       <div class="place"><b id="guild"></b><span id="channel"></span></div>
-      <div class="wallet"><span class="coin">R</span><b id="balance">— xu</b><span id="left"></span></div>
+      <div class="wallet"><span class="coin">R</span><b id="balance">— Coin</b><span id="left"></span></div>
       <button class="ghost" id="rules">Luật chơi</button>
       <button class="ghost" id="expand" aria-label="Toàn màn hình" title="Toàn màn hình"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
     </header>
@@ -32,16 +32,16 @@ function html() {
       ${side('xiu','Xỉu')}
       <div id="trail" role="group" aria-label="10 phiên gần nhất, từ cũ đến mới"></div>
     </section>
-    <section class="controls" aria-label="Chọn mức xu">
-      <label for="amount">Số xu</label>
+    <section class="controls" id="controls" aria-label="Chọn mức Coin">
+      <label for="amount" id="amount-label">Số Coin</label>
       <input id="amount" type="number" inputmode="numeric" min="1" step="1" value="100" disabled>
       <div id="presets">${amounts.map(n=>'<button data-value="'+n+'" disabled>'+n.toLocaleString('vi-VN')+'</button>').join('')}
         <button data-value="all" disabled>Tất tay</button></div>
     </section>
-    <div id="notice" role="status">Chọn số xu và bấm Tài hoặc Xỉu.</div>
+    <div id="notice" role="status">Chọn số Coin và bấm Tài hoặc Xỉu.</div>
     <div id="next" hidden></div>
     <section class="history"><div class="history-links"><button id="history" disabled>Lịch sử</button><button id="stats" class="ghost">Thống kê ↗</button></div><span id="last"></span></section>
-    <footer>Xu ảo trong server · Không quy đổi</footer>
+    <footer id="table-footer">Coin ảo trong server · Không quy đổi</footer>
   </main>
   <dialog id="confirm" aria-labelledby="question">
     <h2 id="question"></h2><p id="detail"></p>
@@ -79,9 +79,9 @@ function html() {
   </dialog>
   <dialog id="guide" aria-labelledby="guide-title">
     <h2 id="guide-title">Luật Tài Xỉu</h2>
-    <p>Chọn số xu, chọn cửa và xác nhận. Phiên chạy liên tục kể cả khi không có ai chọn. Sau 4 giây lắc và 6 giây hiện kết quả, phiên mới tự mở. Mỗi người chọn một lần trong phiên.</p>
-    <p>Xỉu từ 4 đến 10 điểm. Tài từ 11 đến 17 điểm. Ba viên cùng mặt thì cả hai bên được hoàn xu.</p>
-    <p>Thắng nhận lại số đã đặt và lãi bằng số đó. Nếu thua khi tất tay, số dư sẽ về 0. Dùng /diemdanh <span id="claim-time"></span>trong Discord để nhận xu.</p>
+    <p id="guide-p1">Chọn số Coin, chọn cửa và xác nhận. Phiên chạy liên tục kể cả khi không có ai chọn. Sau 4 giây lắc và 6 giây hiện kết quả, phiên mới tự mở. Mỗi người chọn một lần trong phiên.</p>
+    <p id="guide-p2">Xỉu từ 4 đến 10 điểm. Tài từ 11 đến 17 điểm. Ba viên cùng mặt thì cả hai bên được hoàn Coin.</p>
+    <p id="guide-p3">Thắng nhận lại số đã đặt và lãi bằng số đó. Nếu thua khi tất tay, số dư sẽ về 0. Dùng /diemdanh <span id="claim-time"></span>trong Discord để nhận Coin.</p>
     <p>Bấm Lịch sử hoặc chọn một ô kết quả để xem chi tiết. Các ô xếp từ cũ đến mới. T là Tài, X là Xỉu và B là bộ ba.</p>
     <button id="close">Đã hiểu</button>
   </dialog>`;
@@ -90,7 +90,8 @@ function html() {
 
 function mount() {
   const $=id=>document.getElementById(id);
-  const fmt=n=>n.toLocaleString('vi-VN')+' xu';
+  const fmt=n=>n.toLocaleString('vi-VN')+' '+(state?.currency||'Coin');
+  const cur=()=>state?.currency||'Coin';
   const label={tai:'Tài',xiu:'Xỉu',draw:'Bộ ba'};
   const presets=[...document.querySelectorAll('#presets button')];
   const base=location.pathname.replace(/\/$/,'');
@@ -115,7 +116,7 @@ function mount() {
     document.querySelector('.controls').hidden=state?.phase==='result';
     delete $('notice').dataset.outcome;
     if(!connected) return;
-    let hint='Chọn số xu rồi bấm Tài hoặc Xỉu để xác nhận.';
+    let hint='Chọn số '+cur()+' rồi bấm Tài hoặc Xỉu để xác nhận.';
     if(state.phase==='result') {
       const {last,choice}=state;
       hint='Phiên đã kết thúc.';
@@ -133,7 +134,7 @@ function mount() {
     }
     else if(state.choice) hint='Đã đặt '+label[state.choice.side]+' '+fmt(state.choice.amount)+' · Còn '+fmt(state.balance);
     else if(!state.left) hint='Bạn đã dùng hết lượt hôm nay.';
-    else if(!state.balance) hint='Ví đã hết xu. Dùng /diemdanh trong Discord.';
+    else if(!state.balance) hint='Ví đã hết '+cur()+'. Dùng /diemdanh trong Discord.';
     else if(!valid()) hint='Nhập số nguyên từ 1 đến '+fmt(state.balance)+'.';
     $('notice').textContent=hint;
   }
@@ -197,6 +198,12 @@ function mount() {
       resync=false;
     }
     state=d;connected=true;
+    $('amount-label').textContent='Số '+d.currency;
+    $('controls').setAttribute('aria-label','Chọn mức '+d.currency);
+    $('table-footer').textContent=d.currency+' ảo trong server · Không quy đổi';
+    $('guide-p1').textContent='Chọn số '+d.currency+', chọn cửa và xác nhận. Phiên chạy liên tục kể cả khi không có ai chọn. Sau 4 giây lắc và 6 giây hiện kết quả, phiên mới tự mở. Mỗi người chọn một lần trong phiên.';
+    $('guide-p2').textContent='Xỉu từ 4 đến 10 điểm. Tài từ 11 đến 17 điểm. Ba viên cùng mặt thì cả hai bên được hoàn '+d.currency+'.';
+    $('guide-p3').innerHTML='Thắng nhận lại số đã đặt và lãi bằng số đó. Nếu thua khi tất tay, số dư sẽ về 0. Dùng /diemdanh <span id="claim-time"></span>trong Discord để nhận '+d.currency+'.';
     $('claim-time').textContent=d.checkInMinutes?'mỗi '+d.checkInMinutes+' phút ':'';
     const current=d.phase+'-'+d.ref.id;
     if(visiblePhase!==current) {
@@ -222,10 +229,10 @@ function mount() {
       $(side+'-total').textContent=fmt(d.totals[side].total);
       $(side+'-count').textContent=d.totals[side].count+' người';
       $(side).classList.toggle('winner',d.result?.side===side);
-      $(side+'-pick').textContent=d.result?(d.result.side===side?'Thắng':d.result.side==='draw'?'Hoàn xu':'Đã kết thúc'):
+      $(side+'-pick').textContent=d.result?(d.result.side===side?'Thắng':d.result.side==='draw'?'Hoàn '+cur():'Đã kết thúc'):
         d.choice?.side===side?'Đã chọn':d.phase==='rolling'?'Đã khóa':'';
     }
-    $('phase').textContent=d.result?(d.result.side==='draw'?'Bộ ba · Hoàn xu':label[d.result.side]+' thắng'):
+    $('phase').textContent=d.result?(d.result.side==='draw'?'Bộ ba · Hoàn '+cur():label[d.result.side]+' thắng'):
       d.phase==='open'?(remaining()>0?'Thời gian còn lại':'Đã khóa lựa chọn'):d.phase==='rolling'?'Đang lắc xúc xắc':'Đang mở phiên…';
     if(d.phase!=='open') $('clock').classList.remove('urgent');
     if(d.result) {
@@ -278,7 +285,7 @@ function mount() {
     }
     $('ledger-roll').className=h.result;
     $('ledger-time').textContent=h.settledAt?'Mở bát lúc '+new Date(h.settledAt).toLocaleString('vi-VN'):'';
-    $('ledger-outcome').textContent=h.result==='draw'?'Bộ ba · Hoàn xu':label[h.result]+' thắng';
+    $('ledger-outcome').textContent=h.result==='draw'?'Bộ ba · Hoàn '+cur():label[h.result]+' thắng';
     drawDice($('ledger-faces'),h.dice||[]);
     $('ledger-score').textContent=h.dice?.length===3?h.dice.join(' + ')+' = '+h.dice.reduce((a,b)=>a+b,0)+' điểm':'Chưa lưu điểm';
     for(const side of ['tai','xiu']) {
@@ -391,7 +398,7 @@ function mount() {
     const amount=val(),full=amount===state.balance;
     pending={ref:state.ref,amount,side,full,balance:state.balance};
     $('question').textContent='Xác nhận '+label[side]+' · '+fmt(amount);
-    $('detail').textContent='Phiên #'+state.ref.id+' · '+(full?'Tất tay. Nếu thua, ví sẽ còn 0 xu.':'Sau khi chọn còn '+fmt(state.balance-amount)+'.')+' Bạn chỉ được chọn một lần.';
+    $('detail').textContent='Phiên #'+state.ref.id+' · '+(full?'Tất tay. Nếu thua, ví sẽ còn 0 '+cur()+'.':'Sau khi chọn còn '+fmt(state.balance-amount)+'.')+' Bạn chỉ được chọn một lần.';
     $('confirm').showModal();
   }
   $('tai').onclick=()=>choose('tai');

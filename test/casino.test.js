@@ -1,8 +1,11 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+const {execFile}=require('node:child_process');
 const {MessageFlags,PermissionFlagsBits:P,SnowflakeUtil}=require('discord.js');
 const game=require('../src/casino/game');
+const currency=require('../src/utils/currency');
+const quests=require('../src/utils/quests');
 const prizes=require('../src/casino/prizes');
 const board=require('../src/casino/board');
 const bowl=require('../src/casino/bowl');
@@ -180,7 +183,7 @@ test('15 minutes is a rolling cooldown across midnight and restart, also shared 
   const restart=open();
   await assert.rejects(restart.update('1',s=>game.claim(s,'2',before+899999)),/<t:\d+:R>/);
   const s=await restart.update('1',s=>game.claim(s,'2',before+900000));
-  assert.equal(s.users[2].balance,5210);
+  assert.equal(s.users[2].balance,5200);
   assert.equal(s.users[2].streak,2);
   assert.equal(game.claim(s,'2',before+1800000),100);
   assert.equal(game.claim(s,'3',before),100);
@@ -196,7 +199,7 @@ test('old check-ins keep their timestamps across restart and follow the configur
   });
   const db=open(),s=await db.read('1');
   assert.equal(s.config.checkInMinutes,15);
-  assert.equal(s.config.checkInMode,'tiered');
+  assert.equal(s.config.checkInMode,'fixed');
   assert.equal(s.users[7].balance,5150);
   assert.throws(()=>game.claim(s,'7',t0+899999),/điểm danh lại/);
   assert.equal(game.claim(s,'7',t0+900000),150);
@@ -212,12 +215,12 @@ test('old check-ins keep their timestamps across restart and follow the configur
   assert.equal(saved.users[7].balance,5150+11*377);
   const text=ui.walletView(saved,'7',[],t0+86400000).embeds[0].description;
   assert.match(text,/mỗi 7 phút/);
-  assert.match(text,/cố định 377 xu/);
+  assert.match(text,/cố định 377 Coin/);
   assert.doesNotMatch(text,/thưởng thêm|Lượt 1–4/);
 });
 test('custom check-in amounts stay integral and reject invalid settings or unsafe payouts',()=>{
   const s=game.initial();
-  s.config=game.config({...s.config,base:377,checkInMinutes:1});
+  s.config=game.config({...s.config,base:377,checkInMinutes:1,checkInMode:'tiered'});
   const daily=Array.from({length:9},(_,j)=>game.claim(s,'7',t0+60000*j));
   assert.deepEqual(daily,[377,377,377,377,188,188,188,188,37]);
   assert.equal(game.checkInValue(1,9),1);
@@ -238,6 +241,7 @@ test('custom check-in amounts stay integral and reject invalid settings or unsaf
 });
 test('daily income curve, streak cap and each quest paid only once',()=>{
   const s=game.initial();
+  s.config.checkInMode='tiered'; // đường cong giảm dần + thưởng chuỗi (mặc định mới là cố định)
   for(let d=7;d>0;d--) game.claim(s,'1',t0-86400000*d);
   let reward=0;
   for(let i=0;i<96;i++) reward+=game.claim(s,'1',t0+900000*i);
@@ -292,7 +296,9 @@ test('admin-only grants cannot be self-gifts, bypass a shared budget, or affect 
   assert.throws(()=>prizes.grant(s,gift,t0),/xử lý/);
   assert.deepEqual(game.ranking(s,'week',game.periods(t0).week),[]);
   assert.throws(()=>prizes.create(s,{id:'22',host:'7',count:5,amount:2000,endsAt:t0+1000},t0),/Ngân sách/);
-  assert.throws(()=>prizes.grant(s,{...gift,id:'22',amount:2001},t0),/2.000/);
+  prizes.grant(s,{...gift,id:'23',amount:5000},t0); // không còn giới hạn 2.000 mỗi người
+  assert.equal(s.users[2].balance,12000);
+  assert.throws(()=>prizes.grant(s,{...gift,id:'24',amount:4000},t0),/Ngân sách/); // ngân sách 10.000/ngày vẫn giữ
 });
 test('giveaway: unique entries, close on time, release unused budget and resist replays',async t=>{
   const db=json(t)();
@@ -326,11 +332,11 @@ test('Discord table shows only the side names on the left and right, with the sc
   game.choose(s,r,'7','tai',800,t0);
   game.choose(s,r,'8','xiu',950,t0);
   await art.render(s,t0+2000);
-  assert.doesNotMatch(words().join(' '),/800 xu|950 xu|1 người/);
+  assert.doesNotMatch(words().join(' '),/800 Coin|950 Coin|1 người/);
   const values=[3,5,4];
   game.advance(s,r.endAt,()=>values.shift(),()=>0);
   await art.render(s,r.endAt);
-  assert.ok(words().includes('800 xu') && words().includes('950 xu'));
+  assert.ok(words().includes('800 Coin') && words().includes('950 Coin'));
   assert.equal(words().filter(w=>w==='1 người').length,2);
   assert.ok(words().includes('ĐANG LẮC'));
   assert.doesNotMatch(words().join(' '),/11\s*[–-]\s*17|4\s*[–-]\s*10|ĐIỂM|THẮNG/);
@@ -350,7 +356,7 @@ test('Discord board keeps balances private, supports all in and custom modal',as
   const options=common.components[0].toJSON().components[0].options;
   assert.deepEqual(options.slice(-2).map(o=>o.value),['custom','all']);
   const personal=await ui.personal(s,'7','1','2',t0);
-  assert.match(personal.content,/15\.861 xu/);
+  assert.match(personal.content,/15\.861 Coin/);
   t.mock.method(store,'update',async(gid,fn)=>{fn(s);return s;});
   t.mock.method(store,'read',async()=>s);
   t.mock.method(service,'betsChanged',()=>{});
@@ -433,7 +439,7 @@ function checkBowl(gif,delay,fullBoard) {
   for(const [i,{control,image}] of frames.entries()) {
     assert.equal(gif.readUInt16LE(control+4),delay);
     if(!i || !fullBoard) continue;
-    // Từ khung thứ hai chỉ được đổi vùng dưới tiêu đề, giữa hai cột số xu.
+    // Từ khung thứ hai chỉ được đổi vùng dưới tiêu đề, giữa hai cột số Coin.
     const x=gif.readUInt16LE(image+1),y=gif.readUInt16LE(image+3);
     assert.ok(x>=380 && x+gif.readUInt16LE(image+5)<=820);
     assert.ok(y>=166 && y+gif.readUInt16LE(image+7)<=442);
@@ -511,7 +517,7 @@ test('claim command and wallet button share the same blocking timer and keep rep
   t.mock.method(require('../src/utils/quests'),'listFor',async()=>[]);
   const i={guildId:'1',user:{id:'7'},deferReply:async body=>assert.equal(body.flags,MessageFlags.Ephemeral),editReply:async body=>body};
   const first=await require('../src/commands/fun/diemdanh').execute(i);
-  assert.match(first.embeds[0].description,/5\.100 xu/);
+  assert.match(first.embeds[0].description,/5\.100 Coin/);
   assert.match(first.embeds[0].description,/mỗi 15 phút/);
   const second=await ui.handle({...i,customId:'coin:daily'});
   assert.match(second.content,/điểm danh lại/);
@@ -537,8 +543,8 @@ test('public green check-in works in all phases and shares the private 15-minute
     if(phase==='open') {
       i.customId=buttons[0].custom_id;
       const receipt=await ui.handle(i);
-      assert.match(receipt.embeds[0].description,/\+100 xu.*5\.100 xu/s);
-      assert.doesNotMatch(b.content,/5\.100 xu/);
+      assert.match(receipt.embeds[0].description,/\+100 Coin.*5\.100 Coin/s);
+      assert.doesNotMatch(b.content,/5\.100 Coin/);
       assert.match((await command.execute(i)).content,/điểm danh lại/);
     }
     now=phase==='open'?s.round.endAt:s.round.revealAt;
@@ -547,13 +553,13 @@ test('public green check-in works in all phases and shares the private 15-minute
   now=t0+15*60*1000-1;
   assert.match((await ui.handle(i)).content,/điểm danh lại/);
   now++;
-  assert.match((await ui.handle(i)).embeds[0].description,/5\.200 xu/);
+  assert.match((await ui.handle(i)).embeds[0].description,/5\.200 Coin/);
   assert.equal((await db.read('1')).users[7].balance,5200);
   await db.update('1',state=>{state.config.checkInMinutes=3;state.config.base=400;});
   now+=179999;
   assert.match((await command.execute(i)).content,/điểm danh lại/);
   now++;
-  assert.match((await command.execute(i)).embeds[0].description,/\+400 xu.*5\.600 xu.*mỗi 3 phút/s);
+  assert.match((await command.execute(i)).embeds[0].description,/\+400 Coin.*5\.600 Coin.*mỗi 3 phút/s);
   assert.match((await ui.handle(i)).content,/điểm danh lại/);
 });
 
@@ -568,26 +574,26 @@ test('wide attachment and text mode show live totals, hide other wallets and cle
   checkBowl(common.files[0].attachment,8,true);
   const img=await require('@napi-rs/canvas').loadImage(common.files[0].attachment);
   assert.equal(img.width,1200);assert.equal(img.height,600);
-  assert.match(common.content,/Tài · 1\.234 xu/);
-  assert.match(common.content,/Xỉu · 2\.000 xu/);
-  assert.doesNotMatch(common.content,/3\.766 xu/);
+  assert.match(common.content,/Tài · 1\.234 Coin/);
+  assert.match(common.content,/Xỉu · 2\.000 Coin/);
+  assert.doesNotMatch(common.content,/3\.766 Coin/);
   expectCountdown(common.content,58);
   assert.ok(!Object.hasOwn(common.files[0],'description'));
   const changed=structuredClone(s);
   game.choose(changed,changed.round,'9','tai',100,t0+2000);
   const later=await board.payload(changed,t0+57000,'1');
   expectCountdown(later.content,2);
-  assert.match(later.content,/Tài · 1\.334 xu/);
+  assert.match(later.content,/Tài · 1\.334 Coin/);
   assert.ok(common.files[0].attachment.equals(later.files[0].attachment));
   t.mock.method(store,'read',async()=>s);
   const button={customId:'tx:1:large',guildId:'1',channelId:'2',user:{id:'7'},message:{id:'3'},
     deferReply:async opts=>assert.equal(opts.flags,MessageFlags.Ephemeral),editReply:async body=>body};
   const large=await ui.handle(button);
   assert.deepEqual(large.files,[]);
-  assert.match(large.content,/# Tài · 1\.234 xu/);
+  assert.match(large.content,/# Tài · 1\.234 Coin/);
   assert.match(large.content,/Xỉu → Tài/);
-  assert.match(large.content,/3\.766 xu/);
-  assert.doesNotMatch(large.content,/3\.000 xu/);
+  assert.match(large.content,/3\.766 Coin/);
+  assert.doesNotMatch(large.content,/3\.000 Coin/);
   let updates=0;
   const refreshed=await ui.handle({...button,customId:'tx:1:large:3',message:{flags:{has:()=>true}},deferUpdate:async()=>{updates++;}});
   assert.equal(updates,1);
@@ -1023,8 +1029,8 @@ test('simultaneous bets update just the text, then lock, reveal and settle on ti
   assert.equal(d.edited.length,1);
   const combined=d.edited[0].body;
   expectText(combined,59);
-  assert.match(combined.content,/Tài · 350 xu/);
-  assert.match(combined.content,/Xỉu · 500 xu/);
+  assert.match(combined.content,/Tài · 350 Coin/);
+  assert.match(combined.content,/Xỉu · 500 Coin/);
   await svc.tick('1');
   assert.equal(d.edited.length,1);
   await step(1000);
@@ -1038,7 +1044,7 @@ test('simultaneous bets update just the text, then lock, reveal and settle on ti
   await step(1);
   const rolling=d.edited.at(-1).body;
   assert.equal(rolling.files[0].name,'rolling.gif');
-  assert.match(rolling.content,/Tài · 400 xu/);
+  assert.match(rolling.content,/Tài · 400 Coin/);
   const {round}=await db.read('1');
   assert.equal(round.revealAt,ref.endAt+4000);
   assert.ok(rolling.content.includes('Mở bát <t:'+Math.ceil(round.revealAt/1000)+':R>'));
@@ -1072,8 +1078,8 @@ test('ten fast bets across two seconds share ticks, including those on a boundar
   assert.equal(d.edited.length,3);
   for(const [i,{body}] of d.edited.entries()) expectText(body,59-i);
   assert.equal(render.mock.callCount(),1);
-  assert.match(d.edited.at(-1).body.content,/Tài · 500 xu\*\* · 5 người/);
-  assert.match(d.edited.at(-1).body.content,/Xỉu · 500 xu\*\* · 5 người/);
+  assert.match(d.edited.at(-1).body.content,/Tài · 500 Coin\*\* · 5 người/);
+  assert.match(d.edited.at(-1).body.content,/Xỉu · 500 Coin\*\* · 5 người/);
 });
 
 test('ten bets in two seconds during a pending edit produce a single follow-up with the latest totals',async t=>{
@@ -1100,8 +1106,8 @@ test('ten bets in two seconds during a pending edit produce a single follow-up w
   assert.equal(peak,1);
   assert.equal(d.edited.length,2);
   const last=d.edited[1].body;
-  assert.match(last.content,/Tài · 500 xu\*\* · 5 người/);
-  assert.match(last.content,/Xỉu · 500 xu\*\* · 5 người/);
+  assert.match(last.content,/Tài · 500 Coin\*\* · 5 người/);
+  assert.match(last.content,/Xỉu · 500 Coin\*\* · 5 người/);
   expectText(last,57);
   assert.equal((await db.read('1')).round.endAt,ref.endAt);
   await step(56999);
@@ -1362,10 +1368,10 @@ test('moving a live board preserves its attachment and catches bets made during 
     return send(body);
   };
   await svc.move(d.guild,'2');
-  assert.match(d.sent.at(-1).body.content,/Xỉu · 0 xu/);
+  assert.match(d.sent.at(-1).body.content,/Xỉu · 0 Coin/);
   t.mock.timers.tick(1);
   await new Promise(resolve=>setImmediate(resolve));
-  assert.match(d.edited.at(-1).body.content,/Xỉu · 250 xu/);
+  assert.match(d.edited.at(-1).body.content,/Xỉu · 250 Coin/);
   assert.equal(d.edited.at(-1).body.files,undefined);
   await svc.tick('1');
   assert.equal(d.edited.at(-1).body.files,undefined);
@@ -1440,7 +1446,7 @@ test('Discord settles confirmed bets without private follow-ups, including zero 
   assert.equal(s.users[7].balance,5500);
   assert.equal(s.users[8].balance,4500);
   assert.equal(s.users[9].balance,0);
-  assert.doesNotMatch(board.caption(s,now),/Số dư|4\.500 xu/);
+  assert.doesNotMatch(board.caption(s,now),/Số dư|4\.500 Coin/);
   assert.doesNotMatch(JSON.stringify(s),/webhook|followUp|note-/);
   t.mock.timers.tick(30000);
   assert.deepEqual(deleted,[]);
@@ -1468,8 +1474,8 @@ test('triples preserve refund history even after a board move and later transact
   const model=require('../src/dashboard/table').model(s,'7',now);
   assert.ok(model.balance>5000);
   assert.equal(model.last.balanceAfter,5000);
-  assert.equal(model.last.title,'Hoàn 500 xu');
-  assert.match(ui.walletView(s,'7',[],now).embeds[0].description,/Hoàn 500 xu · Số dư sau phiên 5\.000 xu/);
+  assert.equal(model.last.title,'Hoàn 500 Coin');
+  assert.match(ui.walletView(s,'7',[],now).embeds[0].description,/Hoàn 500 Coin · Số dư sau phiên 5\.000 Coin/);
   delete s.users[7].recent[0].balanceAfter;
   assert.doesNotMatch(ui.walletView(s,'7',[],now).embeds[0].description,/Số dư sau phiên/);
 });
@@ -1526,8 +1532,8 @@ test('web clock counts every second through delayed updates, then displays only 
   await flush();
   assert.equal(el('clock').textContent,'12 điểm');
   assert.equal(el('notice').dataset.outcome,'loss');
-  assert.match(el('notice').textContent,/Trượt -500 xu/);
-  assert.match(el('notice').textContent,/Số dư sau phiên 4\.500 xu/);
+  assert.match(el('notice').textContent,/Trượt -500 Coin/);
+  assert.match(el('notice').textContent,/Số dư sau phiên 4\.500 Coin/);
   for(let i=0;i<6;i++) {
     elapsed=63000+i*1000;
     frame();
@@ -1730,10 +1736,10 @@ test('history is settled once, survives restart and shows only the viewer’s ow
   assert.match(win.title,/Phiên #1 · Tài thắng/);
   assert.match(win.description,/5 \+ 4 \+ 3 = 12 điểm/);
   assert.match(win.description,/<t:\d+:T>/);
-  assert.match(win.fields[0].value,/1 người · 500 xu/);
-  assert.match(win.fields.at(-1).name,/Trúng \+500 xu/);
-  assert.match(win.fields.at(-1).value,/5\.500 xu/);
-  assert.match(view(saved,'8').embeds[0].fields.at(-1).name,/Trượt -100 xu/);
+  assert.match(win.fields[0].value,/1 người · 500 Coin/);
+  assert.match(win.fields.at(-1).name,/Trúng \+500 Coin/);
+  assert.match(win.fields.at(-1).value,/5\.500 Coin/);
+  assert.match(view(saved,'8').embeds[0].fields.at(-1).name,/Trượt -100 Coin/);
   assert.match(view(saved,'9').embeds[0].fields.at(-1).value,/không tham gia/);
 });
 
@@ -1753,7 +1759,7 @@ test('Discord history is ephemeral, paginates by ID across new rounds, and never
     async editReply(body){return body;}};
   const first=await ui.handle({...request,customId:'tx:'+current.id+':history'});
   assert.match(first.embeds[0].title,/Phiên #50 · Bộ ba/);
-  assert.match(first.embeds[0].fields.at(-1).name,/Hoàn 50 xu/);
+  assert.match(first.embeds[0].fields.at(-1).name,/Hoàn 50 Coin/);
   const menu=first.components[0].toJSON().components[0];
   assert.equal(menu.options.length,10);
   assert.equal(menu.options[0].value,'50');
@@ -1775,7 +1781,7 @@ test('Discord history is ephemeral, paginates by ID across new rounds, and never
   assert.equal(s.users[7].recent.length,50);
   const detail=await navigate(menu.custom_id,['41']);
   assert.match(detail.embeds[0].title,/Phiên #41 /);
-  assert.match(detail.embeds[0].fields.at(-1).name,/Hoàn 50 xu/);
+  assert.match(detail.embeds[0].fields.at(-1).name,/Hoàn 50 Coin/);
   const expired=await navigate(menu.custom_id,['1']);
   assert.match(expired.content,/không còn/);
   assert.deepEqual(expired.embeds,[]);
@@ -1790,7 +1796,7 @@ test('Discord history is ephemeral, paginates by ID across new rounds, and never
   d.channel.permissionsFor=()=>({has:()=>false});
   assert.match((await ui.handle(privatePanel)).content,/Bảng đã chuyển/);
   const stats=await ui.handle({...request,customId:'tx:51:stats'});
-  assert.equal(stats.content.match(/Hoàn 50 xu/g).length,10);
+  assert.equal(stats.content.match(/Hoàn 50 Coin/g).length,10);
   assert.equal(writes.mock.callCount(),0);
 });
 
@@ -1803,7 +1809,7 @@ test('history handles empty and legacy rounds without inventing totals, timestam
   dice(s,2,3,4);
   const boardResult=await board.payload(s,r.revealAt,'1');
   assert.ok(boardResult.components[0].toJSON().components.some(c=>c.label==='Lịch sử'));
-  assert.match(view(s,'7').embeds[0].fields[0].value,/0 người · 0 xu/);
+  assert.match(view(s,'7').embeds[0].fields[0].value,/0 người · 0 Coin/);
   delete s.history[0].settledAt;
   delete s.history[0].totals;
   const legacy=view(s,'7').embeds[0];
@@ -1841,7 +1847,7 @@ test('web history keeps the selected round on updates, opens from the trail, and
   el('history').click();
   assert.equal(el('round-list').value,'1');
   assert.equal(el('ledger-faces').querySelectorAll('.dot').length,12);
-  assert.match(el('mine-balance').textContent,/5\.500 xu/);
+  assert.match(el('mine-balance').textContent,/5\.500 Coin/);
   complete(1);await refresh();
   assert.equal(el('round-list').value,'1');
   el('newer').click();
@@ -1878,7 +1884,7 @@ test('public table starts before music and recovers a missing channel on the nex
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(d.edited.length,1);
   expectCountdown(d.edited[0].body.content,59);
-  assert.match(d.edited[0].body.content,/Xỉu · 200 xu/);
+  assert.match(d.edited[0].body.content,/Xỉu · 200 Coin/);
   assert.equal((await db.read('1')).round.endAt,ref.endAt);
   assert.equal(d.sent.length,1);
 });
@@ -1925,8 +1931,8 @@ test('wallet, large text and /taixiu tick together with only text and keep the o
   assert.equal(command.data.toJSON().dm_permission,false);
   await command.execute(slash.i);
   const reads=t.mock.method(db,'update',db.update);
-  assert.match(wallet.list[0].content,/Ví của bạn · 800 xu/);
-  assert.doesNotMatch(large.list[0].content,/800 xu/);
+  assert.match(wallet.list[0].content,/Ví của bạn · 800 Coin/);
+  assert.doesNotMatch(large.list[0].content,/800 Coin/);
   assert.equal(wallet.list[0].files[0].name,'raptor.gif');
   assert.ok(!Object.hasOwn(wallet.list[0].files[0],'description'));
   assert.deepEqual(large.list[0].files,[]);
@@ -1956,7 +1962,7 @@ test('wallet, large text and /taixiu tick together with only text and keep the o
     assert.equal(list.length,54);
     expectText(list.at(-1),58);
   }
-  assert.ok(d.edited.every(({body})=>!/Ví của bạn|800 xu/.test(body.content)));
+  assert.ok(d.edited.every(({body})=>!/Ví của bạn|800 Coin/.test(body.content)));
 });
 
 test('refresh and modal reuse the deadline, keep balances private and retire superseded views',async t=>{
@@ -1986,7 +1992,7 @@ test('refresh and modal reuse the deadline, keep balances private and retire sup
   assert.equal(modal.list[0].files,undefined);
   expectCountdown(modal.list[0].content,57);
   expectText(modal.list.at(-1),56);
-  assert.match(modal.list[0].content,/Ví của bạn · 4\.500 xu.*Đã chọn/s);
+  assert.match(modal.list[0].content,/Ví của bạn · 4\.500 Coin.*Đã chọn/s);
   assert.doesNotMatch(d.edited.at(-1).body.content,/4\.500/);
   assert.equal(invalid.list.length,1);
   assert.equal(nonPrivate.list.length,1);
@@ -2009,7 +2015,7 @@ test('wallet refresh and stake confirmation keep the same GIF and only change pe
   await step(0);
   await step(1000);
   expectText(list.at(-1),58);
-  assert.match(list.at(-1).content,/Ví của bạn · 4\.500 xu.*Đã chọn/s);
+  assert.match(list.at(-1).content,/Ví của bạn · 4\.500 Coin.*Đã chọn/s);
   assert.doesNotMatch(d.edited.at(-1).body.content,/4\.500/);
   assert.equal(render.mock.callCount(),2);
 });
@@ -2035,15 +2041,15 @@ test('slow or closed private panels cannot stall public totals or replay interme
   await bet('12');
   assert.equal(slow.list.length,2);
   assert.equal(other.list.length,4);
-  assert.match(d.edited.at(-1).body.content,/Tài · 300 xu/);
+  assert.match(d.edited.at(-1).body.content,/Tài · 300 Coin/);
   release();await step(0);
   assert.equal(slow.list.length,2);
   await step(1000);
   assert.equal(slow.list.length,3);
-  assert.match(slow.list.at(-1).content,/Tài · 300 xu/);
+  assert.match(slow.list.at(-1).content,/Tài · 300 Coin/);
   await bet('13');
   assert.equal(slow.list.length,3);
-  assert.match(other.list.at(-1).content,/Tài · 400 xu/);
+  assert.match(other.list.at(-1).content,/Tài · 400 Coin/);
   expectText(other.list.at(-1),54);
 });
 
@@ -2106,4 +2112,112 @@ test('settlement never DMs web or restored bets, pays once and keeps balances pr
   assert.equal(saved.users['11'].balance,5200);
   assert.equal(saved.users['11'].recent.length,1);
   assert.doesNotMatch(JSON.stringify(saved),/webhook|followUp|interaction/);
+});
+
+// ── 1.0.47 · Coin là tiền tệ duy nhất ──────────────────────────────────────
+test('1.0.47 currency: coins() gắn đúng nhãn, config mặc định Coin và từ chối tiền tệ lạ',()=>{
+  for(const c of ['Coin','Xu','¥','VND']) assert.equal(game.coins(1234,c),'1.234 '+c);
+  assert.equal(game.coins(1234),'1.234 Coin');
+  assert.deepEqual(game.CURRENCIES,['Coin','Xu','¥','VND']);
+  assert.equal(game.DEFAULT_CURRENCY,'Coin');
+  const s=game.initial();
+  assert.equal(s.config.currency,'Coin');
+  assert.equal(s.config.checkInMode,'fixed');
+  // Tiền tệ lạ → về Coin, không ném (bản ghi cũ thiếu currency vẫn chạy).
+  assert.equal(game.config({...s.config,currency:'BTC'}).currency,'Coin');
+  assert.equal(game.config({...s.config}).currency,'Coin');
+  assert.equal(game.config({...s.config,currency:'¥'}).currency,'¥');
+  // checkInConfig cũng gắn nhãn tiền tệ vào thông báo lỗi.
+  assert.throws(()=>game.config({...s.config,base:0,currency:'VND'}),/VND/);
+});
+test('1.0.47 currency: ví Coin cộng/trừ qua currency, sàn 0, BXH đọc từ ví',async t=>{
+  const db=json(t)();
+  // currency dùng store mặc định — trỏ nó sang store test của test này.
+  const {store:realStore}=require('../src/casino/store');
+  const origRead=realStore.read,origUpdate=realStore.update;
+  t.after(()=>{realStore.read=origRead;realStore.update=origUpdate;});
+  realStore.read=db.read;realStore.update=db.update;
+  // Chưa mở ví: chỉ đọc, tính bằng 5.000 khởi điểm, không tạo ví.
+  assert.equal(await currency.getBalance('1','7'),5000);
+  assert.equal(await currency.addCoins('1','7',250),5250);
+  assert.equal(await currency.addCoins('1','7',-300),4950);
+  assert.equal(await currency.addCoins('1','7',-99999),0); // sàn 0
+  assert.equal(await currency.addCoins('1','8',1000),6000);
+  assert.equal(await currency.format(1234,'¥'),'1.234 ¥');
+  assert.deepEqual(await currency.getTopCoins('1',10),[
+    {rank:1,userId:'8',coins:6000},
+  ]);
+  assert.equal(await currency.getCurrency('1'),'Coin');
+  // Đổi nhãn hiển thị (chỉ nhãn, số dư không đổi).
+  await db.update('1',s=>{s.config.currency='Xu';});
+  assert.equal(await currency.getCurrency('1'),'Xu');
+  assert.equal(await currency.format(100,'Xu'),'100 Xu');
+  assert.equal(await currency.getBalance('1','7'),0);
+});
+test('1.0.47 quests: nhiệm vụ checkin thay daily, thưởng Coin qua ví',async t=>{
+  const db=json(t)();
+  // quests lưu tiến độ vào data/quests.json thật — dùng guild/user riêng
+  // (991) để không chạm dữ liệu thật, và dọn lại sau test.
+  const gid='991',uid='991';
+  const questsFile=path.join(__dirname,'..','data','quests.json');
+  const today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Ho_Chi_Minh'});
+  const key=`${gid}:${uid}:${today}`;
+  t.after(()=>{
+    try {
+      const data=JSON.parse(fs.readFileSync(questsFile,'utf8'));
+      delete data[key];
+      fs.writeFileSync(questsFile,JSON.stringify(data,null,2)+'\n');
+    } catch {}
+  });
+  // currency dùng store mặc định — trỏ nó sang store test của test này.
+  const {store:realStore}=require('../src/casino/store');
+  const origRead=realStore.read,origUpdate=realStore.update;
+  t.after(()=>{realStore.read=origRead;realStore.update=origUpdate;});
+  realStore.read=db.read;realStore.update=db.update;
+  // Không còn nhiệm vụ daily, chỉ còn checkin.
+  assert.ok(quests.DEFS.some(d=>d.id==='checkin'));
+  assert.ok(!quests.DEFS.some(d=>d.id==='daily'));
+  // Chưa điểm danh: quest checkin chưa xong.
+  let p=await quests.getProgress(gid,uid);
+  assert.equal(p.checkin,false);
+  // Điểm danh qua casino → quest checkin hoàn thành, +30 Coin.
+  await db.update(gid,s=>game.claim(s,uid,t0));
+  const done=await quests.onCheckIn(gid,uid);
+  assert.equal(done?.completed?.id,'checkin');
+  assert.equal(done.completed.reward,30);
+  assert.equal(await currency.getBalance(gid,uid),5100+30);
+  p=await quests.getProgress(gid,uid);
+  assert.equal(p.checkin,true);
+  // Điểm danh lần 2 cùng ngày không trả thưởng quest nữa.
+  const again=await quests.onCheckIn(gid,uid);
+  assert.equal(again.completed,null);
+  assert.equal(await currency.getBalance(gid,uid),5130);
+});
+test('1.0.47 migration: dry-run không ghi gì, chạy thật cộng 1:1 rồi về 0, chạy lại không đổi',async t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'raptor-mig-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  fs.mkdirSync(path.join(dir,'casino'));
+  fs.writeFileSync(path.join(dir,'social.json'),JSON.stringify({
+    '1':{'7':{rep:2,points:5,credits:350},'8':{rep:0,points:0,credits:0},'9':{rep:1,points:0,credits:1200}},
+  }));
+  const run=(args)=>new Promise((resolve,reject)=>{
+    execFile(process.execPath,[path.join(__dirname,'../scripts/migrate-credits-to-coin.js'),...args],
+      {cwd:path.join(__dirname,'..')},(e,stdout,stderr)=>e?reject(new Error(stderr||e.message)):resolve(stdout));
+  });
+  const dry=await run(['--dry-run','--data-dir',dir]);
+  assert.match(dry,/Tìm thấy 2 người có credits, tổng 1\.550 credits/);
+  assert.match(dry,/\[dry\] 1 7: 5\.000 Coin \+ 350 credits → 5\.350 Coin/);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dir,'social.json'),'utf8'))['1']['7'].credits,350);
+  assert.ok(!fs.existsSync(path.join(dir,'casino','1.json')));
+  const real=await run(['--data-dir',dir]);
+  assert.match(real,/đã chuyển 1\.550 Coin cho 2 người/);
+  const social=JSON.parse(fs.readFileSync(path.join(dir,'social.json'),'utf8'));
+  assert.equal(social['1']['7'].credits,0);
+  assert.equal(social['1']['9'].credits,0);
+  const wallet=JSON.parse(fs.readFileSync(path.join(dir,'casino','1.json'),'utf8'));
+  assert.equal(wallet.users['7'].balance,5350); // 5.000 khởi điểm + 350
+  assert.equal(wallet.users['9'].balance,6200); // 5.000 khởi điểm + 1.200
+  const again=await run(['--data-dir',dir]);
+  assert.match(again,/Không còn credits nào > 0/);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dir,'casino','1.json'),'utf8')).users['7'].balance,5350);
 });

@@ -1,4 +1,4 @@
-const {durations,defaults,checkInValue}=require('../casino/game');
+const {durations,defaults,checkInValue,CURRENCIES}=require('../casino/game');
 
 const html=`<section id="p-casino" class="card" style="display:none">
 <h2>Tài Xỉu</h2>
@@ -10,15 +10,16 @@ const html=`<section id="p-casino" class="card" style="display:none">
 <option value="sticky">Bám cuối kênh</option><option value="pin">Ghim tin nhắn</option><option value="normal">Giữ nguyên vị trí</option></select></div>
 <div><label for="tx-seconds">Thời gian chọn</label><select id="tx-seconds">${durations.map(n=>'<option value="'+n+'">'+n+' giây</option>').join('')}</select></div>
 <div><label for="tx-plays">Lượt mỗi ngày · 1–20</label><input id="tx-plays" type="number" min="1" max="20" value="20"></div>
+<div><label for="tx-currency">Tiền tệ</label><select id="tx-currency">${CURRENCIES.map(c=>'<option value="'+c+'">'+c+'</option>').join('')}</select></div>
 <div><label for="tx-enabled">Trạng thái</label><select id="tx-enabled"><option value="true">Bật trò chơi</option><option value="false">Tắt và gỡ bảng</option></select></div>
 </div>
 <p id="tx-note" class="mut"></p>
 <section id="tx-checkin" aria-labelledby="tx-checkin-title">
 <h3 id="tx-checkin-title">Điểm danh</h3>
 <div class="grid">
-<div><label for="tx-base">Số xu mỗi lần</label><input id="tx-base" type="number" inputmode="numeric" min="1" step="1" required value="${defaults.base}"></div>
+<div><label for="tx-base">Số Coin mỗi lần</label><input id="tx-base" type="number" inputmode="numeric" min="1" step="1" required value="${defaults.base}"></div>
 <div><label for="tx-checkInMinutes">Thời gian chờ (phút)</label><input id="tx-checkInMinutes" type="number" inputmode="numeric" min="1" step="1" required value="${defaults.checkInMinutes}"></div>
-<div><label for="tx-checkInMode">Cách tính xu</label><select id="tx-checkInMode"><option value="tiered">Giảm dần và thưởng chuỗi</option><option value="fixed">Cố định mỗi lần</option></select></div>
+<div><label for="tx-checkInMode">Cách tính Coin</label><select id="tx-checkInMode"><option value="fixed">Cố định mỗi lần</option><option value="tiered">Giảm dần và thưởng chuỗi</option></select></div>
 </div>
 <p id="tx-income" class="mut" aria-live="polite"></p>
 <button id="tx-save-checkin" type="button">Lưu điểm danh</button>
@@ -29,29 +30,30 @@ const html=`<section id="p-casino" class="card" style="display:none">
 <div id="tx-keys"></div></div>
 <div><h3>Xem trước trong Discord</h3>
 <label for="tx-phase">Trạng thái mẫu</label><select id="tx-phase"><option value="waiting">Chưa có người chọn</option><option value="open">Đang chọn</option><option value="rolling">Lắc xúc xắc</option><option value="result">Kết quả</option><option value="personal">Bảng cá nhân</option><option value="large">Chữ lớn</option></select>
-<p class="mut">Bảng mẫu. Khi chọn cửa, bot cập nhật số giây và tổng xu trong phần chữ, giữ nguyên ảnh. Bảng riêng theo dõi tối đa 5 phút, bấm Làm mới để tiếp tục. Sau 4 giây lắc và 6 giây hiện kết quả, bot tự mở phiên tiếp theo kể cả khi chưa có người chọn.</p>
-<p><b>Ví ban đầu · 5.000 xu</b></p>
-<p class="mut">/taixiu mở bảng cá nhân. /coin nhận thưởng từ 20 tin nhắn và 15 phút voice có bật XP thoại. Xu chỉ dùng trong server.</p>
+<p class="mut">Bảng mẫu. Khi chọn cửa, bot cập nhật số giây và tổng Coin trong phần chữ, giữ nguyên ảnh. Bảng riêng theo dõi tối đa 5 phút, bấm Làm mới để tiếp tục. Sau 4 giây lắc và 6 giây hiện kết quả, bot tự mở phiên tiếp theo kể cả khi chưa có người chọn.</p>
+<p><b id="tx-starting">Ví ban đầu · 5.000 Coin</b></p>
+<p class="mut" id="tx-coin-note">/taixiu mở bảng cá nhân. /coin nhận thưởng từ 20 tin nhắn và 15 phút voice có bật XP thoại. Coin chỉ dùng trong server.</p>
 <button id="tx-save">Lưu và đăng bảng</button>
 <a id="tx-table" class="btn ghost" href="#" target="_blank" rel="noopener" hidden>Mở bàn lớn ↗</a><p id="tx-domain" class="mut" hidden>Đặt DASHBOARD_URL trong cấu hình bot để hiện nút Mở bàn lớn trên Discord.</p>
 <a id="tx-jump" target="_blank" rel="noopener" hidden>Mở bảng hiện tại ↗</a></div></div>
 </fieldset>
 <div id="tx-admin" hidden><h3>Quà tặng và giveaway</h3>
-<p id="tx-budget"></p><p class="mut">Chỉ Quản trị viên được phát xu. Ngân sách chung 10.000 xu mỗi ngày, tối đa 2.000 xu mỗi giải. Quà không cộng vào bảng xếp hạng.</p>
+<p id="tx-budget"></p><p class="mut" id="tx-budget-note">Chỉ Quản trị viên được phát Coin. Ngân sách chung 10.000 Coin mỗi ngày, không giới hạn mỗi người. Quà không cộng vào bảng xếp hạng.</p>
 <div class="grid"><div><label for="tx-kind">Cách phát</label><select id="tx-kind"><option value="gift">Tặng trực tiếp</option><option value="draw">Giveaway ngẫu nhiên</option></select></div>
-<div><label for="tx-amount">Xu mỗi người</label><input id="tx-amount" type="number" min="1" max="2000" value="500"></div>
+<div><label for="tx-amount">Coin mỗi người</label><input id="tx-amount" type="number" min="1" value="500"></div>
 <div id="tx-to"><label for="tx-recipient">ID Discord của thành viên</label><input id="tx-recipient" inputmode="numeric" placeholder="Dán ID người nhận"></div>
 <div hidden id="tx-draw-channel"><label for="tx-destination">Kênh giveaway</label><select id="tx-destination"></select></div>
 <div hidden id="tx-draw-count"><label for="tx-count">Số người trúng</label><input id="tx-count" type="number" min="1" max="20" value="1"></div>
 <div hidden id="tx-draw-duration"><label for="tx-duration">Thời lượng</label><select id="tx-duration"><option value="5">5 phút</option><option value="10" selected>10 phút</option><option value="30">30 phút</option><option value="60">1 giờ</option></select></div></div>
-<div id="tx-award-preview"></div><button id="tx-award">Tặng xu</button>
+<div id="tx-award-preview"></div><button id="tx-award">Tặng Coin</button>
 <details><summary>Giao dịch hôm nay · 6 lần gần nhất</summary><div id="tx-log"></div></details></div>
-<p class="mut">Trong Discord, dùng /tangcoin hoặc /giveaway coin. Xu ảo không mua bán và không quy đổi.</p>
+<p class="mut" id="tx-footer-note">Trong Discord, dùng /tangcoin hoặc /giveaway coin. Coin ảo không mua bán và không quy đổi.</p>
 </section>`;
 function mount($,G,api,toast,checkInValue) {
   const base='/dashboard/api/guilds/'+G+'/casino';
   const el=k=>$('tx-'+k),val=k=>el(k).value,num=k=>Number(val(k));
-  const fmt=n=>n.toLocaleString('vi-VN')+' xu';
+  const cur=()=>val('currency')||'Coin';
+  const fmt=n=>n.toLocaleString('vi-VN')+' '+cur();
   const checkInSettings=()=>({base:num('base'),checkInMinutes:num('checkInMinutes'),checkInMode:val('checkInMode')});
   function validCheckIn() {
     return ['base','checkInMinutes'].every(key=>el(key).reportValidity());
@@ -65,15 +67,15 @@ function mount($,G,api,toast,checkInValue) {
     const hint=rolling?'Đã khóa lựa chọn · Đang lắc xúc xắc…\n🎲 Mở bát sau 4 giây':result?'3 + 5 + 4 = 12 · Tài thắng':
       '⏱️ Còn '+num('seconds')+' giây';
     el('hint').classList.toggle('tx-big',large);
-    el('hint').textContent=[hint,waiting?'Tài · 0 xu · 0 người':'Tài · 700 xu · 2 người',
-      waiting?'Xỉu · 0 xu · 0 người':'Xỉu · 1.000 xu · 1 người',
+    el('hint').textContent=[hint,waiting?'Tài · 0 '+cur()+' · 0 người':'Tài · 700 '+cur()+' · 2 người',
+      waiting?'Xỉu · 0 '+cur()+' · 0 người':'Xỉu · 1.000 '+cur()+' · 1 người',
       large?'Lịch sử từ cũ đến mới\nXỉu → Tài → Bộ ba → Xỉu → Xỉu → Tài':'',
-      priv?'Ví của bạn · 5.000 xu\n'+num('plays')+' lượt còn lại · Chỉ bạn nhìn thấy':
-        (waiting||phase==='open'?'Chọn cửa hoặc số xu, rồi xác nhận trong cửa sổ bật lên.':'')].filter(Boolean).join('\n');
+      priv?'Ví của bạn · 5.000 '+cur()+'\n'+num('plays')+' lượt còn lại · Chỉ bạn nhìn thấy':
+        (waiting||phase==='open'?'Chọn cửa hoặc số '+cur()+', rồi xác nhận trong cửa sổ bật lên.':'')].filter(Boolean).join('\n');
     const links=el('domain').hidden?['Mở bàn lớn ↗']:[];
     const rows=priv?[[large?'Xem ảnh':'Chữ lớn','Làm mới','Lịch sử'],[...links,'Ví & nhiệm vụ','Điểm Danh']]:
       [[...(result||rolling?[]:['Tài','Xỉu']),'Ví của tôi','Lịch sử'],[...links,'Điểm Danh','Thống kê','Top','Luật']];
-    if(!result&&!rolling) rows.unshift(['Chọn số xu hoặc Tất tay ▾']);
+    if(!result&&!rolling) rows.unshift(['Chọn số '+cur()+' hoặc Tất tay ▾']);
     el('keys').replaceChildren(...rows.map(keys=>{
       const line=document.createElement('div');
       for(const k of keys) {
@@ -91,20 +93,24 @@ function mount($,G,api,toast,checkInValue) {
       (placement==='normal'?'':' Khi tin gần tròn một giờ, bot đổi bảng lúc hiện kết quả. Link đến tin nhắn sẽ thay đổi.');
     const {base:b,checkInMinutes:minutes,checkInMode:mode}=checkInSettings();
     el('income').textContent=![b,minutes].every(n=>Number.isSafeInteger(n)&&n>0)
-      ?'Nhập số xu và số phút là số nguyên dương.'
+      ?'Nhập số '+cur()+' và số phút là số nguyên dương.'
       :'Mỗi '+minutes+' phút nhận một lần. '+(mode==='fixed'
         ?'Mỗi lần nhận đúng '+fmt(b)+', không cộng thưởng chuỗi.'
         :'Lượt 1–4 nhận '+fmt(b)+', lượt 5–8 nhận '+fmt(checkInValue(b,4))+', từ lượt 9 nhận '+fmt(checkInValue(b,8))+
-          '. Lượt đầu ngày được cộng tối đa 60 xu theo chuỗi.');
+          '. Lượt đầu ngày được cộng tối đa 60 '+cur()+' theo chuỗi.');
     el('save').textContent=val('enabled')==='true'?'Lưu và đăng bảng':'Tắt và gỡ bảng';
+    el('starting').textContent='Ví ban đầu · 5.000 '+cur();
+    el('coin-note').textContent='/taixiu mở bảng cá nhân. /coin nhận thưởng từ 20 tin nhắn và 15 phút voice có bật XP thoại. '+cur()+' chỉ dùng trong server.';
+    el('budget-note').textContent='Chỉ Quản trị viên được phát '+cur()+'. Ngân sách chung 10.000 '+cur()+' mỗi ngày, không giới hạn mỗi người. Quà không cộng vào bảng xếp hạng.';
+    el('footer-note').textContent='Trong Discord, dùng /tangcoin hoặc /giveaway coin. '+cur()+' ảo không mua bán và không quy đổi.';
   }
   function giftPreview() {
     const draw=val('kind')==='draw';
     for(const key of ['channel','count','duration']) el('draw-'+key).hidden=!draw;
     el('to').hidden=draw;
-    el('award').textContent=draw?'Đăng giveaway':'Tặng xu';
+    el('award').textContent=draw?'Đăng giveaway':'Tặng '+cur();
     el('award-preview').textContent=draw?
-      '🎁 Giveaway xu · '+num('count')+' giải × '+fmt(num('amount'))+' · '+num('duration')+' phút tại '+(el('destination').selectedOptions[0]?.textContent||'')+' · Tổng '+fmt(num('count')*num('amount')):
+      '🎁 Giveaway '+cur()+' · '+num('count')+' giải × '+fmt(num('amount'))+' · '+num('duration')+' phút tại '+(el('destination').selectedOptions[0]?.textContent||'')+' · Tổng '+fmt(num('count')*num('amount')):
       '🎁 Tặng '+fmt(num('amount'))+' cho '+(val('recipient')||'thành viên được chọn');
   }
   function budget(d) {
@@ -133,7 +139,7 @@ function mount($,G,api,toast,checkInValue) {
       const d=await api('GET',base);
       if(!d.config) throw new Error('Chưa tải được cài đặt.');
       for(const key of ['channelId','destination']) el(key).replaceChildren(new Option('Chọn kênh',''),...d.channels.map(c=>new Option('#'+c.name,c.id)));
-      for(const key of ['enabled','placement','channelId','seconds','base','checkInMinutes','checkInMode','plays']) el(key).value=String(d.config[key]);
+      for(const key of ['enabled','placement','channelId','seconds','base','checkInMinutes','checkInMode','plays','currency']) el(key).value=String(d.config[key]);
       el('destination').value=d.config.channelId;
       el('domain').hidden=!!d.hasTableLink;
       link(d.link);budget(d);preview();giftPreview();
@@ -154,7 +160,7 @@ function mount($,G,api,toast,checkInValue) {
   };
   el('save').onclick=async()=>{
     if(!validCheckIn()) return;
-    const cfg={enabled:val('enabled')==='true',channelId:val('channelId'),placement:val('placement'),seconds:num('seconds'),plays:num('plays'),...checkInSettings()};
+    const cfg={enabled:val('enabled')==='true',channelId:val('channelId'),placement:val('placement'),seconds:num('seconds'),plays:num('plays'),currency:val('currency'),...checkInSettings()};
     if(cfg.enabled && !cfg.channelId) return toast('Chọn kênh chơi chung.');
     if(!confirm(cfg.enabled?'Đăng bảng mới tại '+el('channelId').selectedOptions[0].textContent+' và gỡ bảng cũ nếu có?':'Tắt Tài Xỉu và gỡ bảng hiện tại?')) return;
     el('settings').disabled=true;
@@ -170,7 +176,7 @@ function mount($,G,api,toast,checkInValue) {
     try {
       const body={type:val('kind'),amount:num('amount'),recipient:val('recipient').trim(),count:num('count'),duration:num('duration'),channelId:val('destination'),requestId:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)};
       await api('POST',base+'/prize',body);
-      toast(body.type==='gift'?'Đã tặng xu.':'Đã đăng giveaway.');
+      toast(body.type==='gift'?'Đã tặng '+cur()+'.':'Đã đăng giveaway.');
       el('recipient').value='';giftPreview();
       budget(await api('GET',base));
     } catch(e) { toast(e.message); } finally { el('award').disabled=false; }

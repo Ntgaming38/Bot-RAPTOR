@@ -4,6 +4,18 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.47 — 2026-12-16 · Gộp credits thành Coin, bỏ lệnh `/credits` và daily
+
+- Chỉ còn một tiền tệ duy nhất là **Coin**. Hệ credits cũ (SocialProfile `credits`, `/credits daily` 100/ngày, nhiệm vụ chat +50 / voice +50 / daily +30) đã bỏ. Mọi cộng/trừ tiền đều qua ví Coin trong bản ghi casino của server (`casino_tables` / `data/casino/<gid>.json`, số dư khởi điểm 5.000) qua module mới `src/utils/currency.js` (`getBalance`, `addCoins` kẹp sàn 0, `getTopCoins`, `format`, `getCurrency`).
+- **Bỏ lệnh `/credits` hoàn toàn** (xóa `src/commands/fun/credits.js`; deploy sẽ gỡ lệnh khỏi Discord, còn 91 lệnh). Bỏ `daily` trong `social.js` (`claimDaily`, `DAILY_CREDITS`, `addCredits`, `getTopCredits`, trường `credits`/`lastDailyAt`). Nhiệm vụ `daily` đổi thành **`checkin`** ("Điểm danh chăm chỉ", làm `/diemdanh` hôm nay, +30 Coin); `quests.onDaily` đổi thành `quests.onCheckIn`. Trường `credits`/`lastDailyAt` vẫn giữ trong schema Mongoose `SocialProfile` để script migration còn đọc được.
+- **Điểm danh mặc định cố định mỗi lần** (`checkInMode: 'fixed'` thay `tiered`); cách giảm dần + thưởng chuỗi vẫn chọn được trên Dashboard. Cấu hình server đã lưu giữ nguyên chế độ cũ (chỉ bổ sung khi thiếu).
+- **Tặng Coin không giới hạn mỗi người** (bỏ `prizes.maxPrize` 2.000): `/tangcoin`, `/giveaway coin` và Dashboard bỏ `max="2000"`; chỉ còn ngân sách chung 10.000/ngày. Tùy chọn `so_xu` đổi thành `so_coin`.
+- **Tiền tệ đổi nhãn được**: `CURRENCIES = ['Coin','Xu','¥','VND']`, mặc định Coin, lưu theo server ở `s.config.currency`, chỉnh trên Dashboard mục Tài Xỉu (ô chọn Tiền tệ). Chỉ đổi nhãn hiển thị, số dư không đổi. Bản ghi cũ thiếu `currency` được backfill Coin; bản ghi thiếu hẳn `config` được tạo lại từ mặc định; mọi chỗ đọc `s.config.currency` chịu được `config` thiếu (mặc định Coin).
+- **Migration credits → Coin 1:1**: script mới `scripts/migrate-credits-to-coin.js` (chạy tay trên VPS sau deploy, dừng bot trước). Đọc credits từ Mongo hoặc `data/social.json`, cộng vào ví Coin cùng người/cùng server, rồi đặt credits về 0. `--dry-run` chỉ in đối chiếu không ghi; `--data-dir` chạy trên bản sao; chạy lại an toàn (credits đã 0 thì không còn gì để chuyển). Người chưa mở ví nhận thêm 5.000 khởi điểm rồi mới cộng credits.
+- Sửa lỗi phát hiện khi rà soát: `clock.state` (đồng hồ đếm giây) không có `config` nên `board.caption` đọc `s.config.currency` bị lỗi và bỏ nhịp sửa bảng — đã đưa `config` vào `clock.state` (cả lúc tạo và lúc `track()` cập nhật) và đọc `s.config?.currency` ở mọi nơi.
+- Kiểm thử: `npm test` 176/176 xanh (172 cũ + 4 mới: cấu hình tiền tệ + `coins()` từng nhãn, ví Coin cộng/trừ/sàn 0/BXH, nhiệm vụ checkin thưởng Coin, migration dry-run/chạy thật/chạy lại).
+- Chưa chạy migration trên VPS (chạy sau deploy). Số lệnh deploy sẽ là 91 (bỏ `/credits`).
+
 ## 1.0.46 — 2026-12-16 · Tài Xỉu Đỏ son & Ngà, lệnh `/taixiu` và tùy chỉnh điểm danh
 
 - Thay `/casino` bằng `/taixiu` trong danh sách lệnh, bảng điều khiển và hướng dẫn. Giữ cài đặt tắt lệnh cũ cho cả nút Discord và bàn web.

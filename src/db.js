@@ -459,6 +459,7 @@ const questProgressSchema = new mongoose.Schema({
   chat: { type: Number, default: 0 },
   voice: { type: Number, default: 0 },
   daily: { type: Boolean, default: false },
+  checkin: { type: Boolean, default: false },
   rewarded: { type: Object, default: undefined },
 });
 questProgressSchema.index({ guildId: 1, userId: 1, day: 1 }, { unique: true });

@@ -15,18 +15,20 @@ const {background}=require('../casino/scene');
 function model(s,uid,now) {
   const r=s.round, u=game.wallet(s,uid,game.periods(now).day);
   const h=results.latest(u);
+  const currency=s.config?.currency || game.DEFAULT_CURRENCY;
   // Không trả nguyên bản ghi. Trước khi hiện kết quả, xúc xắc đã được lưu ở máy chủ.
   return {
     now,ref:{id:r.id,channelId:r.channelId,messageId:r.messageId},phase:r.phase,
     seconds:s.config.seconds,checkInMinutes:s.config.checkInMinutes,endAt:r.endAt,revealAt:r.revealAt,nextAt:r.nextAt,totals:game.tally(r),
+    currency,
     result:r.phase==='result'?{side:r.result,dice:r.dice}:null,
     history:s.history.slice().reverse().map(({id,result,dice,settledAt,totals})=>({
       id,result,dice,settledAt,totals:totals && {tai:totals.tai,xiu:totals.xiu},
     })),
     statistics:game.statistics(s.history),
-    recent:(u.recent||[]).map(entry=>({...entry,title:results.title(entry)})),
+    recent:(u.recent||[]).map(entry=>({...entry,title:results.title(entry,currency)})),
     balance:u.balance,left:Math.max(0,s.config.plays-u.plays),
-    last:h && {id:h.id,net:h.net,balanceAfter:h.balanceAfter,title:results.title(h),detail:h.amount?results.detail(h):''},
+    last:h && {id:h.id,net:h.net,balanceAfter:h.balanceAfter,title:results.title(h,currency),detail:h.amount?results.detail(h,currency):''},
     choice:r.bets[uid]?{side:r.bets[uid].side,amount:r.bets[uid].amount}:null,
   };
 }

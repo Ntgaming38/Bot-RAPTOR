@@ -6,17 +6,18 @@ const {row,button,dailyButton,url,selector,display,tableLink,summary,secondsLeft
 const {editText}=require('./countdown');
 const watchMs=5*60_000;
 
-// Các nút xác nhận riêng gắn với đúng phiên, tin nhắn gốc và số xu đã hiển thị.
+// Các nút xác nhận riêng gắn với đúng phiên, tin nhắn gốc và số Coin đã hiển thị.
 function details(s,uid,gid,channelId,now,large) {
   const r=s.round, u=game.wallet(s,uid,game.periods(now).day);
+  const currency=s.config.currency || game.DEFAULT_CURRENCY;
   const last=results.latest(u);
   const stake=r.phase!=='result' && r.bets[uid];
   const left=Math.max(0,s.config.plays-u.plays);
   const personalLines=[
-    (large?'# ':'## ')+'🪙 Ví của bạn · '+coins(u.balance),
+    (large?'# ':'## ')+'🪙 Ví của bạn · '+coins(u.balance,currency),
     left+' lượt còn lại · [Bảng chung]('+url(gid,r)+')',
-    stake?'Đã chọn **'+game.label[stake.side]+'** · '+coins(stake.amount):'',
-    last?'Kết quả '+results.summary(last):'',
+    stake?'Đã chọn **'+game.label[stake.side]+'** · '+coins(stake.amount,currency):'',
+    last?'Kết quả '+results.summary(last,currency):'',
     channelId!==r.channelId?'Mở bảng chung để chơi trong kênh <#'+r.channelId+'>.':'',
   ];
   return {stake,left,balance:u.balance,lines:'\n'+personalLines.filter(Boolean).join('\n')};
@@ -29,7 +30,7 @@ async function personal(s,uid,gid,channelId,now,large=false,keepImage=false) {
   const playing=r.phase==='open' && now<r.endAt;
   body.content+=lines;
   if(channelId===r.channelId) {
-    if(playing && !stake && left) body.components.push(selector(prefix,r.messageId));
+    if(playing && !stake && left) body.components.push(selector(prefix,r.messageId,'',s.config.currency || game.DEFAULT_CURRENCY));
     const views=[
       button(prefix+(large?'personal':'large')+suffix,large?'Xem ảnh':'Chữ lớn'),
       button(prefix+(large?'large':'personal')+suffix,'Làm mới'),

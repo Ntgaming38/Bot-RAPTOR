@@ -3,37 +3,44 @@ const { randomInt } = require('node:crypto');
 const historyLimit = 50;
 const startingBalance = 5000, maxStreakBonus = 60;
 const durations = Object.freeze([15,30,45,59,60]);
+// Tên hiển thị của tiền tệ duy nhất (Coin). Quản trị viên đổi ở Dashboard,
+// mục Tài Xỉu — chỉ đổi nhãn hiển thị, giá trị trong ví không đổi.
+const CURRENCIES = Object.freeze(['Coin', 'Xu', '¥', 'VND']);
+const DEFAULT_CURRENCY = 'Coin';
 const defaults = Object.freeze({
   enabled: true, channelId: '', placement: 'sticky', seconds: 59, timingVersion: 1, plays: 20,
-  base: 100, checkInMinutes: 15, checkInMode: 'tiered',
+  base: 100, checkInMinutes: 15, checkInMode: 'fixed', currency: DEFAULT_CURRENCY,
 });
 // Xác suất nối dài khi đã có 1, 2, 3, 4, 5 kết quả cùng cửa, tính cả khả năng ra Bộ ba.
 // Tỷ lệ chuỗi kết thúc ở mỗi độ dài lần lượt là 50%, 30%, 15%, 4%, 1%.
 const repeatPercent = [50, 40, 25, 20, 0];
 const amounts = [50, 100, 200, 500, 1000];
 const label = { tai: 'Tài', xiu: 'Xỉu', draw: 'Bộ ba' };
-const coins = n => n.toLocaleString('vi-VN') + ' xu';
+const coins = (n, currency = DEFAULT_CURRENCY) => n.toLocaleString('vi-VN') + ' ' + currency;
 const initial = () => ({ version: 0, config: { ...defaults }, seq: 0, round: null, users: {}, history: [] });
 class GameError extends Error {}
 function check(value, message) { if (!value) throw new GameError(message); }
 
 function checkInConfig(input) {
   const {base, checkInMinutes=defaults.checkInMinutes, checkInMode=defaults.checkInMode}=input || {};
+  const currency = CURRENCIES.includes(input?.currency) ? input.currency : DEFAULT_CURRENCY;
   check(Number.isSafeInteger(base) && base>0 && Number.isSafeInteger(base+startingBalance+maxStreakBonus),
-    'Nhập số xu điểm danh là số nguyên dương trong phạm vi lưu trữ.');
+    'Nhập số '+currency+' điểm danh là số nguyên dương trong phạm vi lưu trữ.');
   check(Number.isSafeInteger(checkInMinutes) && checkInMinutes>0 && Number.isSafeInteger(Date.now()+checkInMinutes*60000),
     'Nhập thời gian chờ là số phút nguyên dương trong phạm vi lưu trữ.');
-  check(['tiered','fixed'].includes(checkInMode),'Chọn cách tính xu điểm danh.');
+  check(['tiered','fixed'].includes(checkInMode),'Chọn cách tính '+currency+' điểm danh.');
   return {base,checkInMinutes,checkInMode};
 }
 function config(input) {
   const { enabled, channelId, placement, seconds, plays } = input || {};
+  // Tiền tệ thiếu (bản ghi cũ, hoặc chỉ lưu riêng phần điểm danh) → Coin.
+  const currency = CURRENCIES.includes(input?.currency) ? input.currency : DEFAULT_CURRENCY;
   check(typeof enabled === 'boolean' && typeof channelId === 'string' && /^(\d{1,20})?$/.test(channelId),
     'Chọn một kênh văn bản hợp lệ.');
   check(['normal','pin','sticky'].includes(placement), 'Chọn cách hiển thị bảng.');
   check(durations.includes(seconds), 'Thời lượng không hợp lệ.');
   check(Number.isInteger(plays) && plays >= 1 && plays <= 20, 'Chọn từ 1 đến 20 lượt mỗi ngày.');
-  return { enabled, channelId, placement, seconds, timingVersion:defaults.timingVersion, plays, ...checkInConfig(input) };
+  return { enabled, channelId, placement, seconds, timingVersion:defaults.timingVersion, plays, currency, ...checkInConfig(input) };
 }
 
 // Cùng mốc ngày Việt Nam với /quests. Tuần bắt đầu thứ Hai.
@@ -126,13 +133,14 @@ function canChoose(s, ref, now) {
 }
 function choose(s, ref, uid, side, amount, now) {
   const r = canChoose(s,ref,now);
+  const currency = s.config?.currency || DEFAULT_CURRENCY;
   check(side === 'tai' || side === 'xiu', 'Chọn Tài hoặc Xỉu.');
-  check(Number.isSafeInteger(amount) && amount > 0, 'Nhập số xu nguyên dương.');
+  check(Number.isSafeInteger(amount) && amount > 0, 'Nhập số '+currency+' nguyên dương.');
   check(!r.bets[uid], 'Bạn đã chọn trong phiên này.');
   const day = periods(now).day;
   const u = wallet(s,uid,day);
   check(u.plays < s.config.plays, 'Bạn đã dùng hết lượt hôm nay.');
-  check(u.balance >= amount, 'Không đủ xu. Dùng /coin để xem số dư và thời gian điểm danh tiếp theo.');
+  check(u.balance >= amount, 'Không đủ '+currency+'. Dùng /coin để xem số dư và thời gian điểm danh tiếp theo.');
   check(Number.isSafeInteger(u.balance+amount),'Số dư vượt độ chính xác lưu trữ.');
   u.balance -= amount;
   u.plays++;
@@ -142,7 +150,7 @@ function choose(s, ref, uid, side, amount, now) {
 // Discord và bàn web phải cùng kiểm tra lại ví tại thời điểm xác nhận.
 function confirmChoice(s,ref,uid,side,amount,full,now) {
   const balance=wallet(s,uid,periods(now).day).balance;
-  check(full===(balance===amount),'Số dư đã thay đổi. Hãy chọn lại số xu.');
+  check(full===(balance===amount),'Số dư đã thay đổi. Hãy chọn lại số '+(s.config?.currency || DEFAULT_CURRENCY)+'.');
   return choose(s,ref,uid,side,amount,now);
 }
 function outcome(dice) {
@@ -225,4 +233,5 @@ function ranking(s, key, period) {
     .map(([id,u]) => ({ id, net:u[key].net })).sort((a,b) => b.net-a.net).slice(0,5);
 }
 module.exports = { defaults, durations, amounts, label, coins, initial, GameError, check, config, periods, wallet,
-  confirmChoice, checkInConfig, nextClaimAt, checkInValue, claim, collect, rewards, next, verify, canChoose, choose, outcome, tally, advance, statistics, ranking };
+  confirmChoice, checkInConfig, nextClaimAt, checkInValue, claim, collect, rewards, next, verify, canChoose, choose, outcome, tally, advance, statistics, ranking,
+  CURRENCIES, DEFAULT_CURRENCY, startingBalance };

@@ -3,7 +3,8 @@ const { successEmbed, errorEmbed } = require('../../utils/embeds');
 const prizes = require('../../casino/prizes');
 const { store } = require('../../casino/store');
 const { service } = require('../../casino/service');
-const { check, coins } = require('../../casino/game');
+const { check } = require('../../casino/game');
+const currency = require('../../utils/currency');
 const gw = require('../../utils/giveaways');
 
 module.exports = {
@@ -16,8 +17,8 @@ module.exports = {
       .addStringOption(o => o.setName('duration').setDescription('VD: 10m, 1h, 1d (trống = mặc định server)'))
       .addIntegerOption(o => o.setName('winners').setDescription('Số người thắng (trống = mặc định)').setMinValue(1).setMaxValue(20))
       .addChannelOption(o => o.setName('channel').setDescription('Kênh đăng (trống = kênh mặc định/kênh hiện tại)').addChannelTypes(ChannelType.GuildText)))
-    .addSubcommand(s => s.setName('coin').setDescription('Quản trị viên mở giveaway xu tự trả thưởng')
-      .addIntegerOption(o => o.setName('so_xu').setDescription('Số xu mỗi người thắng nhận được').setMinValue(1).setMaxValue(prizes.maxPrize).setRequired(true))
+    .addSubcommand(s => s.setName('coin').setDescription('Quản trị viên mở giveaway Coin tự trả thưởng')
+      .addIntegerOption(o => o.setName('so_coin').setDescription('Số Coin mỗi người thắng nhận được').setMinValue(1).setRequired(true))
       .addStringOption(o => o.setName('duration').setDescription('Thời gian, mặc định 10m'))
       .addIntegerOption(o => o.setName('winners').setDescription('Số người trúng, mặc định 1').setMinValue(1).setMaxValue(20))
       .addChannelOption(o => o.setName('channel').setDescription('Kênh nhận giveaway').addChannelTypes(ChannelType.GuildText)))
@@ -34,10 +35,11 @@ module.exports = {
       const duration=gw.parseDuration(options.getString('duration')||'10m');
       check(channel.guildId===guildId && channel.permissionsFor(interaction.member)?.has([PermissionFlagsBits.ViewChannel,PermissionFlagsBits.SendMessages]),'Chọn kênh bạn được phép gửi tin.');
       check(duration,'Thời lượng không hợp lệ. Ví dụ 10m, 1h, 1d.');
-      const count=options.getInteger('winners')||1, amount=options.getInteger('so_xu',true);
+      const count=options.getInteger('winners')||1, amount=options.getInteger('so_coin',true);
+      const label=await currency.getCurrency(guildId);
       const msg=await service.startDraw(channel,{host:interaction.user.id,count,amount,endsAt:Date.now()+duration});
-      require('../../utils/activity').record(guildId,'giveaway',interaction.user.id+' tạo '+count+' giải × '+coins(amount)+' · '+msg.id).catch(()=>{});
-      return '🎁 [Đã đăng giveaway]('+msg.url+') · '+count+' giải × '+coins(amount)+'.';
+      require('../../utils/activity').record(guildId,'giveaway',interaction.user.id+' tạo '+count+' giải × '+currency.format(amount,label)+' · '+msg.id).catch(()=>{});
+      return '🎁 [Đã đăng giveaway]('+msg.url+') · '+count+' giải × '+currency.format(amount,label)+'.';
     });
     if (sub === 'start') {
       const prize = interaction.options.getString('prize', true);
@@ -64,10 +66,10 @@ module.exports = {
       const mid = interaction.options.getString('message_id', true);
       const draw=prizes.find(await store.read(interaction.guildId),mid);
       if(draw) return prizes.asAdmin(interaction,async()=>{
-        check(sub!=='reroll','Không quay lại giveaway xu để tránh trả thưởng trùng.');
+        check(sub!=='reroll','Không quay lại giveaway Coin để tránh trả thưởng trùng.');
         check(!draw.winners,'Giveaway này đã trả thưởng.');
         const result=await service.resolveDraw(interaction.guildId,mid,true);
-        return 'Đã kết thúc giveaway xu. Số người trúng giải · '+result.winners.length+'.';
+        return 'Đã kết thúc giveaway Coin. Số người trúng giải · '+result.winners.length+'.';
       });
       const found = await gw.findByMessageId(mid);
       if (!found || found.guildId!==interaction.guildId) return interaction.reply({ embeds: [errorEmbed('Không tìm thấy giveaway với message ID này.')], ephemeral: true });

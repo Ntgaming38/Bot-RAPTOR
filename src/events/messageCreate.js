@@ -64,8 +64,9 @@ module.exports = {
     try {
       const q = await require('../utils/quests').bumpChat(message.guild.id, message.author.id);
       if (q?.completed) {
-        await message.channel.send(`🎯 ${message.author} vừa hoàn thành nhiệm vụ **${q.completed.name}** (+${q.completed.reward} credits)! Gõ /quests để xem nhiệm vụ hôm nay.`).catch(() => {});
-        require('../utils/activity').record(message.guild.id, 'quest', `@${message.author.tag} hoàn thành nhiệm vụ “${q.completed.name}” (+${q.completed.reward} credits)`).catch(() => {});
+        const label = await require('../utils/currency').getCurrency(message.guild.id);
+        await message.channel.send(`🎯 ${message.author} vừa hoàn thành nhiệm vụ **${q.completed.name}** (+${require('../utils/currency').format(q.completed.reward, label)})! Gõ /quests để xem nhiệm vụ hôm nay.`).catch(() => {});
+        require('../utils/activity').record(message.guild.id, 'quest', `@${message.author.tag} hoàn thành nhiệm vụ “${q.completed.name}” (+${require('../utils/currency').format(q.completed.reward, label)})`).catch(() => {});
       }
     } catch {}
 

@@ -25,7 +25,7 @@ async function remove(channel,id) {
   if(msg?.author.id!==channel.client.user.id) return;
   await msg.delete().catch(()=>msg.edit({components:[],content:'Bảng đã đóng. Dùng /taixiu để tìm bảng hiện tại.'}));
 }
-// Mỗi tin chỉ gửi một ảnh khi mở phiên. Tổng xu thay đổi trong phần chữ.
+// Mỗi tin chỉ gửi một ảnh khi mở phiên. Tổng Coin thay đổi trong phần chữ.
 function openImageKey(r) {
   return [r.channelId,r.messageId,r.id,r.endAt].join(':');
 }
@@ -100,7 +100,7 @@ function createService({store=defaultStore,now=Date.now,render=board.payload}={}
     const r=s.round, old=clocks.get(gid);
     if(!postedLeft && old && r?.phase==='open' && old.key===openImageKey(r)) {
       if(s.version>=old.version) {
-        old.state={round:r,history:s.history};
+        old.state={round:r,history:s.history,config:s.config};
         old.version=s.version;
       }
       return old;
@@ -116,7 +116,9 @@ function createService({store=defaultStore,now=Date.now,render=board.payload}={}
     }
     clocks.delete(gid);
     if(r?.phase!=='open') return;
-    const clock={key:openImageKey(r),state:{round:r,history:s.history},version:s.version,posted:postedLeft>0,
+    // clock.state chỉ giữ round + history + config (đủ để board.caption vẽ
+    // lại mà không đọc lại DB mỗi giây). Không có config thì mặc định Coin.
+    const clock={key:openImageKey(r),state:{round:r,history:s.history,config:s.config},version:s.version,posted:postedLeft>0,
       from:Math.min(60,postedLeft||board.secondsLeft(r,now())),seen:new Set(postedLeft?[postedLeft]:[]),
       samples:0,busy:0,sent:0,limited:0,errors:0,missing:0,maxMs:0,reported:reported.has(gid)};
     reported.add(gid);
@@ -296,7 +298,7 @@ function createService({store=defaultStore,now=Date.now,render=board.payload}={}
         check(s.seq===state.seq && state.round?.messageId===old?.messageId &&
           state.round?.phase===old?.phase,'Bảng vừa thay đổi, vui lòng thử lại.');
         check(now()<deadline,'Phiên vừa kết thúc.');
-        if(reset) check(!active(state.round),'Đã có người chọn xu. Hãy chờ phiên kết thúc.');
+        if(reset) check(!active(state.round),'Đã có người chọn Coin. Hãy chờ phiên kết thúc.');
         state.config=cfg;
         if(reset) state.round=null;
         if(cfg.enabled) {
@@ -404,7 +406,7 @@ function createService({store=defaultStore,now=Date.now,render=board.payload}={}
     checkChannel(channel,false);
     const preview=await store.read(gid);
     prizes.create(preview,{...opts,id:'preview',channelId:channel.id},now());
-    const msg=await channel.send(prizes.payload(opts));
+    const msg=await channel.send(prizes.payload(opts,preview.config?.currency));
     try {
       await store.update(gid,s=>prizes.create(s,{...opts,id:msg.id,channelId:channel.id},now()));
     } catch(e) { await msg.delete().catch(warn); throw e; }
@@ -425,7 +427,7 @@ function createService({store=defaultStore,now=Date.now,render=board.payload}={}
       const channel=client?.guilds.cache.get(gid)?.channels.cache.get(d.channelId);
       try {
         if(!channel) throw Object.assign(new Error('Chưa tìm thấy kênh giveaway.'),{code:10003});
-        await channel.messages.edit(id,prizes.payload(d));
+        await channel.messages.edit(id,prizes.payload(d,s.config?.currency));
       } catch(e) {
         if(![10003,10008,50013].includes(e.code)) {
           schedule(gid,id,60000);

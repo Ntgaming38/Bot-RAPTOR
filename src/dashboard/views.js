@@ -219,7 +219,7 @@ ${require('./musicView').html}
 <div id="p-v" class="card" style="display:none"><h2>Giveaway mặc định</h2>
 <div><label>Kênh đăng giveaway mặc định</label><select id="v-channel"></select></div>
 <div class="grid"><div><label>Số người thắng mặc định</label><input id="v-winners" type="number" min="1" max="20" value="1"></div><div><label>Thời gian mặc định (VD: 10m, 1h, 1d)</label><input id="v-duration" value="10m"></div></div>
-<button id="v-save">Lưu</button><p class="mut">Lệnh <b>/giveaway start</b> dùng mặc định ở đây. Để phát xu tự động, xem mục <b>Tài Xỉu</b> hoặc dùng <b>/giveaway coin</b>.</p></div>
+<button id="v-save">Lưu</button><p class="mut">Lệnh <b>/giveaway start</b> dùng mặc định ở đây. Để phát Coin tự động, xem mục <b>Tài Xỉu</b> hoặc dùng <b>/giveaway coin</b>.</p></div>
 ${overview.html}
 <div id="p-mod" class="card" style="display:none"><h2>Thao tác kiểm duyệt</h2>
 <div class="grid"><div><label>Hành động</label><select id="md-act"><option value="warn">⚠️ Warn</option><option value="timeout">⏳ Timeout</option><option value="kick">👢 Kick</option><option value="ban">🔨 Ban</option><option value="unban">♻️ Unban (dùng ID)</option></select></div><div><label>User ID</label><input id="md-user" placeholder="123..."></div></div>
@@ -272,14 +272,14 @@ ${overview.html}
 <button id="tv-save" type="button">Lưu cấu hình voice tạm</button></div>
 ${require('./casinoView').html}
 <div id="p-shop" class="card" style="display:none"><h2>Cửa hàng role</h2>
-<p class="mut">Thành viên xem hàng bằng <b>/shop list</b> và mua bằng <b>/shop buy</b>. Credits kiếm được qua <b>/credits daily</b>, rep và hoạt động trong server.</p>
+<p class="mut">Thành viên xem hàng bằng <b>/shop list</b> và mua bằng <b>/shop buy</b>. Coin kiếm được qua <b>/diemdanh</b>, nhiệm vụ và hoạt động trong server.</p>
 <div id="shop-items"></div>
 <button class="ghost" id="shop-add">+ Thêm mặt hàng</button><br>
 <button id="shop-save">Lưu cửa hàng</button>
 <hr style="border:0;border-top:1px solid var(--line);margin:22px 0">
 <h3>Hộp quà ngẫu nhiên</h3>
 <p class="mut">Thành viên gõ <b>/gacha open</b> để mở hộp. Đặt giá mở, thêm các phần quà và trọng số (số càng lớn càng dễ trúng; tỉ lệ % tự chia theo trọng số). Quà có thể kèm role được gán tự động.</p>
-<div style="max-width:260px"><label>Giá mở 1 hộp (credits)</label><input id="gc-cost" type="number" min="1" value="100"></div>
+<div style="max-width:260px"><label>Giá mở 1 hộp (Coin)</label><input id="gc-cost" type="number" min="1" value="100"></div>
 <div id="gc-prizes" style="margin-top:10px"></div>
 <button class="ghost" id="gc-add" type="button">+ Thêm phần quà</button><br>
 <button id="gc-save" type="button">Lưu hộp gacha</button></div>
@@ -500,8 +500,8 @@ function addInvRule(code,roleId){const div=document.createElement('div');div.cla
 async function loadInvites(){try{const d=await api('GET','/dashboard/api/guilds/'+G+'/invites');$('inv-on').checked=!!(d.cfg&&d.cfg.enabled);$('inv-rules').innerHTML='';((d.cfg&&d.cfg.rules)||[]).forEach(r=>addInvRule(r.code,r.roleId));$('inv-list').innerHTML=(d.invites&&d.invites.length)?d.invites.map(i=>'<div>discord.gg/<b>'+X(i.code)+'</b> — '+(i.uses||0)+' lượt dùng'+(i.inviter?' · tạo bởi '+X(i.inviter):'')+'</div>').join(''):'Chưa đọc được link mời nào (bot cần quyền Quản lý server để xem link mời).';$('inv-stats').innerHTML=(d.stats&&d.stats.length)?d.stats.map(s=>'<div><b>'+X(s.name)+'</b> — '+s.total+' lượt mời</div>').join(''):'Chưa có dữ liệu.'}catch(e){}}
 $('inv-add').onclick=()=>addInvRule('','');
 $('inv-save').onclick=async()=>{const rules=[...document.querySelectorAll('.inv-rule')].map(r=>({code:r.querySelector('.inv-code').value.trim(),roleId:r.querySelector('.inv-role').value})).filter(r=>r.code&&r.roleId);try{await api('PUT','/dashboard/api/guilds/'+G+'/invites',{enabled:$('inv-on').checked,rules});toast('Đã lưu role theo link mời ('+rules.length+' quy tắc)')}catch(e){toast('Lỗi: '+e.message)}};
-// ===== Shop credits =====
-function addShopItem(it){it=it||{};const div=document.createElement('div');div.className='shop-item';div.innerHTML='<div class="grid"><div><label>Mã mặt hàng (dùng trong /shop buy)</label><input class="sh-id" value="'+X(it.id||'')+'" placeholder="vip1"></div><div><label>Tên hiển thị</label><input class="sh-name" value="'+X(it.name||'')+'" placeholder="Role VIP"></div></div><div class="grid"><div><label>Giá (credits)</label><input class="sh-price" type="number" min="1" value="'+(it.price||100)+'"></div><div><label>Role nhận được</label><select class="sh-role">'+roleOpts(it.roleId||'')+'</select></div></div><div><label>Mô tả (tuỳ chọn)</label><input class="sh-desc" value="'+X(it.desc||'')+'"></div><button class="ghost sh-del" type="button">Xóa mặt hàng</button><hr style="border:0;border-top:1px solid rgba(255,255,255,.06);margin:14px 0">';div.querySelector('.sh-del').onclick=()=>div.remove();$('shop-items').appendChild(div)}
+// ===== Shop Coin =====
+function addShopItem(it){it=it||{};const div=document.createElement('div');div.className='shop-item';div.innerHTML='<div class="grid"><div><label>Mã mặt hàng (dùng trong /shop buy)</label><input class="sh-id" value="'+X(it.id||'')+'" placeholder="vip1"></div><div><label>Tên hiển thị</label><input class="sh-name" value="'+X(it.name||'')+'" placeholder="Role VIP"></div></div><div class="grid"><div><label>Giá (Coin)</label><input class="sh-price" type="number" min="1" value="'+(it.price||100)+'"></div><div><label>Role nhận được</label><select class="sh-role">'+roleOpts(it.roleId||'')+'</select></div></div><div><label>Mô tả (tuỳ chọn)</label><input class="sh-desc" value="'+X(it.desc||'')+'"></div><button class="ghost sh-del" type="button">Xóa mặt hàng</button><hr style="border:0;border-top:1px solid rgba(255,255,255,.06);margin:14px 0">';div.querySelector('.sh-del').onclick=()=>div.remove();$('shop-items').appendChild(div)}
 async function loadShop(){try{const d=await api('GET','/dashboard/api/guilds/'+G+'/shop');const box=$('shop-items');box.innerHTML='';(d.items||[]).forEach(addShopItem);if(!(d.items||[]).length)box.innerHTML='<p class="mut">Chưa có mặt hàng nào — bấm “+ Thêm mặt hàng” để bắt đầu.</p>'}catch(e){}loadGacha().catch(()=>{})}
 $('shop-add').onclick=()=>{const b=$('shop-items');if(b.querySelector('.mut'))b.innerHTML='';addShopItem({})};
 $('shop-save').onclick=async()=>{const items=[...document.querySelectorAll('.shop-item')].map(r=>({id:r.querySelector('.sh-id').value.trim(),name:r.querySelector('.sh-name').value.trim(),price:parseInt(r.querySelector('.sh-price').value||'0',10),roleId:r.querySelector('.sh-role').value||null,desc:r.querySelector('.sh-desc').value.trim()})).filter(x=>x.name);try{await api('PUT','/dashboard/api/guilds/'+G+'/shop',{items});toast('Đã lưu cửa hàng ('+items.length+' mặt hàng)')}catch(e){toast('Lỗi: '+e.message)}};

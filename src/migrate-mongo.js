@@ -77,6 +77,8 @@ async function main() {
   }
 
   // 2) Economy: social.json { guildId: { userId: profile } }
+  // Chỉ chuyển rep/points — credits đã bỏ từ 1.0.47, số dư credits cũ được
+  // chuyển sang Coin bằng scripts/migrate-credits-to-coin.js.
   {
     const data = readData('social.json');
     if (data === undefined) note('SocialProfile', 0, 'không có file');
@@ -85,8 +87,8 @@ async function main() {
       for (const [guildId, users] of Object.entries(data)) {
         for (const [userId, p] of Object.entries(users || {})) {
           await upsert(SocialProfile, { guildId, userId }, {
-            rep: p.rep || 0, credits: p.credits || 0, points: p.points || 0,
-            lastRepAt: p.lastRepAt || 0, lastRepTo: p.lastRepTo ?? null, lastDailyAt: p.lastDailyAt || 0,
+            rep: p.rep || 0, points: p.points || 0,
+            lastRepAt: p.lastRepAt || 0, lastRepTo: p.lastRepTo ?? null,
           });
           n++;
         }
