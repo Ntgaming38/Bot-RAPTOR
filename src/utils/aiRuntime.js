@@ -115,10 +115,10 @@ async function prepare(dir, progress, weights) {
   }
 }
 
-function launch({bin, file}, key, threads) {
+function launch({bin, file}, key, threads, model) {
   const child = spawn(path.join(bin,'llama-server'), [
     '--offline','--model',file,'--threads',String(threads),'--threads-batch',String(threads),'--threads-http','2','--parallel','1',
-    '--ctx-size',String(reply.contextSize),'--n-gpu-layers','0','--host','127.0.0.1','--port','0','--no-ui','--no-slots',
+    '--ctx-size',String(reply.contextFor(model)),'--n-gpu-layers','0','--host','127.0.0.1','--port','0','--no-ui','--no-slots',
     '--no-warmup','--reasoning','off','--sleep-idle-seconds','120','--cache-ram','0',
     '--batch-size','256','--ubatch-size','128','--load-mode','none',
   ], {cwd:bin, stdio:['ignore','pipe','pipe'], ...(ROOT ? {uid:65534,gid:65534} : {}),
@@ -165,9 +165,9 @@ async function generate(url, key, messages, limit, model) {
 function createRuntime({dir=CACHE, model=MODEL, install=prepare, run=launch, report=()=>{}, retries=2} = {}) {
   if(!Object.hasOwn(models,model)) throw Error('model');
   const threads=threadsFor(model);
-  let phase = 'checking', child, url, key, job, stopped = false, retry, failures = 0;
+  let phase = 'checking', child, url, key, job, stopped = false, retry, retryAt=null, failures = 0;
   const change = state => { phase = state; report(state); };
-  const status = () => ({ready:phase === 'ready', phase, engine:'llama.cpp', model, threads});
+  const status = () => ({ready:phase === 'ready', phase, engine:'llama.cpp', model, threads,...(retryAt?{retryAt}:{})});
   const stop = async () => {
     stopped = true;
     clearTimeout(retry);
@@ -183,8 +183,11 @@ function createRuntime({dir=CACHE, model=MODEL, install=prepare, run=launch, rep
   function failed(reason) {
     if (stopped || retry) return;
     change(['memory','memory_unknown','memory_capacity','disk','platform','directory','checksum','download_error','runner','timeout'].includes(reason) ? reason : 'failed');
-    if (failures++ < retries && !['platform','directory','checksum'].includes(phase)) {
-      retry = setTimeout(() => { retry = null; start(); }, 60_000 * failures);
+    const lowMemory=model==='qwen3:4b-instruct' && ['memory','memory_unknown'].includes(phase);
+    if ((++failures<=retries || (retries>0 && lowMemory)) && !['platform','directory','checksum','memory_capacity'].includes(phase)) {
+      const delay=Math.min(300_000,60_000*2**Math.min(failures-1,3));
+      retryAt=Date.now()+delay;
+      retry = setTimeout(() => { retry = null; retryAt=null; start(); }, delay);
       retry.unref();
     }
   }
@@ -195,7 +198,7 @@ function createRuntime({dir=CACHE, model=MODEL, install=prepare, run=launch, rep
       files = await install(dir, change, models[model]);
       if (stopped) return;
       key = crypto.randomBytes(32).toString('hex');
-      proc = child = run(files, key, threads);
+      proc = child = run(files, key, threads, model);
       const onExit = () => proc.kill();
       process.once('exit', onExit);
       proc.once('close', () => {

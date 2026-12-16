@@ -1,3 +1,4 @@
+const ops=require('./operationsView');
 const chooser = require('./chooser');
 const navigation = require('./navigation');
 const overview = require('./overview');
@@ -209,6 +210,7 @@ function guild(gid, user) {
 <button id="o-save">Lưu</button><p class="mut">Log nào tắt thì bot bỏ qua luôn, khỏi spam.</p></div>
 ${require('./musicView').html}
 <div id="p-ai" class="card" style="display:none"><h2>Trò chuyện với RAPTOR</h2>
+${ops.html}
 <label class="chk"><input type="checkbox" id="ai-on"> Bật AI Chat</label>
 <p class="mut">Trò chuyện miễn phí · 0 Coin mỗi tin. Trong kênh đã chọn, RAPTOR trả lời mà không cần tag. Ở kênh khác, bot im lặng.</p>
 <div class="grid">
@@ -490,6 +492,11 @@ async function api(m,url,body){
       },5000);
     }
     watchModel();
+    if(aic.local?.canMonitor)(${ops.mount})(async()=>{
+      const state=await api('GET','/dashboard/api/guilds/'+G+'/aichat');
+      aic.local=state.local;
+      updateSource();
+    });
     $('ai-compare').onclick=async()=>{
       if(!confirm('Tải tối đa 3,86 GB để thử cả hai mô hình và nâng từ 0.6B lên 1.7B nếu đạt?'))return;
       $('ai-compare').disabled=true;
@@ -725,7 +732,7 @@ ${require('./studio').script}
 ${require('./casinoView').script}
 ${navigation.script}
 overviewUI.load();
-</script>`,navigation.styles);
+</script>`,navigation.styles+ops.styles);
 }
 
 module.exports = { login, home, guild, landing, inviteUrl, setCmdCount };

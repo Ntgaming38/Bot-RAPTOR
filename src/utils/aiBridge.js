@@ -239,16 +239,13 @@ async function deliverAnswer(client, item, rawText) {
   if (!ch || (typeof ch.isTextBased === 'function' && !ch.isTextBased())) return { ok: false, answer };
   const cfg=await aiChat.current(item.guildId,item.channelId,'bridge');
   if(!cfg) return {ok:false,obsolete:true};
-  const message=require('./messageStyle').content(answer,cfg.look);
-  let posted = false;
-  if (item.messageId && typeof ch.messages?.fetch === 'function') {
-    const orig = await ch.messages.fetch(item.messageId).catch(() => null);
-    if (orig && typeof orig.reply === 'function') {
-      await orig.reply({ ...message, allowedMentions: { parse: [], repliedUser: true } });
-      posted = true;
-    }
+  const orig=item.messageId && ch.messages?.fetch ? await ch.messages.fetch(item.messageId).catch(()=>null) : null;
+  for(const part of aiChat.splitAnswer(answer)){
+    if(!await aiChat.current(item.guildId,item.channelId,'bridge'))return {ok:false,obsolete:true};
+    const message={...require('./messageStyle').content(part,cfg.look),allowedMentions:{parse:[],repliedUser:false}};
+    if(orig?.reply)await orig.reply(message);
+    else await ch.send(message);
   }
-  if (!posted) await ch.send({ ...message, allowedMentions: { parse: [] } });
   try {
     if(cfg.memory)aiChat.pushHistory(
       aiChat.conversationKey(item.guildId,item.channelId,item.authorId),

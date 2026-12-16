@@ -4,6 +4,13 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.60 — 2026-12-17 · Vận hành RAPTOR và hội thoại Qwen
+
+- Sửa tình trạng 4B ngừng thử khi thiếu RAM lúc khởi động. Tự thử lại với khoảng chờ tăng dần và giữ nguyên chế độ chỉ dùng 4B.
+- Chủ bot xem CPU, RAM khả dụng, đĩa trống, hàng đợi, thời gian trả lời, phiên bản và lịch sử cập nhật trên Dashboard. Cảnh báo khi bản mới bị chặn, tài nguyên thấp hoặc bộ hẹn giờ ngừng chạy. Có thể khởi động lại AI riêng khi rảnh.
+- AI cục bộ báo vị trí chờ. Chia câu trả lời dài, kiểm tra lại quyền gửi từng phần, giữ tối đa 4 cặp hỏi đáp gần nhất cho 4B và tăng giới hạn câu trả lời chi tiết lên 768 token.
+- Kiểm chứng bằng bộ kiểm thử tự động, mô phỏng cập nhật VPS, kiểm tra Dashboard trên màn hình hẹp và thử khởi động lại Qwen3 4B Instruct.
+
 ## 1.0.59 — 2026-12-17 · Cách ly kiểm thử Qwen khi cập nhật VPS
 
 - Khi VPS đã lưu lựa chọn 4B, hai bài kiểm thử cài mới có thể đọc nhầm `selection.json` của bot đang chạy và làm bản cập nhật bị chặn. Dùng thư mục tạm riêng cho từng bài kiểm tra khởi động, bỏ ảnh hưởng của cấu hình ghim mô hình từ môi trường.

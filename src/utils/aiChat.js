@@ -21,6 +21,50 @@ const MAX_ACTIVE_CHANNELS = 3;
 const MAX_WAITING_PER_CHANNEL = 5;
 const MAX_WAITING_TOTAL = 50;
 
+// Số liệu tổng hợp của AI cục bộ, không lưu tin nhắn hoặc ID ở đây.
+const durations=[];
+function workload(){
+  return {waiting:pendingReplies.filter(j=>!j.cancelled && j.cfg.provider==='local').length,
+    active:[...activeReplies].filter(j=>j.cfg.provider==='local').length,
+    samples:durations.length,lastMs:durations.at(-1)??null,
+    meanMs:durations.length?Math.round(durations.reduce((a,b)=>a+b,0)/durations.length):null};
+}
+const quiet={parse:[],repliedUser:false};
+function notice(job,position){
+  if(job.cfg.provider!=='local' || job.position===position)return;
+  job.position=position;
+  if(!job.showPosition)return;
+  job.noticeTask=Promise.resolve(job.noticeTask).then(async()=>{
+    if(job.cancelled || job.finished || job.position!==position || (!position && !job.notice))return;
+    if(!await current(job.message.guild.id,job.channelId,'local') || job.cancelled || job.finished || job.position!==position)return;
+    const content=position?'Bạn đang ở vị trí **'+position+'** trong hàng chờ AI.':'RAPTOR đang soạn câu trả lời…';
+    const body={content,allowedMentions:quiet};
+    if(job.notice)await job.notice.edit?.(body);
+    else job.notice=await job.message.reply(body);
+  }).catch(()=>{});
+}
+function refreshPositions(){
+  let pos=0;
+  for(const job of pendingReplies)if(!job.cancelled && job.cfg.provider==='local')notice(job,++pos);
+}
+function clearNotice(job){
+  clearTimeout(job.waitTimer);
+  job.finished=true;
+  Promise.resolve(job.noticeTask).then(()=>job.notice?.delete?.()).catch(()=>{});
+}
+function cancelJobs(matches){
+  for(const job of activeReplies)if(matches(job.key)){job.cancelled=true;clearNotice(job);}
+  for(let i=pendingReplies.length-1;i>=0;i--){
+    const job=pendingReplies[i];
+    if(!matches(job.key))continue;
+    pendingReplies.splice(i,1);
+    job.cancelled=true;
+    clearNotice(job);
+    job.resolve(false);
+  }
+  refreshPositions();
+}
+
 function drainReplies() {
   while (busyChannels.size < MAX_ACTIVE_CHANNELS) {
     const localBusy = [...activeReplies].some(job => job.cfg.provider==='local');
@@ -28,11 +72,15 @@ function drainReplies() {
       !(localBusy && job.cfg.provider==='local'));
     if (index < 0) return;
     const [job] = pendingReplies.splice(index, 1);
+    clearTimeout(job.waitTimer);
+    notice(job,0);
+    refreshPositions();
     busyChannels.add(job.channelId);
     activeReplies.add(job);
     runReply(job)
       .then(job.resolve, job.reject)
       .finally(() => {
+        clearNotice(job);
         activeReplies.delete(job);
         busyChannels.delete(job.channelId);
         drainReplies();
@@ -78,12 +126,50 @@ function sanitize(text) {
     .replace(/<@&\d+>/g, '@role')
     .replace(/<@!?\d+>/g, '@user')
     .trim();
-  if (out.length > MAX_OUTPUT_CHARS) {
-    const cut = out.slice(0, MAX_OUTPUT_CHARS);
-    const nl = Math.max(cut.lastIndexOf('\n'), cut.lastIndexOf('. '));
-    out = (nl > 400 ? cut.slice(0, nl + 1) : cut).trim() + ' …';
-  }
   return out;
+}
+
+// Discord đếm chiều dài UTF-16. Đóng và mở lại khối mã khi phải chia giữa khối.
+function splitAnswer(text){
+  const parts=[];
+  let rest=text, fence='';
+  while(rest.length){
+    const room=MAX_OUTPUT_CHARS-fence.length-4;
+    if(rest.length+fence.length<=MAX_OUTPUT_CHARS){if(rest.trim())parts.push(fence+rest);break;}
+    const window=rest.slice(0,room);
+    let n=room;
+    for(const sep of ['\n\n','\n','. ',' ']){
+      const k=window.lastIndexOf(sep);
+      if(k>=room*0.45){n=k+sep.length;break;}
+    }
+    if(/[\uD800-\uDBFF]/.test(rest[n-1]))n--;
+    while(n>0 && rest[n-1]==='`' && rest[n]==='`' && n>room-3)n--;
+    const chunk=fence+rest.slice(0,n);
+    let next='';
+    for(const m of chunk.matchAll(/```([^\n`]{0,24})/g))next=next?'':'```'+(/^[\w+.-]*$/.test(m[1])?m[1]:'')+'\n';
+    if(chunk.trim())parts.push(chunk+(next?'\n```':''));
+    fence=next;
+    rest=rest.slice(n);
+  }
+  return parts;
+}
+
+async function deliver(message,text,look,valid,job){
+  const pieces=splitAnswer(text);
+  if(job){job.finished=true;await job.noticeTask;}
+  for(const part of pieces){
+    if(!await valid())return false;
+    const payload={...require('./messageStyle').content(part,look),allowedMentions:quiet};
+    if(job?.notice?.edit){
+      try{
+        await job.notice.edit({content:null,...payload});
+        job.notice=null;
+        continue;
+      }catch{ /* Lời nhắc đã bị xóa. Trả lời vào tin gốc. */ }
+    }
+    await message.reply(payload);
+  }
+  return true;
 }
 
 // ── Dữ liệu server trực tiếp cho AI ─────────────────────────────────────────
@@ -333,12 +419,12 @@ function clearHistory(guildId,channelId,authorId) {
   for(const k of history.keys()) if(matches(k)) history.delete(k);
   if(single)local.forget(key);
   else local.clearChannel(prefix);
-  for(const job of [...pendingReplies,...activeReplies]) if(matches(job.key)) job.cancelled=true;
+  cancelJobs(matches);
 }
 function clearGuild(gid){
   for(const k of history.keys()) if(k.startsWith(gid+':')) history.delete(k);
   local.clearChannel(gid);
-  for(const job of [...pendingReplies,...activeReplies]) if(job.key.startsWith(gid+':')) job.cancelled=true;
+  cancelJobs(k=>k.startsWith(gid+':'));
 }
 function canReply(st,channelId,provider){
   const cfg=cfgOf(st);
@@ -494,16 +580,25 @@ async function maybeReply(message,st){
   if(mem.reply)return notifyUser(message,sanitize(mem.reply));
   const direct=await serverAnswer(message.guild,speech);
   if(direct){
-    if(!await current(gid,channelId,cfg.provider))return false;
-    return notifyUser(message,sanitize(direct));
+    return deliver(message,sanitize(direct),null,()=>current(gid,channelId,cfg.provider));
   }
   if((cfg.provider==='local' && pendingReplies.filter(job=>job.cfg.provider==='local').length>=5) ||
      pendingReplies.length>=MAX_WAITING_TOTAL ||
      pendingReplies.filter(job=>job.channelId===channelId).length>=MAX_WAITING_PER_CHANNEL)
     return notifyUser(message,'Hàng đợi AI đã đầy. Bạn thử gửi lại sau nhé.');
   return new Promise((resolve,reject)=>{
-    pendingReplies.push({key,channelId,message,cfg,text,profile:mem.profile,resolve,reject});
+    const job={key,channelId,message,cfg,text,profile:mem.profile,resolve,reject};
+    pendingReplies.push(job);
     drainReplies();
+    if(cfg.provider==='local' && pendingReplies.includes(job)){
+      refreshPositions();
+      job.waitTimer=setTimeout(()=>{
+        job.showPosition=true;
+        job.position=null;
+        refreshPositions();
+      },1500);
+      job.waitTimer.unref?.();
+    }
   });
 }
 
@@ -540,7 +635,12 @@ async function runReply(job){
       const ctx=aboutServer(text)?(await buildServerContext(guild,text,small)).slice(0,3500):'';
       if(!await valid())return false;
       const useRemote=cfg.provider==='gemini' && keyConfigured();
+      const started=Date.now();
       answer=sanitize(await callModel({...settings,provider:useRemote?'gemini':'local'},turns,ctx));
+      if(answer && cfg.provider==='local'){
+        durations.push(Math.max(0,Date.now()-started));
+        if(durations.length>20)durations.shift();
+      }
     }catch(err){
       if(cfg.provider==='local')modelError=err;
       if(Date.now()-(lastErrorAt.get(channelId)||0)>60_000){
@@ -550,8 +650,7 @@ async function runReply(job){
     }
     const remember=!!answer || (!modelError && ['basic','off','ollama'].includes(local.health().status));
     if(!answer)answer=sanitize(local.fallback(text,cfg,profile,prior,modelError));
-    if(!await valid())return false;
-    await message.reply({...require('./messageStyle').content(answer,cfg.look),allowedMentions:{parse:[],repliedUser:false}});
+    if(!await deliver(message,answer,cfg.look,valid,job))return false;
     if(remember && cfg.memory && !job.cancelled)pushHistory(key,userTurn,answer);
     return true;
   }finally{clearInterval(timer);}
@@ -559,7 +658,7 @@ async function runReply(job){
 
 module.exports = {
   clearHistory, clearGuild, conversationKey, current, canReply, externalAllowed,
-  maybeReply, cfgOf, keyConfigured, baseUrl, envModel, sanitize,
+  maybeReply, splitAnswer, workload, cfgOf, keyConfigured, baseUrl, envModel, sanitize,
   buildServerContext, wantsMemberList, buildDirectoryContext, wantsRules, getRulesContext,
   wantsStats, wantsActivity, buildStatsContext, buildActivityContext,
   buildBridgeContext, callModel, getHistory, pushHistory,

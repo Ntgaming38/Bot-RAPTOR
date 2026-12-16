@@ -201,3 +201,30 @@ test('Model comparisons and switches require bot ownership and a valid tested mo
   assert.equal(compare.mock.callCount(),1);
   assert.equal((await request('10','owner/ai',{select:'not-approved'})).status,409);
 });
+
+test('VPS status and idle-only AI restart require bot ownership even for a guild owner',async t=>{
+  const {client}=discord(),request=await mount(t,client);
+  const prev=process.env.BOT_OWNER_ID;
+  process.env.BOT_OWNER_ID='10';
+  t.after(()=>{if(prev==null)delete process.env.BOT_OWNER_ID;else process.env.BOT_OWNER_ID=prev;});
+  const snapshot=t.mock.method(require('../src/utils/botOperations'),'snapshot',async()=>({ai:{ready:true}}));
+  const restart=t.mock.method(require('../src/utils/aiLocal'),'restart',()=>true);
+  let active=1,waiting=1;
+  t.mock.method(require('../src/utils/aiChat'),'workload',()=>({active,waiting}));
+  const body={confirm:'restart-ai'};
+  for(const [id,code] of [[null,401],['20',403]]){
+    assert.equal((await request(id,'owner/operations')).status,code);
+    assert.equal((await request(id,'owner/ai',body)).status,code);
+  }
+  assert.equal(snapshot.mock.callCount(),0);
+  const result=await request('10','owner/operations');
+  assert.match(result.headers.get('cache-control'),/no-store/);
+  assert.deepEqual(await result.json(),{ai:{ready:true}});
+  assert.equal((await request('10','owner/ai',body)).status,409);
+  active=0;
+  assert.equal((await request('10','owner/ai',body)).status,409);
+  waiting=0;
+  assert.equal(restart.mock.callCount(),0);
+  assert.equal((await request('10','owner/ai',body)).status,202);
+  assert.equal(restart.mock.callCount(),1);
+});

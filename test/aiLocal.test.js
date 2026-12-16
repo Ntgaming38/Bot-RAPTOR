@@ -340,3 +340,89 @@ test('Money questions only open the wallet for direct balance requests',()=>{
   for(const text of ['Mình có 120.000 đồng, mua 3 quyển vở giá 15.000 đồng mỗi quyển. Mình còn bao nhiêu tiền?', 'Mua một chiếc xe máy hết bao nhiêu tiền?', 'Tiền điện tháng này bao nhiêu tiền?'])
     assert.equal(actions.parse(text),null);
 });
+
+test('Split long answers at Discord boundaries without losing text, breaking emoji or reopening pings',async t=>{
+  const {ask,replies,guild}=setup(t);
+  const exact='A'.repeat(1900);
+  assert.deepEqual(ai.splitAnswer(exact),[exact]);
+  const answer='Mở đầu '+ '⚡🌏'.repeat(1600)+' @everyone đoạn cuối.';
+  t.mock.method(local,'chat',async()=>answer);
+  await ask('Viết bài về Trái Đất');
+  assert.ok(replies.length>=3);
+  assert.equal(replies.map(r=>r.content).join(''),ai.sanitize(answer));
+  assert.ok(replies.every(r=>r.content.length<=1900 && !/[\uD800-\uDBFF]$/.test(r.content) && !r.allowedMentions.parse.length && !r.allowedMentions.repliedUser));
+  const turns=ai.getHistory(ai.conversationKey(guild.id,'20','15'));
+  assert.equal(turns.length,2);
+  assert.equal(turns[1].content,ai.sanitize(answer));
+  const code='\x60\x60\x60js\n'+'let x = 1;\n'.repeat(440)+'\x60\x60\x60';
+  const parts=ai.splitAnswer(code);
+  assert.ok(parts.length>1 && parts.every(s=>s.startsWith('\x60\x60\x60js\n') && s.endsWith('\x60\x60\x60') && s.length<=1900));
+});
+
+test('Splitting stops if a channel is disabled before the next part',async t=>{
+  const {ask,st,guild}=setup(t);
+  let count=0;
+  t.mock.method(local,'chat',async()=>'x'.repeat(4200));
+  await ask('Viết bài về Trái Đất',{reply:async()=>{count++;st.aiChatCfg.enabled=false;}});
+  assert.equal(count,1);
+  assert.equal(ai.getHistory(ai.conversationKey(guild.id,'20','15')).length,0);
+});
+
+test('Queue edits its own notice, updates position and removes cancelled jobs',async t=>{
+  const {ask,guild}=setup(t);
+  const flush=()=>new Promise(resolve=>setImmediate(resolve));
+  const timers=[],original=setTimeout;
+  t.mock.method(global,'setTimeout',(fn,ms,...args)=>{
+    if(ms!==1500)return original(fn,ms,...args);
+    timers.push(fn);
+    return {unref(){}};
+  });
+  let release,calls=0;
+  t.mock.method(local,'chat',async()=>++calls===1?new Promise(resolve=>{release=resolve;}):'Đã xong.');
+  const events=[];
+  const options=id=>({author:{id},reply:async body=>{
+    events.push([id,body.content]);
+    return {edit:async b=>events.push([id,b.content]),delete:async()=>events.push([id,'deleted'])};
+  }});
+  const a=ask('Bài học đầu tiên',options('26'));
+  await flush();
+  const b=ask('Bài học thứ hai',options('27'));
+  const c=ask('Bài học thứ ba',options('28'));
+  await flush();
+  assert.equal(ai.workload().waiting,2);
+  for(const fn of timers)fn();
+  await flush();
+  assert.match(events.find(([id])=>id==='28')[1],/\*\*2\*\*/);
+  ai.clearHistory(guild.id,'20','27');
+  await flush();
+  assert.equal(ai.workload().waiting,1);
+  assert.ok(events.some(([id,text])=>id==='27' && text==='deleted'));
+  assert.match(events.filter(([id])=>id==='28').at(-1)[1],/\*\*1\*\*/);
+  release('Hoàn thành.');
+  await Promise.all([a,b,c]);
+  await flush();
+  assert.equal(calls,2);
+  assert.equal(events.filter(([id])=>id==='28').at(-1)[1],'Đã xong.');
+  assert.equal(ai.workload().active+ai.workload().waiting,0);
+});
+
+test('4B includes four recent pairs, respects memory opt-out and keeps the new question',async t=>{
+  const {ask,st}=setup(t);
+  process.env.AI_LOCAL_MODEL='qwen3:4b-instruct';
+  const calls=[];
+  t.mock.method(global,'fetch',async(url,req)=>{
+    if(url.endsWith('/show'))return Response.json({details:{format:'gguf'}});
+    calls.push(JSON.parse(req.body));
+    return Response.json({message:{content:'Mình đang đọc.'}});
+  });
+  for(let i=0;i<6;i++)await ask('Giải thích chủ đề số '+i);
+  const body=calls.at(-1);
+  assert.equal(body.options.num_ctx,4096);
+  assert.equal(body.options.num_predict,768);
+  assert.equal(body.messages.length,10);
+  assert.equal(body.messages[1].content,'Giải thích chủ đề số 1');
+  assert.equal(body.messages.at(-1).content,'Giải thích chủ đề số 5');
+  st.aiChatCfg.memory=false;
+  await ask('Giải thích chủ đề tiếp theo');
+  assert.equal(calls.at(-1).messages.length,2);
+});

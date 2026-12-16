@@ -54,6 +54,8 @@ async function pruneSmaller(dir, ready){
 
 function createManager({dir=engine.CACHE, factory=engine.createRuntime, compare=false, preset='', only4b=false, report=()=>{}}={}) {
   let active, pending, task, retry, closed=false;
+  let retryAt=null, failures=0;
+  const busy=()=>!!(task || pending || running.size || closed);
   const checks={}, running=new Map();
   const file=path.join(dir,'selection.json');
   let selected=BASE, storage, committed=false;
@@ -81,7 +83,7 @@ function createManager({dir=engine.CACHE, factory=engine.createRuntime, compare=
   const usable = name => name===BASE || checks[name]?.phase==='passed';
   function status(){
     const state=active?.status() || {ready:false,phase:checks[LARGE]?.phase || 'checking',engine:'llama.cpp',model:only4b?LARGE:BASE};
-    if(only4b)return {...state,checks:{...checks},pending:pending?{...pending}:null,choices:state.ready?[state.model]:[],storage:{...storage}};
+    if(only4b)return {...state,retryAt:retryAt||state.retryAt||null,checks:{...checks},pending:pending?{...pending}:null,choices:state.ready?[state.model]:[],storage:{...storage}};
     return {...state,checks:{...checks},pending:pending?{...pending}:null,choices:options.filter(usable)};
   }
   function make(name) {
@@ -92,7 +94,7 @@ function createManager({dir=engine.CACHE, factory=engine.createRuntime, compare=
   }
   async function chat(messages,limit){
     const current=active;
-    if(!current?.status().ready)return '';
+    if(!current?.status().ready || closed)return '';
     const result=current.chat(messages,limit);
     running.set(result,current);
     try {return await result;} finally {running.delete(result);}
@@ -137,18 +139,33 @@ function createManager({dir=engine.CACHE, factory=engine.createRuntime, compare=
       pending=null;
     }
   }
+  function schedule4B(reason){
+    if(closed || retry || !['memory','memory_unknown','download_error','timeout','failed','runner','invalid_reply'].includes(reason))return;
+    const wait=Math.min(300_000,60_000*2**Math.min(failures++,3));
+    retryAt=Date.now()+wait;
+    retry=setTimeout(()=>{
+      retry=null;
+      retryAt=null;
+      if(closed)return;
+      if(busy()){schedule4B(reason);return;}
+      task=boot4B().then(status).catch(()=>report(LARGE,'failed')).finally(()=>{task=null;});
+    },wait);
+    retry.unref();
+  }
   async function boot4B(){
     // Chỉ ghi lựa chọn cố định sau khi bản 4B thật sự sinh đúng đáp án.
     if(!await attempt(LARGE,true)){
       storage.phase='kept';
       // Lần chuyển đầu thất bại: chỉ dùng lại tệp cũ đã xác minh, không tải thêm.
-      if(!committed && !closed && selected!==LARGE){
+      if(!active && !committed && !closed && selected!==LARGE){
         const old=engine.models[selected];
         if(await engine.verified(path.join(dir,old.name),old).catch(()=>false))
           await attempt(selected,true);
       }
+      schedule4B(checks[LARGE]?.phase);
       return;
     }
+    failures=0;
     const ready=()=>!closed && active?.status().ready && active.status().model===LARGE;
     try {
       await save();
@@ -187,7 +204,7 @@ function createManager({dir=engine.CACHE, factory=engine.createRuntime, compare=
     if(!closed && needed(LARGE) && active?.status().model!==LARGE) await attempt(LARGE,false);
   }
   function start(){
-    if(!task && !active && !closed) task=boot().then(status).finally(()=>{task=null;});
+    if(!task && !active && !retry && !closed) task=boot().then(status).finally(()=>{task=null;});
     return task || Promise.resolve(status());
   }
   function select(name){
@@ -202,6 +219,23 @@ function createManager({dir=engine.CACHE, factory=engine.createRuntime, compare=
     task=runChecks().then(status).finally(()=>{task=null;});
     return true;
   }
+  function restart(){
+    if(busy())return false;
+    clearTimeout(retry);
+    retry=retryAt=null;
+    failures=0;
+    const old=active;
+    active=null;
+    if(only4b){
+      delete checks[LARGE];
+      storage={mode:'4b-only',phase:'checking'};
+    }
+    task=(async()=>{
+      await retire(old);
+      if(!closed)await boot();
+    })().then(status).catch(()=>report(selected,'failed')).finally(()=>{task=null;});
+    return true;
+  }
   async function stop(){
     closed=true;
     clearTimeout(retry);
@@ -209,6 +243,6 @@ function createManager({dir=engine.CACHE, factory=engine.createRuntime, compare=
     await retire(active);
     active=null;
   }
-  return {status,start,select,chat,stop,compareModels};
+  return {status,start,select,chat,stop,compareModels,restart,busy};
 }
 module.exports={createManager,automatic,managedInstall,migrateTo4B};

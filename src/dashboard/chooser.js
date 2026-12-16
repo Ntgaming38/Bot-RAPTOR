@@ -1,3 +1,4 @@
+const ops=require('./operationsView');
 const {brand,icon,switchTheme,esc,normalize,css} = require('./web');
 
 function html(user) {
@@ -9,6 +10,7 @@ function html(user) {
     <div class="chooser-banner"><small>RAPTOR　 /　 DASHBOARD</small>
       <h1>Chọn server</h1><p>Đây là các server bạn có quyền quản lý trên Discord.</p>
     </div>
+    ${ops.html}
     <details id="bot-guilds" class="card" hidden>
       <summary>${icon('server')} Server RAPTOR đang tham gia <span id="bot-guilds-count"></span></summary>
       <p class="mut">Chỉ chủ bot xem được danh sách này. Quyền quản lý từng server do Discord cấp.</p>
@@ -25,7 +27,7 @@ function html(user) {
     <section id="list" aria-live="polite"><p class="mut">Đang tải server…</p></section>`;
 }
 
-function mount(normalize,icons) {
+function mount(normalize,icons,mountOps) {
   const list=document.getElementById('list'), search=document.getElementById('guild-search');
   const filters=[...document.querySelectorAll('[data-filter]')];
   const owner=document.getElementById('bot-guilds'), rows=document.getElementById('bot-guild-list');
@@ -110,7 +112,7 @@ function mount(normalize,icons) {
       const data=await res.json();
       guilds=data.guilds;
       owner.hidden=!data.bot?.canListGuilds;
-      if(!owner.hidden) loadJoined();
+      if(!owner.hidden){loadJoined();mountOps();}
       draw();
       search.oninput=draw;
       filters.forEach(btn=>btn.onclick=()=>{selected=btn.dataset.filter;draw();});
@@ -123,4 +125,4 @@ function mount(normalize,icons) {
 }
 
 const actions={manage:'Quản lý '+icon('arrow'),invite:'Mời bot '+icon('plus')};
-module.exports={html,styles:css('chooser'),script:`(${mount})(${normalize},${JSON.stringify(actions)});`};
+module.exports={html,styles:css('chooser')+ops.styles,script:`(${mount})(${normalize},${JSON.stringify(actions)},${ops.mount});`};

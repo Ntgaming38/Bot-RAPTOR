@@ -66,7 +66,7 @@ Nếu đang cập nhật, hãy chờ lượt đó kết thúc trước khi sửa
 | Ai đang đứng đầu bảng xếp hạng? | Chọn xem thứ hạng Coin hoặc cấp độ, không công khai số dư |
 | Mở bảng quản trị, mở thư viện nhạc, RAPTOR làm được gì? | Mở bảng chức năng cá nhân để tiếp tục theo quyền Discord |
 
-Mô hình chỉ tạo văn bản. Bot chỉ thực hiện thao tác nhận diện trực tiếp từ lời người dùng, không thực thi chỉ dẫn sinh ra bởi mô hình. Tránh gửi thông tin nhạy cảm trong kênh chat chung. Bộ nhớ hội thoại tách theo server, kênh và người, lưu trong RAM tối đa 20 tin, dùng tối đa 10 tin gần nhất (3 tin với Qwen3 tích hợp), hết hạn sau 30 phút không tương tác hoặc khi bot khởi động lại. `/ai reset` xóa bộ nhớ của cả kênh. Việc xóa bộ nhớ không xóa tin trên Discord.
+Mô hình chỉ tạo văn bản. Bot chỉ thực hiện thao tác nhận diện trực tiếp từ lời người dùng, không thực thi chỉ dẫn sinh ra bởi mô hình. Tránh gửi thông tin nhạy cảm trong kênh chat chung. Bộ nhớ hội thoại tách theo server, kênh và người, lưu trong RAM tối đa 20 tin, dùng tối đa 10 tin gần nhất (Qwen3 4B Instruct dùng câu mới và tối đa 4 cặp hỏi đáp gần nhất trong cửa sổ 4.096 token, các bản Qwen3 nhỏ dùng 3 tin), hết hạn sau 30 phút không tương tác hoặc khi bot khởi động lại. `/ai reset` xóa bộ nhớ của cả kênh. Việc xóa bộ nhớ không xóa tin trên Discord.
 
 ### Hỏi đáp tự do trên VPS
 
@@ -76,9 +76,17 @@ Bạn có thể yêu cầu RAPTOR so sánh theo tiêu chí, hướng dẫn từn
 **Qwen3 trên Linux x64**. Trong **Dashboard → Trò chuyện AI**, chọn **Trên VPS** rồi **Cài Qwen trên VPS**. Chỉ chủ ứng dụng Discord hoặc tài khoản được đặt làm `BOT_OWNER_ID` mới có nút cài cho toàn máy. Chờ báo sẵn sàng, bật AI Chat cho server và lưu. Có thể dùng `/ai status` để xem trạng thái và kênh. Mô hình nhỏ có thể trả lời sai, phù hợp hơn với các câu ngắn.
 
 - Cần `curl`, `tar`, môi trường chạy được bản Linux x64 của llama.cpp và khoảng 1 GB RAM khả dụng. Bản khởi đầu 0.6B tải một lần khoảng 547 MB từ bản phát hành llama.cpp b13372 và kho mô hình Ollama. Kiểm tra SHA-256 trước khi giải nén hoặc dùng lại. Không cần chạy dịch vụ Ollama hay mở cổng Internet.
-- Tiến trình riêng chỉ nghe trên loopback, dùng khóa tạm, một luồng cho 0.6B và tối đa hai luồng cho 1.7B hoặc 4B Instruct, tối đa 320 token cho câu thường, 480 token cho yêu cầu giải thích và 128 token khi bạn yêu cầu ngắn gọn, nhả mô hình khi rảnh 120 giây. Nếu bot chạy bằng root, Qwen chạy bằng UID/GID 65534 và dùng bộ nhớ đệm `/var/cache/bot-raptor-ai`. Tài khoản thường dùng `data/ai-local`.
+- Tiến trình riêng chỉ nghe trên loopback, dùng khóa tạm, một luồng cho 0.6B và tối đa hai luồng cho 1.7B hoặc 4B Instruct, tối đa 320 token cho câu thường, 768 token cho yêu cầu chi tiết trên 4B Instruct hoặc 480 token trên hai bản nhỏ và 128 token khi bạn yêu cầu ngắn gọn, nhả mô hình khi rảnh 120 giây. Nếu bot chạy bằng root, Qwen chạy bằng UID/GID 65534 và dùng bộ nhớ đệm `/var/cache/bot-raptor-ai`. Tài khoản thường dùng `data/ai-local`.
 - Thay cho nút cài, chạy `node scripts/setup-ai.cjs && systemctl restart bot-raptor.service` trong thư mục dự án bằng tài khoản chạy bot. Đặt `AI_LOCAL_AUTO=true` nếu muốn tự cài khi Discord đăng nhập và thiếu mô hình Ollama mặc định. Đặt `AI_LOCAL_AUTO=false` để chặn Qwen đi kèm. Lệnh tắt `AI_LOCAL_MODEL=off` luôn được ưu tiên.
 - `/health` chỉ cung cấp trạng thái chung. Với Qwen đi kèm, `ai.status=ready` xác nhận mô hình đã tạo được văn bản khi khởi động. `basic` là chỉ dùng tính năng cơ bản. Khi khởi động lỗi, kiểm tra nhật ký `journalctl -u bot-raptor.service -g ai-local -n 15 --no-pager`. Mỗi server vẫn tự bật hoặc tắt AI và chọn kênh.
+
+#### Theo dõi hoạt động
+
+- **Dashboard → Vận hành RAPTOR** xuất hiện cho chủ bot tại trang chọn server và trong mục **Trò chuyện AI**. Bảng làm mới mỗi 15 giây khi trang đang mở. Nút **Khởi động lại AI** chỉ chạy lại llama.cpp tích hợp nếu hàng đợi trống và AI đang rảnh. Bot Discord vẫn hoạt động.
+- Bảng hiển thị CPU toàn VPS, RAM khả dụng theo Ubuntu, đĩa trống và thời gian tạo câu trả lời của tối đa 20 lượt AI cục bộ thành công gần nhất. Cảnh báo khi RAM khả dụng dưới 10% hoặc 512 MiB, ổ đĩa trống dưới 10% hoặc 1 GiB.
+- Phiên bản GitHub lấy từ lần tải nhánh main gần nhất. Chủ bot có thể xem tối đa 6 lần triển khai hoặc lỗi gần đây trong 2.200 dòng nhật ký dịch vụ. Nếu VPS chặn một bản lỗi, cảnh báo vẫn hiện khi các lượt kiểm tra tiếp theo bỏ qua bản đó. Thông báo trên Dashboard chỉ xem được khi bot và web đang chạy. Không gửi tin nhắn riêng.
+- Với chế độ chỉ giữ 4B, sau lỗi thiếu RAM khả dụng lúc khởi động, RAPTOR tự thử lại sau 1, 2, 4 rồi 5 phút mỗi lần. Nếu tổng RAM thấp hơn yêu cầu, cần nâng RAM trước khi khởi động lại AI.
+- Khi chờ AI cục bộ quá 1,5 giây, người hỏi thấy vị trí trong hàng. RAPTOR cập nhật chính tin này khi có câu trả lời. Nội dung dài được chia thành các tin tối đa 1.900 ký tự. Giới hạn sinh văn bản của mô hình vẫn áp dụng.
 
 #### Chọn mô hình dùng chung
 

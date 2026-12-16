@@ -483,3 +483,54 @@ test('A first-install test cannot inherit or overwrite an existing 4B-only deplo
     await fs.rm(live,{recursive:true,force:true});
   }
 });
+
+test('4B recovers from low memory without loading a smaller model or interrupting a reply',async t=>{
+  const opts=await fixtures(t);
+  const timers=[],original=global.setTimeout;
+  t.mock.method(global,'setTimeout',(fn,ms,...args)=>{
+    if(ms<60000)return original(fn,ms,...args);
+    timers.push({fn,ms});return {unref(){}};
+  });
+  let tries=0,finish;
+  const m=createManager({...opts,only4b:true,factory:opt=>{
+    assert.equal(opt.model,large);
+    const worker=opts.factory(opt);
+    if(++tries<=4)worker.start=async()=>({ready:false,phase:'memory'});
+    const chat=worker.chat;
+    worker.chat=msg=>msg[0].role==='user'?chat(msg):new Promise(r=>{finish=r;});
+    return worker;
+  }});
+  t.after(()=>m.stop());
+  await m.start();
+  for(const delay of [60000,120000,240000,300000]){
+    assert.equal(m.status().phase,'memory');
+    assert.ok(m.status().retryAt>Date.now());
+    await m.start();
+    assert.equal(timers.length,1);
+    const timer=timers.shift();
+    assert.equal(timer.ms,delay);
+    timer.fn();
+    await m.start();
+  }
+  assert.equal(m.status().ready,true);
+  assert.equal(m.status().retryAt,null);
+  const reply=m.chat([{role:'system',content:'question'}]);
+  assert.equal(m.restart(),false);
+  finish('answer');
+  assert.equal(await reply,'answer');
+  assert.equal(m.restart(),true);
+  assert.equal(m.restart(),false);
+  assert.equal((await m.start()).ready,true);
+  assert.deepEqual(opts.started,[large,large]);
+  assert.equal(timers.length,0);
+});
+
+test('4B will not loop when physical RAM is insufficient',async t=>{
+  const opts=await fixtures(t);
+  const m=createManager({...opts,only4b:true,factory:opt=>({...opts.factory(opt),
+    start:async()=>({ready:false,phase:'memory_capacity'})})});
+  const state=await m.start();
+  assert.equal(state.phase,'memory_capacity');
+  assert.equal(state.retryAt,null);
+  await m.stop();
+});

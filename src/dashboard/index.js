@@ -1543,11 +1543,26 @@ function mount(app) {
     res.json({ ok: true, ...cfg });
   });
 
+  app.get('/dashboard/api/owner/operations', async (req,res)=>{
+    res.set('Cache-Control','private, no-store');
+    const user=req.session?.user;
+    if(!user)return res.status(401).json({error:'login'});
+    if(!await canListBotGuilds(user))return res.status(403).json({error:'forbidden'});
+    try{res.json(await require('../utils/botOperations').snapshot());}
+    catch{res.status(503).json({error:'Chưa đọc được trạng thái VPS.'});}
+  });
+
   // Chỉ chủ ứng dụng Discord hoặc BOT_OWNER_ID được bật mô hình dùng chung cho máy.
   app.put('/dashboard/api/owner/ai', async (req, res) => {
     const user=req.session?.user;
     if(!user) return res.status(401).json({error:'login'});
     if(!await canListBotGuilds(user)) return res.status(403).json({error:'Chỉ chủ bot mới được cài Qwen.'});
+    if(req.is('application/json') && req.body?.confirm==='restart-ai'){
+      const work=require('../utils/aiChat').workload();
+      if(work.active || work.waiting || !require('../utils/aiLocal').restart())
+        return res.status(409).json({error:'AI đang bận hoặc chưa hỗ trợ khởi động lại.'});
+      return res.status(202).json({ok:true});
+    }
     if(req.is('application/json') && req.body?.confirm==='compare-1.7b-4b'){
       const ai=require('../utils/aiLocal');
       if(!ai.compareModels())return res.status(409).json({error:'Không thể thử lúc này. Hãy tải lại trang để xem trạng thái.'});
@@ -1582,6 +1597,7 @@ function mount(app) {
     const aiLocal=require('../utils/aiLocal');
     const local={...await aiLocal.status()};
     const owner=await canListBotGuilds(req.session.user);
+    local.canMonitor=owner;
     local.canInstall=!local.ready && aiLocal.canInstall() && owner;
     const canChange=owner && aiLocal.canChangeModels();
     local.canSelect=!!(canChange && local.choices?.length>1);
