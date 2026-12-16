@@ -4,6 +4,11 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.58 — 2026-12-17 · Tách kiểm thử theo cấu hình máy
+
+- Khi chạy kiểm thử trực tiếp trong thư mục đã cài bộ cập nhật trên máy bot-raptor, trường hợp nâng cấp thông thường nhận nhầm chính sách chỉ dùng 4B. Mô phỏng rõ từng loại máy cho hai bài kiểm tra và giữ nguyên các điều kiện kiểm tra an toàn.
+- Kiểm tra thêm trường hợp đang chạy 4B từ trước, dọn hai tệp cũ và khởi động lại khi câu thử không đạt. Kiểm chứng bằng `npm test` trong thư mục có dấu hiệu của trình cập nhật và trong bản cài thử.
+
 ## 1.0.57 — 2026-12-17 · Chỉ giữ Qwen3 4B Instruct trên bot-raptor
 
 - Hai tệp 0.6B và 1.7B vẫn chiếm khoảng 1,88 GB sau khi thử. Trên VPS bot-raptor đã cài Qwen và bật tự cập nhật, khởi động thẳng 4B Instruct, kiểm tra câu trả lời và lưu lựa chọn trước khi xóa riêng hai tệp đã xác minh. Không đụng tới Ollama, dữ liệu bot hay tệp lạ.

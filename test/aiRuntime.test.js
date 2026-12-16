@@ -206,12 +206,14 @@ test('Managed updates recognize saved state without an invocation ID and respect
     assert.equal(automatic({AI_LOCAL_MODEL:small,AI_LOCAL_PRESET:pin},true),false);
 });
 
-test('Previously enabled llama.cpp upgrades when legacy Ollama names 0.6B but is offline',async t=>{
+test('Ordinary managed host upgrades when legacy Ollama names 0.6B but is offline',async t=>{
   const local=localEnv(t,{AI_LOCAL_MODEL:small,AI_LOCAL_PRESET:'',INVOCATION_ID:''});
   t.mock.method(global,'fetch',async()=>{throw Error('offline');});
   runtime.enabled.mock.mockImplementation(()=>true);
   const opts=await fixtures(t);
   const models=require('../src/utils/aiModels');
+  const policy=models.migrateTo4B;
+  t.mock.method(models,'migrateTo4B',()=>policy({host:'other-host',managed:true}));
   t.mock.method(models,'automatic',()=>automatic(process.env,true));
   t.mock.method(models,'createManager',config=>createManager({...config,...opts}));
   const result=await local.start();
@@ -353,7 +355,8 @@ test('4B-only deployment saves a successful probe before pruning and never reins
   const local=localEnv(t,{AI_LOCAL_PRESET:'',AI_LOCAL_MODEL:medium});
   runtime.enabled.mock.mockImplementation(()=>true);
   const models=require('../src/utils/aiModels');
-  t.mock.method(models,'migrateTo4B',()=>true);
+  const policy=models.migrateTo4B;
+  t.mock.method(models,'migrateTo4B',()=>policy({host:'bot-raptor',managed:true}));
   t.mock.method(models,'createManager',cfg=>createManager({...cfg,dir:opts.dir,factory:opts.factory}));
   t.mock.method(global,'fetch',async()=>{throw Error('offline');});
   const other=path.join(opts.dir,'custom.gguf');
@@ -420,4 +423,24 @@ test('4B does not remove working files if the new selection cannot be persisted'
   assert.equal(await fs.readFile(opts.file,'utf8'),opts.previous);
   for(const name of [small,medium])assert.equal(await fs.readFile(opts.item(name),'utf8'),'mock');
   await m.stop();
+});
+
+test('A host already using 4B still rechecks it before cleanup, then never falls back to a new download',async t=>{
+  const opts=await legacyCache(t);
+  await fs.writeFile(opts.file,JSON.stringify({...JSON.parse(opts.previous),selected:large}));
+  const m=createManager(opts);
+  assert.equal((await m.start()).storage.phase,'clean');
+  await m.stop();
+  const next=createManager({...opts,only4b:false,factory:opt=>{
+    const instance=opts.factory(opt);
+    instance.chat=async()=>'invalid';
+    return instance;
+  }});
+  const state=await next.start();
+  assert.equal(state.ready,false);
+  assert.deepEqual(state.choices,[]);
+  assert.equal(state.checks[large].phase,'invalid_reply');
+  assert.deepEqual(opts.started,[large,large]);
+  for(const name of [small,medium])await assert.rejects(fs.stat(opts.item(name)),{code:'ENOENT'});
+  await next.stop();
 });
