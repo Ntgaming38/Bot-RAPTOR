@@ -2,6 +2,41 @@
 
 Bot hoàn chỉnh, chạy 24/24, lệnh slash `/`, dễ thêm chức năng mới.
 
+## RAPTOR 1.0.50 · Tự cập nhật từ GitHub trên VPS Solare
+
+Dùng cho bản cài ở `/root/Bot-RAPTOR` trên Linux với dịch vụ `bot-raptor.service` đang hoạt động. Cần Node.js, npm, Git, tar, flock và systemd. Máy chủ chủ động lấy mã từ GitHub, không cần khóa Solare, webhook, cổng mới hay token Discord cho bộ cập nhật.
+
+**Chỉ cấp quyền ghi lên `main` cho người tin cậy.** Mã và lệnh cài đặt trong nhánh này sẽ được chạy bằng quyền root trên VPS. Nên bảo vệ nhánh và xem lại các thay đổi trước khi gộp. Pull request chưa gộp không kích hoạt cập nhật.
+
+### Cài một lần
+
+Chạy nguyên dòng sau trong Console bằng tài khoản root. Giữ bot hoạt động khi cài. Lần đầu cũng được kiểm thử trước khi đổi bản. Chọn lúc ít người dùng vì khởi động lại có thể ngắt nhạc.
+
+```bash
+cd /root/Bot-RAPTOR && git fetch origin main && git show FETCH_HEAD:scripts/auto-update.cjs > .git/raptor-install.cjs && node .git/raptor-install.cjs install
+```
+
+Bộ hẹn giờ chạy ngay lần đầu và kiểm tra lại khoảng 2 phút sau mỗi lượt, kể cả sau khi VPS khởi động lại. Nếu chủ VPS đã dừng bot thì hệ thống bỏ qua lượt đó. Chỉ cập nhật khi nhánh hiện tại là `main`, các tệp Git quản lý không có sửa đổi cục bộ và có thể tiến thẳng tới commit mới của `Ntgaming38/Bot-RAPTOR`.
+
+1. Chạy `npm test` trên bản sao riêng. Dùng lại bản sao thư viện đang chạy nếu chỉ thay mã hoặc tăng phiên bản. Khi cấu hình cài đặt thay đổi, chạy `npm ci` trong thư mục thử trước. Không chép `.env` hay dữ liệu người chơi vào thư mục thử.
+2. Khi đạt, dừng dịch vụ trong lúc chuyển phiên bản, khởi động lại rồi chờ tối đa 120 giây để Discord báo sẵn sàng cho đúng phiên và phiên bản. Theo dõi thêm 5 giây để phát hiện lỗi khởi động lại liên tục.
+3. Nếu bước khởi động thất bại, khôi phục mã và thư viện cũ. Không tự chạy script chuyển dữ liệu, không khôi phục cơ sở dữ liệu. Với bản cần thay đổi dữ liệu thủ công, hãy tạm dừng bộ hẹn giờ và sao lưu trước khi phát hành.
+4. Bản lỗi kiểm thử hoặc khởi động sẽ được bỏ qua tới khi có commit mới hoặc chủ VPS yêu cầu thử lại. Khi mất kết nối GitHub, máy tự kiểm tra lại ở lượt sau.
+
+### Quản lý trên Console
+
+| Việc cần làm | Lệnh |
+|---|---|
+| Xem bộ hẹn giờ | `systemctl is-active bot-raptor-update.timer` |
+| Xem bản đang cài và trạng thái bot | `cd /root/Bot-RAPTOR && git log -1 --oneline && systemctl is-active bot-raptor.service` |
+| Xem nhật ký cập nhật | `journalctl -u bot-raptor-update.service -n 25 --no-pager` |
+| Kiểm tra ngay | `systemctl start bot-raptor-update.service` |
+| Thử lại bản lỗi sau khi xử lý nguyên nhân | `cd /root/Bot-RAPTOR && rm -f .git/raptor-auto/failed && systemctl start bot-raptor-update.service` |
+| Ngừng các lượt sau, giữ bot hoạt động | `systemctl disable --now bot-raptor-update.timer` |
+| Bật lại | `systemctl enable --now bot-raptor-update.timer` |
+
+Nếu đang cập nhật, hãy chờ lượt đó kết thúc trước khi sửa mã trên VPS. Bộ cập nhật chạy từ bản cài riêng trong `.git` để vẫn khôi phục được khi bản mới lỗi. Khi cần nâng cấp chính bộ cập nhật hoặc đổi đường dẫn Node.js, chạy lại dòng cài đặt.
+
 ## RAPTOR 1.0.49 · Trò chuyện và điều khiển bot bằng tiếng Việt
 
 **AI Chat không trừ Coin.** Sau khi cập nhật, bot mặc định dùng chế độ trên VPS kể cả khi đã lưu khóa Gemini hoặc từng chọn Muse. Lệnh, tra cứu server và trả lời cơ bản chạy ngay khi quản trị viên bật AI Chat. Hỏi đáp tự do cần một mô hình cài trên VPS. Tài nguyên máy chủ vẫn do chủ bot quản lý.

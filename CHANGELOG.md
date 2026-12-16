@@ -4,6 +4,14 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.50 — 2026-12-16 · Tự cập nhật RAPTOR từ GitHub trên VPS
+
+- Trước đây mỗi lần phát hành cần kéo mã và khởi động lại bằng tay. Sau khi chủ VPS cài bộ hẹn giờ, máy kiểm tra nhánh `main` sau mỗi 2 phút. Chỉ thay bản đang chạy khi có mã mới và kiểm thử đạt.
+- Chạy kiểm thử trong thư mục riêng, giữ cấu hình và dữ liệu người chơi trên VPS. Nếu thư viện thay đổi, chuẩn bị chúng trước khi dừng bot.
+- Chờ Discord xác nhận đúng phiên khởi động. Nếu thất bại, khôi phục mã và thư viện trước đó, tạm bỏ qua bản lỗi. Khi mất điện giữa chừng, lần kiểm tra tiếp theo ưu tiên khôi phục.
+- Đóng kết nối HTTP của các bài thử Tài Xỉu trước khi chuyển sang bộ đếm thời gian mô phỏng, tránh báo lỗi muộn trên VPS một lõi.
+- Kiểm chứng bằng `npm test`, kho Git thử nghiệm, mô phỏng lỗi kết nối và kiểm tra cấu hình bằng `systemd-analyze verify`. Xem hướng dẫn cài, dừng và đọc nhật ký trong README.
+
 ## 1.0.49 — 2026-12-16 · Trợ lý tiếng Việt trên VPS, 0 Coin
 
 - AI Chat dùng chức năng có sẵn và Ollama trên VPS. Chặn API ngoài, Muse và Gemini dự phòng theo mặc định, kể cả khi đã lưu khóa cũ. Xem trạng thái bằng `/ai status`.

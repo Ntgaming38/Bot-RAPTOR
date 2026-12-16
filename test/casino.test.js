@@ -23,6 +23,19 @@ function json(t) {
   t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
   return ()=>createStore(dir,{isMongo:()=>false});
 }
+// Đóng cả hai đầu sau từng yêu cầu để bộ đếm giờ của HTTP không chạy sang bài mô phỏng thời gian.
+async function localHttp(t,app,request=global.fetch) {
+  const server=app.listen(0,'127.0.0.1');
+  t.after(()=>new Promise(resolve=>{
+    server.close(resolve);
+    server.closeAllConnections();
+  }));
+  await require('node:events').once(server,'listening');
+  return {
+    base:'http://127.0.0.1:'+server.address().port,
+    fetch:(url,opts={})=>request(url,{...opts,headers:{...opts.headers,Connection:'close'}}),
+  };
+}
 function dice(s,...values) {
   game.advance(s,s.round.endAt,()=>values.shift(),()=>0);
   game.advance(s,s.round.revealAt);
@@ -470,10 +483,8 @@ test('dashboard reads only settings and budget, checks membership and admin perm
   app.use(express.json());
   const guard=(req,res,next)=>{req.session={user:{id:'6'}};next();};
   routes.mount(app,guard,()=>d.client);
-  const server=app.listen(0,'127.0.0.1');
-  t.after(()=>server.close());
-  await require('node:events').once(server,'listening');
-  const url='http://127.0.0.1:'+server.address().port+'/dashboard/api/guilds/1/casino';
+  const {base,fetch}=await localHttp(t,app);
+  const url=base+'/dashboard/api/guilds/1/casino';
   d.guild.members.fetch=async()=>({id:'6',permissions:{has:p=>p===P.ManageGuild}});
   const response=await fetch(url);
   assert.equal(response.status,200);
@@ -484,8 +495,10 @@ test('dashboard reads only settings and budget, checks membership and admin perm
   const preview=await fetch(url+'/preview?phase=open&seconds=59');
   assert.equal(preview.status,200);
   assert.equal(preview.headers.get('content-type'),'image/gif');
+  assert.ok((await preview.arrayBuffer()).byteLength>0);
   const resultPreview=await fetch(url+'/preview?phase=result&seconds=59');
   assert.equal(resultPreview.headers.get('content-type'),'image/webp');
+  assert.ok((await resultPreview.arrayBuffer()).byteLength>0);
   assert.equal((await fetch(url+'/preview?phase=open&seconds=58')).status,400);
   assert.doesNotMatch(JSON.stringify(data),/balance|dice|bets|users|3200/);
   const opts={method:'POST',headers:{'Content-Type':'application/json','X-Raptor-Action':'casino'},body:'{}'};
@@ -697,10 +710,8 @@ test('large web table shares the Discord round, rechecks channel access and stre
   app.use(express.json());
   app.use((req,res,next)=>{if(req.get('X-Test-User'))req.session={user:{id:req.get('X-Test-User')}};next();});
   table.mount(app,()=>d.client);
-  const server=app.listen(0,'127.0.0.1');
-  t.after(()=>{server.closeAllConnections();server.close();});
-  await require('node:events').once(server,'listening');
-  const url='http://127.0.0.1:'+server.address().port+'/taixiu/1';
+  const {base,fetch}=await localHttp(t,app);
+  const url=base+'/taixiu/1';
   const paper=await fetch(new URL('/taixiu/art/hong-son.webp',url));
   assert.equal(paper.headers.get('content-type'),'image/webp');
   assert.equal(Buffer.from(await paper.arrayBuffer()).toString('ascii',8,12),'WEBP');
@@ -1408,11 +1419,8 @@ test('Discord login returns a non-manager to their table only after state valida
   });
   const app=require('express')();
   require('../src/dashboard').mount(app);
-  const server=app.listen(0,'127.0.0.1');
-  t.after(()=>{server.closeAllConnections();server.close();});
-  await require('node:events').once(server,'listening');
-  const base='http://127.0.0.1:'+server.address().port;
-  const get=(path,cookie='')=>realFetch(base+path,{redirect:'manual',headers:{cookie}});
+  const {base,fetch:request}=await localHttp(t,app,realFetch);
+  const get=(path,cookie='')=>request(base+path,{redirect:'manual',headers:{cookie}});
   const login=await get('/dashboard/login?table=1');
   const cookie=login.headers.get('set-cookie').split(';')[0];
   const state=new URL(login.headers.get('location')).searchParams.get('state');
