@@ -4,6 +4,12 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.52 — 2026-12-16 · Qwen3 0.6B trên VPS
+
+- Khi thiếu Ollama, bot cũ chỉ trả lời theo mẫu. Chủ bot có thể cài Qwen3 0.6B từ Dashboard hoặc Console. Chạy riêng trên VPS với một luồng tính toán, kiểm tra toàn vẹn tệp và xác nhận bằng câu trả lời thử. Giữ nguyên kênh, quyền bật AI từng server và mức phí 0 Coin.
+- Thêm trạng thái trên Dashboard, `/ai status` và `/health`. Xếp lần lượt các yêu cầu cục bộ, giới hạn lịch sử gửi cho mô hình nhỏ và tránh lưu thông báo lỗi vào hội thoại.
+- Kiểm chứng bằng `npm test`, cài từ thư mục trống, thử sinh văn bản tiếng Việt qua luồng xử lý Discord mô phỏng và thử giao diện trên điện thoại, máy tính.
+
 ## 1.0.51 — 2026-12-16 · Quà tặng Coin không giới hạn ngân sách
 
 - Bỏ ngân sách 10.000 Coin mỗi ngày cho quà trực tiếp và giveaway. Chủ server và người có quyền Administrator được tự tặng bằng `/tangcoin` hoặc **Tặng cho mình** trên Dashboard. Người tổ chức vẫn không được tham gia quay thưởng.

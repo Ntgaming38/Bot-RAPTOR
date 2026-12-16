@@ -1,4 +1,4 @@
-// Chỉ gọi Ollama trên chính máy bot. Tên mô hình do chủ VPS đặt, không lấy từ tin nhắn hay Dashboard.
+// Chỉ dùng mô hình trên chính máy bot. Tên mô hình do chủ VPS đặt, không lấy từ tin nhắn hay Dashboard.
 const endpoint='http://127.0.0.1:11434/api/';
 const DEFAULT_MODEL='qwen3:1.7b';
 const styles={
@@ -9,7 +9,7 @@ const styles={
 const fold=text=>String(text).normalize('NFD').replace(/\p{M}/gu,'').toLowerCase()
   .replaceAll('đ','d').replace(/\s+/g,' ').trim();
 const clean=text=>String(text||'').replace(/[@<>`*_~|[\]\\\r\n]/g,'').trim().slice(0,70);
-function model(){
+function configuredModel(){
   const name=String(process.env.AI_LOCAL_MODEL || DEFAULT_MODEL).trim();
   return /^[\w.-]+(?:\/[\w.-]+)?(?::[\w.-]+)?$/.test(name) && !/cloud|^off$/i.test(name) ? name : '';
 }
@@ -19,25 +19,94 @@ async function post(path,body,timeout){
   if(!res.ok) throw new Error('Ollama HTTP '+res.status);
   return res.json();
 }
-let last;
+let last, runtime, startup;
+let phase='checking';
+const notes={
+  checking:'Đang kiểm tra mô hình trên VPS.',
+  downloading:'Đang tải Qwen lần đầu. Bạn thử lại sau vài phút nhé.',
+  starting:'Đang khởi động Qwen trên VPS.',
+  testing:'Đang kiểm tra câu trả lời của Qwen.',
+  memory:'VPS chưa đủ RAM trống để chạy Qwen.',
+  disk:'VPS thiếu chỗ trống để tải Qwen.',
+  platform:'Bản Qwen đi kèm cần máy Linux x64.',
+  runner:'Không chạy được llama.cpp trên VPS. Kiểm tra thư viện hệ thống và quyền chạy.',
+  download_error:'Chưa tải được Qwen. Kiểm tra curl và kết nối mạng của VPS.',
+  checksum:'Tệp tải về chưa qua kiểm tra. RAPTOR đã dừng cài đặt.',
+  directory:'Không thể sử dụng thư mục lưu mô hình.',
+  failed:'Qwen chưa khởi động được. Chủ bot có thể kiểm tra nhật ký dịch vụ.',
+  off:'Chế độ cơ bản · Chủ bot đã tắt mô hình trên VPS.',
+  basic:'Chế độ cơ bản · VPS chưa có mô hình sẵn sàng.',
+  timeout:'AI phản hồi quá chậm. Bạn thử lại sau nhé.',
+  unavailable:'AI chưa trả lời được. Bạn thử lại sau nhé.',
+};
+function model(){return runtime?.status().model || configuredModel();}
+function health(){
+  return {status:configuredModel() ? (runtime?.status().phase || phase) : 'off'};
+}
 async function status(){
-  const name=model();
-  if(!name) return {ready:false,model:''};
+  if(runtime){
+    const state=runtime.status();
+    return {...state,note:notes[state.phase]};
+  }
+  const name=configuredModel();
+  if(!name) return {ready:false,model:'',note:notes.off};
   if(last?.name===name && last.until>Date.now()) return last.job;
-  const job=post('show',{model:name},1800).then(info=>({
-    ready:!!info?.details?.format && !info.remote_host && !info.remote_model && !info.details.remote_model &&
-      !info.details.remote_host && !/cloud/i.test(info.details.format),model:name,
-  })).catch(()=>({ready:false,model:name}));
+  const job=post('show',{model:name},1800).then(info=>(
+    !!info?.details?.format && !info.remote_host && !info.remote_model && !info.details.remote_model &&
+    !info.details.remote_host && !/cloud/i.test(info.details.format)
+  )).catch(()=>false).then(ready=>{
+    phase=ready?'ollama':'basic';
+    return {ready,model:name,engine:'Ollama',note:notes[phase]};
+  });
   last={name,until:Date.now()+30_000,job};
   return job;
+}
+// Đọc trạng thái và nhận tin nhắn không kích hoạt tải mô hình.
+function canInstall(){
+  return process.platform==='linux' && process.arch==='x64' && process.env.AI_LOCAL_AUTO!=='false' &&
+    [DEFAULT_MODEL,'qwen3:0.6b'].includes(configuredModel()) && !runtime && phase!=='ollama';
+}
+function startRuntime(){
+  if(!runtime){
+    const {createRuntime}=require('./aiRuntime');
+    runtime=createRuntime({report:state=>console.log('[ai-local] Qwen3 0.6B ·',state)});
+  }
+  return runtime.start();
+}
+function start(){
+  if(!startup) startup=(async()=>{
+    const current=await status();
+    if(current.ready || !canInstall()) return current;
+    const {enabled}=require('./aiRuntime');
+    if(process.env.AI_LOCAL_AUTO==='true' || enabled()) return startRuntime();
+    return current;
+  })();
+  return startup;
+}
+async function enable(){
+  const current=await status();
+  if(current.ready || !canInstall()) return current;
+  startRuntime().catch(()=>console.warn('[ai-local] Không thể khởi động Qwen.'));
+  return status();
+}
+
+function smallPrompt(cfg,turns,context){
+  const system=[
+    String(cfg.persona||'').slice(0,750),String(context||'').slice(0,420),
+    'Trả lời trực tiếp bằng tiếng Việt, chỉ 1–2 câu ngắn. Nếu không biết, hãy nói rõ.',
+  ].filter(Boolean).join('\n');
+  const recent=turns.slice(-3).map((m,i,a)=>({role:m.role,content:String(m.content).slice(0,i===a.length-1?1000:240)}));
+  return [{role:'system',content:system},...recent];
 }
 async function chat(cfg,turns,context){
   const state=await status();
   if(!state.ready) return '';
-  const system=[cfg.persona,context].filter(Boolean).join('\n\n');
-  const result=await post('chat',{model:state.model,stream:false,think:false,
-    messages:[{role:'system',content:system},...turns.slice(-10)],
-    options:{num_predict:320,temperature:0.65}},35_000);
+  const small=state.model==='qwen3:0.6b';
+  const messages=small ? smallPrompt(cfg,turns,context) :
+    [{role:'system',content:[cfg.persona,context].filter(Boolean).join('\n\n')},...turns.slice(-10)];
+  if(runtime) return runtime.chat(messages);
+  const result=await post('chat',{model:state.model,stream:false,think:false,messages,
+    options:small ? {num_predict:100,num_ctx:2048,num_thread:1,temperature:0.5} : {num_predict:320,temperature:0.65}},small?45_000:35_000);
   return String(result?.message?.content||'').replace(/<think>[\s\S]*?<\/think>/gi,'').trim();
 }
 
@@ -98,7 +167,7 @@ function persona(cfg,profile={}){
   ].filter(Boolean).join('\n');
 }
 
-function fallback(text,cfg,p={},turns=[]){
+function fallback(text,cfg,p={},turns=[],error){
   const q=fold(text).replace(/^raptor(?: oi)?[,! ]+/, '').replace(/[.?!…]+$/g,'').trim();
   const name=p.name?', '+p.name:'';
   const formal=cfg.tone==='formal',fun=cfg.tone==='playful';
@@ -122,7 +191,12 @@ function fallback(text,cfg,p={},turns=[]){
     const last=turns.findLast(t=>t.role==='user');
     return last?'Lúc nãy bạn nói “'+last.content.replace(/^[^:]*: /,'').slice(0,160)+'”.':'Mình chưa có ngữ cảnh trước đó trong kênh này.';
   }
+  if(runtime || error){
+    const state=runtime?.status().phase;
+    if(state && notes[state])return notes[state];
+    return error?.name==='TimeoutError'?notes.timeout:notes.unavailable;
+  }
   return 'Mình đang ở chế độ cơ bản nên chưa trả lời được câu này. Bạn thử hỏi “Nội quy server là gì?” hoặc “RAPTOR làm được gì?” nhé.';
 }
 
-module.exports={styles,model,status,chat,fold,clean,memory,wantsForget,forget,clearChannel,persona,fallback};
+module.exports={styles,model,status,health,start,canInstall,enable,chat,fold,clean,memory,wantsForget,forget,clearChannel,persona,fallback};

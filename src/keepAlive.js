@@ -11,7 +11,7 @@ function startKeepAlive() {
       res.send('🤖 Bot đang online 24/24!');
     }
   });
-  app.get('/health', (req, res) => res.json({ status: 'online', uptime: process.uptime() }));
+  app.get('/health', (req, res) => res.json({ status: 'online', uptime: process.uptime(), ai: require('./utils/aiLocal').health() }));
 
   try {
     require('./dashboard').mount(app);

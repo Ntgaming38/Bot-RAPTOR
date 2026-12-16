@@ -164,3 +164,22 @@ test('AI server settings require a manager, cannot enable external services and 
   assert.equal(cfg.persona,'Tự nhiên');
   assert.equal(cfg.local.ready,true);
 });
+
+test('Only the bot owner can explicitly install the pinned local model, even for a server admin',async t=>{
+  const {client}=discord(),request=await mount(t,client),local=require('../src/utils/aiLocal');
+  const prev=process.env.BOT_OWNER_ID;
+  delete process.env.BOT_OWNER_ID;
+  t.after(()=>{if(prev==null) delete process.env.BOT_OWNER_ID;else process.env.BOT_OWNER_ID=prev;});
+  t.mock.method(local,'canInstall',()=>true);
+  const activate=t.mock.method(local,'enable',async()=>({phase:'checking'}));
+  const confirm={confirm:'qwen3:0.6b'};
+  assert.equal((await request(null,'owner/ai',confirm)).status,401);
+  assert.equal((await request('20','owner/ai',confirm)).status,403);
+  assert.equal((await request('10','owner/ai',{confirm:'other'})).status,400);
+  assert.equal(activate.mock.callCount(),0);
+  const response=await request('10','owner/ai',confirm);
+  assert.equal(response.status,202);
+  assert.equal((await response.json()).local.phase,'checking');
+  assert.equal(activate.mock.callCount(),1);
+  assert.deepEqual(activate.mock.calls[0].arguments,[]);
+});

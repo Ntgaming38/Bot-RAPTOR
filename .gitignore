@@ -8,3 +8,5 @@ data/transcripts/
 tailscale-bin/
 tailscale-state/
 tailscale.sock
+
+data/ai-local/

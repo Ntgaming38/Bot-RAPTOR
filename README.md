@@ -66,12 +66,21 @@ Nếu đang cập nhật, hãy chờ lượt đó kết thúc trước khi sửa
 | Ai đang đứng đầu bảng xếp hạng? | Chọn xem thứ hạng Coin hoặc cấp độ, không công khai số dư |
 | Mở bảng quản trị, mở thư viện nhạc, RAPTOR làm được gì? | Mở bảng chức năng cá nhân để tiếp tục theo quyền Discord |
 
-Mô hình chỉ tạo văn bản. Bot chỉ thực hiện thao tác nhận diện trực tiếp từ lời người dùng, không thực thi chỉ dẫn sinh ra bởi mô hình. Tránh gửi thông tin nhạy cảm trong kênh chat chung. Bộ nhớ hội thoại tách theo server, kênh và người, lưu trong RAM tối đa 20 tin, dùng 10 tin gần nhất, hết hạn sau 30 phút không tương tác hoặc khi bot khởi động lại. `/ai reset` xóa bộ nhớ của cả kênh. Việc xóa bộ nhớ không xóa tin trên Discord.
+Mô hình chỉ tạo văn bản. Bot chỉ thực hiện thao tác nhận diện trực tiếp từ lời người dùng, không thực thi chỉ dẫn sinh ra bởi mô hình. Tránh gửi thông tin nhạy cảm trong kênh chat chung. Bộ nhớ hội thoại tách theo server, kênh và người, lưu trong RAM tối đa 20 tin, dùng tối đa 10 tin gần nhất (3 tin với Qwen3 0.6B), hết hạn sau 30 phút không tương tác hoặc khi bot khởi động lại. `/ai reset` xóa bộ nhớ của cả kênh. Việc xóa bộ nhớ không xóa tin trên Discord.
 
 ### Hỏi đáp tự do trên VPS
 
+**Qwen3 0.6B dùng CPU trên Linux x64**. Trong **Dashboard → Trò chuyện AI**, chọn **Trên VPS** rồi **Cài Qwen trên VPS**. Chỉ chủ ứng dụng Discord hoặc tài khoản được đặt làm `BOT_OWNER_ID` mới có nút cài cho toàn máy. Chờ báo sẵn sàng, bật AI Chat cho server và lưu. Có thể dùng `/ai status` để xem trạng thái và kênh. Mô hình nhỏ có thể trả lời sai, phù hợp hơn với các câu ngắn.
+
+- Cần `curl`, `tar`, môi trường chạy được bản Linux x64 của llama.cpp và khoảng 1 GB RAM khả dụng. RAPTOR tải một lần khoảng 547 MB từ bản phát hành llama.cpp b13372 và kho mô hình Ollama. Kiểm tra SHA-256 trước khi giải nén hoặc dùng lại. Không cần chạy dịch vụ Ollama hay mở cổng Internet.
+- Tiến trình riêng chỉ nghe trên loopback, dùng khóa tạm, một luồng tính toán, tối đa 100 token mỗi lượt, nhả mô hình khi rảnh 120 giây. Nếu bot chạy bằng root, Qwen chạy bằng UID/GID 65534 và dùng bộ nhớ đệm `/var/cache/bot-raptor-ai`. Tài khoản thường dùng `data/ai-local`.
+- Thay cho nút cài, chạy `node scripts/setup-ai.cjs && systemctl restart bot-raptor.service` trong thư mục dự án bằng tài khoản chạy bot. Đặt `AI_LOCAL_AUTO=true` nếu muốn tự cài khi Discord đăng nhập và thiếu mô hình Ollama mặc định. Đặt `AI_LOCAL_AUTO=false` để chặn Qwen đi kèm. Lệnh tắt `AI_LOCAL_MODEL=off` luôn được ưu tiên.
+- `/health` chỉ cung cấp trạng thái chung. Với Qwen đi kèm, `ai.status=ready` xác nhận mô hình đã tạo được văn bản khi khởi động. `basic` là chỉ dùng tính năng cơ bản. Khi khởi động lỗi, kiểm tra nhật ký `journalctl -u bot-raptor.service -g ai-local -n 15 --no-pager`. Mỗi server vẫn tự bật hoặc tắt AI và chọn kênh.
+
+**Dùng Ollama có sẵn**
+
 - Cài [Ollama cho Linux](https://docs.ollama.com/linux) trên cùng máy với RAPTOR nếu VPS đủ tài nguyên. Để chỉ dùng mô hình cục bộ, đặt `OLLAMA_NO_CLOUD=1` trong môi trường **dịch vụ Ollama** theo [hướng dẫn chính thức](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features). Giữ cổng 11434 chỉ nghe trên máy.
-- Tải mô hình một lần bằng `ollama pull qwen3:1.7b`. Kiểm tra bằng `ollama list` và `/ai status` sau khoảng 30 giây. Không cần thêm khóa API. Bot không tự tải mô hình.
+- Tải mô hình một lần bằng `ollama pull qwen3:1.7b`. Kiểm tra bằng `ollama list` và `/ai status` sau khoảng 30 giây. Không cần thêm khóa API. RAPTOR ưu tiên mô hình Ollama có sẵn trên máy.
 - Để chọn mô hình khác đã có trên máy, đặt `AI_LOCAL_MODEL` trong môi trường RAPTOR rồi khởi động lại bot. Đặt `AI_LOCAL_MODEL=off` để chỉ dùng chế độ cơ bản. Khi mô hình không khả dụng hoặc trả lời quá chậm, bot vẫn nhận lệnh và trò chuyện đơn giản.
 - Giữ `AI_ALLOW_EXTERNAL=false` để khóa API bên ngoài. Chỉ khi chủ VPS chủ động đặt `AI_ALLOW_EXTERNAL=true` thì Gemini và Muse mới có thể hoạt động theo cấu hình server, kể cả cài đặt đã lưu trước 1.0.49. Các dịch vụ ngoài có thể thu phí và nhận nội dung chat. Không gửi khóa trong Discord.
 

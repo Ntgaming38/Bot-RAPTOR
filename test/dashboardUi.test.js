@@ -11,6 +11,7 @@ const logo='https://example.org/logo.jpg', banner='https://example.org/banner.we
 async function dashboard(t,options={}) {
   const writes=[], errors=[];
   const data = {
+    aichat:options.aichat||{},
     meta:{guild,viewer:'Minh',channels:[{type:0,id:channelId,name:'welcome'}],
       roles:[{id:'22',name:'DJ'},{id:'23',name:'VIP'}],categories:[],voice:[]},
     casino:{config:require('../src/casino/game').defaults,channels:[{id:'99',name:'gaming'}],admin:true,activity:[]},
@@ -484,5 +485,19 @@ test('AI Chat defaults to local, previews tone and sends server preferences with
   assert.equal(b.tone,'playful');assert.equal(b.provider,'local');
   assert.equal(b.channelId,'99');assert.equal(b.enabled,true);
   assert.equal(doc.querySelector('#ai-key'),null);
+  check();
+});
+
+test('Model activation requires explicit confirmation and leaves guild switches alone',async t=>{
+  const {doc,$,click,writes,check}=await dashboard(t,{aichat:{local:{ready:false,canInstall:true}}});
+  await click('t-ai');
+  assert.equal($('ai-setup').hidden,false);
+  await click('ai-install');
+  assert.equal(writes.length,0);
+  doc.defaultView.confirm=()=>true;
+  await click('ai-install');
+  assert.deepEqual(writes,[{key:'/dashboard/api/owner/ai',body:{confirm:'qwen3:0.6b'}}]);
+  assert.equal($('ai-on').checked,false);
+  assert.equal($('ai-setup').hidden,true);
   check();
 });

@@ -23,7 +23,9 @@ const MAX_WAITING_TOTAL = 50;
 
 function drainReplies() {
   while (busyChannels.size < MAX_ACTIVE_CHANNELS) {
-    const index = pendingReplies.findIndex(job => !busyChannels.has(job.channelId));
+    const localBusy = [...activeReplies].some(job => job.cfg.provider==='local');
+    const index = pendingReplies.findIndex(job => !busyChannels.has(job.channelId) &&
+      !(localBusy && job.cfg.provider==='local'));
     if (index < 0) return;
     const [job] = pendingReplies.splice(index, 1);
     busyChannels.add(job.channelId);
@@ -484,7 +486,8 @@ async function maybeReply(message,st){
     if(!await current(gid,channelId,cfg.provider))return false;
     return notifyUser(message,sanitize(direct));
   }
-  if(pendingReplies.length>=MAX_WAITING_TOTAL ||
+  if((cfg.provider==='local' && pendingReplies.filter(job=>job.cfg.provider==='local').length>=5) ||
+     pendingReplies.length>=MAX_WAITING_TOTAL ||
      pendingReplies.filter(job=>job.channelId===channelId).length>=MAX_WAITING_PER_CHANNEL)
     return notifyUser(message,'Hàng đợi AI đã đầy. Bạn thử gửi lại sau nhé.');
   return new Promise((resolve,reject)=>{
@@ -503,7 +506,8 @@ async function runReply(job){
     return !!live && !job.cancelled && live.memory===cfg.memory;
   };
   if(!await valid())return false;
-  const settings={...cfg,persona:local.persona(cfg,profile)};
+  const compact=cfg.provider==='local' && cfg.model==='qwen3:0.6b' && cfg.persona===DEFAULT_PERSONA;
+  const settings={...cfg,persona:local.persona(compact?{...cfg,persona:''}:cfg,profile)};
   const name=cleanName(message.member?.displayName || author.username || 'Bạn');
   const userTurn={role:'user',content:name+': '+text};
   const prior=cfg.memory ? getHistory(key) : [];
@@ -512,7 +516,7 @@ async function runReply(job){
   const timer=setInterval(()=>{if(!job.cancelled)typing();},8000);
   try{
     await typing();
-    let answer='';
+    let answer='',modelError;
     try {
       if(cfg.provider==='bridge' && require('./aiBridge').secretConfigured()){
         const context=await buildBridgeContext(guild,text,key,settings);
@@ -526,15 +530,17 @@ async function runReply(job){
       const useRemote=cfg.provider==='gemini' && keyConfigured();
       answer=sanitize(await callModel({...settings,provider:useRemote?'gemini':'local'},turns,ctx));
     }catch(err){
+      if(cfg.provider==='local')modelError=err;
       if(Date.now()-(lastErrorAt.get(channelId)||0)>60_000){
         lastErrorAt.set(channelId,Date.now());
         console.warn('[aichat]',cfg.provider,'không phản hồi',err?.status||err?.name);
       }
     }
-    if(!answer)answer=sanitize(local.fallback(text,cfg,profile,prior));
+    const remember=!!answer || (!modelError && ['basic','off','ollama'].includes(local.health().status));
+    if(!answer)answer=sanitize(local.fallback(text,cfg,profile,prior,modelError));
     if(!await valid())return false;
     await message.reply({...require('./messageStyle').content(answer,cfg.look),allowedMentions:{parse:[],repliedUser:false}});
-    if(cfg.memory && !job.cancelled)pushHistory(key,userTurn,answer);
+    if(remember && cfg.memory && !job.cancelled)pushHistory(key,userTurn,answer);
     return true;
   }finally{clearInterval(timer);}
 }

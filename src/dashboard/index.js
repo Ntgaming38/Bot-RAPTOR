@@ -1543,6 +1543,18 @@ function mount(app) {
     res.json({ ok: true, ...cfg });
   });
 
+  // Chỉ chủ ứng dụng Discord hoặc BOT_OWNER_ID được bật mô hình dùng chung cho máy.
+  app.put('/dashboard/api/owner/ai', async (req, res) => {
+    const user=req.session?.user;
+    if(!user) return res.status(401).json({error:'login'});
+    if(!await canListBotGuilds(user)) return res.status(403).json({error:'Chỉ chủ bot mới được cài Qwen.'});
+    if(!req.is('application/json') || req.body?.confirm!=='qwen3:0.6b')
+      return res.status(400).json({error:'Cần xác nhận cài Qwen3 0.6B.'});
+    const ai=require('../utils/aiLocal');
+    if(!ai.canInstall()) return res.status(409).json({error:'Không thể bắt đầu cài đặt. Hãy tải lại trang để xem trạng thái.'});
+    res.status(202).json({local:await ai.enable()});
+  });
+
   // AI Chat chỉ dùng API ngoài khi chủ VPS cho phép.
   app.get('/dashboard/api/guilds/:gid/aichat', guard, async (req, res) => {
     const aiChat = require('../utils/aiChat');
@@ -1557,7 +1569,9 @@ function mount(app) {
         fallback24h: await aiBridge.countFallback24h(req.params.gid),
       };
     } catch {}
-    const local=await require('../utils/aiLocal').status();
+    const aiLocal=require('../utils/aiLocal');
+    const local={...await aiLocal.status()};
+    local.canInstall=!local.ready && aiLocal.canInstall() && await canListBotGuilds(req.session.user);
     res.json({ ...cfg, keySet:aiChat.keyConfigured(), bridge,local,external:aiChat.externalAllowed() });
   });
 

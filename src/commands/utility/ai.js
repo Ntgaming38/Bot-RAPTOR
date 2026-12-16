@@ -41,7 +41,7 @@ module.exports = {
     }
     if (sub === 'status') {
       const local=cfg.provider==='local' ? await require('../../utils/aiLocal').status() : null;
-      const source=local ? (local.ready?'Ollama trên VPS · '+local.model:'Cơ bản trên VPS · chưa có mô hình sẵn sàng')
+      const source=local ? (local.ready?local.engine+' · '+local.model+' · Sẵn sàng trên VPS':local.note)
         : cfg.provider==='bridge'?'Muse qua cầu nối · Gemini dự phòng':'Gemini · '+cfg.model;
       return interaction.editReply({content:[
         '**AI Chat** · '+(cfg.enabled?'🟢 Đang bật':'⚪ Đang tắt')+' · 0 Coin',

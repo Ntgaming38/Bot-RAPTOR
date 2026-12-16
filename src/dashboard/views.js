@@ -216,6 +216,10 @@ ${require('./musicView').html}
 <div><label for="ai-provider">Nguồn trả lời</label><select id="ai-provider"><option value="local">Trên VPS · Không phí API</option></select></div>
 </div>
 <p class="mut" id="ai-keystate" role="status"></p>
+<div id="ai-setup" hidden>
+<p class="mut">Cài Qwen3 0.6B cho các server dùng AI trên VPS. Tải một lần khoảng 547 MB, dùng khoảng 0,8–1 GB RAM khi trả lời. Mô hình nhỏ có thể trả lời sai.</p>
+<button id="ai-install" type="button">Cài Qwen trên VPS</button>
+</div>
 <div id="ai-bridgestate" class="mut" hidden></div>
 <div id="ai-model-box" hidden><label for="ai-model">Mô hình Gemini</label><input id="ai-model" maxlength="60" placeholder="Mặc định của chủ bot"></div>
 <h3>Hội thoại</h3>
@@ -437,12 +441,35 @@ async function api(m,url,body){
       const local=provider.value==='local', bridge=provider.value==='bridge';
       $('ai-model-box').hidden=local;
       $('ai-bridgestate').hidden=!bridge;
+      $('ai-setup').hidden=!local || !aic.local?.canInstall;
       $('ai-keystate').textContent=local?
-        (aic.local?.ready?'Ollama · '+aic.local.model+' đang sẵn sàng trên VPS.':'Chế độ cơ bản · Dùng được lệnh, hội thoại ngắn và tra cứu server. Cần mô hình Ollama trên VPS để hỏi đáp tự do.'):
+        (aic.local?.ready?(aic.local.engine||'Ollama')+' · '+aic.local.model+' đang sẵn sàng trên VPS.':aic.local?.note||'Chế độ cơ bản · Dùng được lệnh, hội thoại ngắn và tra cứu server.'):
         (aic.keySet?'Gemini đã có khóa.':'Gemini chưa có khóa.')+' Dịch vụ ngoài có thể tính phí chủ bot.';
       if(bridge)$('ai-bridgestate').textContent=aic.bridge?.secretSet?'Đang chờ '+aic.bridge.pending+' tin. Sau 4 phút, Gemini dự phòng nếu có khóa.':'Chưa bật cầu nối. RAPTOR sẽ dùng chế độ trên VPS.';
     }
     provider.addEventListener('change',updateSource);updateSource();
+    function watchModel(){
+      if(!['checking','downloading','starting','testing'].includes(aic.local?.phase))return;
+      setTimeout(async()=>{
+        try {
+          const state=await api('GET','/dashboard/api/guilds/'+G+'/aichat');
+          aic.local=state.local;
+          updateSource();
+          watchModel();
+        }catch{toast('Tải lại trang để xem trạng thái Qwen.')}
+      },5000);
+    }
+    watchModel();
+    $('ai-install').onclick=async()=>{
+      if(!confirm('Tải khoảng 547 MB và chạy Qwen3 0.6B trên VPS cho các server dùng AI cục bộ?'))return;
+      $('ai-install').disabled=true;
+      try{
+        const state=await api('PUT','/dashboard/api/owner/ai',{confirm:'qwen3:0.6b'});
+        aic.local=state.local;
+        updateSource();
+        watchModel();
+      }catch(e){toast(e.message);$('ai-install').disabled=false;}
+    };
     loadInvites().catch(()=>{});
     const gb=await api('GET','/dashboard/api/guilds/'+G+'/goodbye');
     opt('g-channel',txt,gb.channelId,true);$('g-title').value=gb.title||'';$('g-text').value=gb.text||'';$('g-image').value=gb.imageUrl||'';if(gb.color)$('g-color').value=gb.color;
