@@ -149,7 +149,7 @@ function render(i, client, key, profile, image) {
     card.setTitle('🎮  Panel giải trí').setDescription('Chọn hoạt động bạn muốn mở.');
     add(action('nowplaying', 'Phòng nhạc', '🎧', Primary, 'view:music'), action('favorite:list', 'Yêu thích', '💜'));
     add(action('coin', 'Xem ví', '🪙'), daily(), action('taixiu', 'Tài Xỉu', '🎲'));
-    add(action('quests', 'Nhiệm vụ', '🎯'), action('shop:list', 'Cửa hàng', '🛒'));
+    add(action('quests', 'Nhiệm vụ', '🎯'), action('shop:list', 'Cửa hàng', '🛒'), action('chuyencoin', 'Chuyển Coin', '💸'));
     add(action('rank', 'Hồ sơ', '🏅'), action('leaderboard:show', 'Xếp hạng', '🏆'));
     add(home, lookup);
   } else if (key === 'music') {
@@ -174,7 +174,7 @@ function render(i, client, key, profile, image) {
         add(action('diagnose', 'Chẩn đoán', '🩺'), action('errorlog', 'Nhật ký', '📋'), action('maintenance', 'Bảo trì', '🚧'));
       }
       if (group === 'ai') add(action('ai:status', 'Trạng thái', '📡'), action('ai:on', 'Bật AI', '✨', Success), action('ai:off', 'Tắt AI', '🔇', Danger));
-      if (group === 'fun') add(action('roll', 'Xúc xắc', '🎲'), action('quests', 'Nhiệm vụ', '🎯'));
+      if (group === 'fun') add(action('roll', 'Xúc xắc', '🎲'), action('quests', 'Nhiệm vụ', '🎯'), action('chuyencoin', 'Chuyển Coin', '💸'));
       if (group === 'level') add(action('rank', 'Hồ sơ', '🏆'), action('leaderboard:show', 'Xếp hạng', '📊'));
       if (group === 'utility') add(action('serverinfo', 'Server', '🏠'), action('ping', 'Độ trễ', '📡'));
       add(home, play);

@@ -6,7 +6,7 @@ const game=require('./game');
 const results=require('./results');
 const {view:historyView}=require('./history');
 const {check,coins}=game;
-const {row,button,dailyButton}=require('./board');
+const {row,button,dailyButton,transferButton}=require('./board');
 const {personal}=require('./panels');
 const prizes=require('./prizes');
 const quests=require('../utils/quests');
@@ -24,6 +24,8 @@ function walletView(s,uid,list,now,notice='') {
     '**Số dư · '+coins(u.balance,currency)+'**　•　'+Math.max(0,s.config.plays-u.plays)+' lượt còn lại',
     stake?'Phiên #'+r.id+' · '+game.label[stake.side]+' · đã giữ '+coins(stake.amount,currency):'',
     last?'Kết quả '+results.summary(last,currency):'',
+    ...(u.transfers||[]).slice(0,3).map(tx=>(tx.delta>0?'Nhận +':'Chuyển −')+coins(Math.abs(tx.delta),currency)+
+      (tx.delta>0?' từ ':' cho ')+'<@'+tx.peer+'> · <t:'+Math.floor(tx.at/1000)+':R>'),
     u.gift?'Quà gần nhất · +'+coins(u.gift.amount,currency)+' từ <@'+u.gift.host+'> · '+u.gift.reason:'',
     '\n**Điểm danh mỗi '+s.config.checkInMinutes+' phút** · '+(wait>now?'<t:'+Math.ceil(wait/1000)+':R>':'Sẵn sàng'),
     u.claims+' lần hôm nay · Chuỗi '+(u.streak||0)+' ngày',
@@ -37,7 +39,7 @@ function walletView(s,uid,list,now,notice='') {
   ];
   return {embeds:[{color:0x9865ff,title:'🪙 Ví '+currency+' • RAPTOR',description:lines.filter(Boolean).join('\n'),
     footer:{text:'Đặt lại lượt chơi và nhiệm vụ lúc 00:00 giờ Việt Nam • '+currency+' ảo, không quy đổi'}}],
-    components:[row(dailyButton(),button('coin:earn','Kiếm '+currency,3))]};
+    components:[row(dailyButton(),button('coin:earn','Kiếm '+currency,3),transferButton())]};
 }
 async function walletOperation(i,action) {
   const gid=i.guildId,uid=i.user.id;
@@ -86,7 +88,7 @@ function info(s,action) {
   const history=s.history.slice(0,20).map(h=>'#'+h.id+' · '+h.dice.join(' + ')+' → '+game.label[h.result]).join('\n');
   return {content:'🎲 **Luật Tài Xỉu**\nChọn số '+currency+' rồi bấm Tài hoặc Xỉu trong '+s.config.seconds+' giây. Phiên tự chạy cả khi không có người chơi. Mỗi người chọn một lần.\n'+
     'Xỉu 4–10 điểm · Tài 11–17 điểm. Ba viên giống nhau hoàn '+currency+' cho cả hai bên. Thắng nhận lại gốc và lãi bằng số '+currency+' đã chọn, thua mất số đó.\n'+
-    'Mỗi ngày tối đa '+s.config.plays+' lượt. Có thể chọn từ 1 '+currency+' đến toàn bộ số dư. '+currency+' ảo riêng từng server, không chuyển nhượng hay quy đổi. Dùng /diemdanh mỗi '+s.config.checkInMinutes+' phút.\n\n**Lịch sử gần nhất**\n'+(history||'Chưa có kết quả.')};
+    'Mỗi ngày tối đa '+s.config.plays+' lượt. Có thể chọn từ 1 '+currency+' đến toàn bộ số dư. '+currency+' ảo riêng từng server, chỉ chuyển trong server bằng /chuyencoin, không quy đổi. Dùng /diemdanh mỗi '+s.config.checkInMinutes+' phút.\n\n**Lịch sử gần nhất**\n'+(history||'Chưa có kết quả.')};
 }
 // Đặt Coin ngay trong một modal. Không tạo chuỗi tin riêng dưới bảng trên điện thoại.
 async function showChoice(i,id,action,original,side) {

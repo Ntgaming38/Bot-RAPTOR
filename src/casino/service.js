@@ -457,6 +457,6 @@ function createService({store=defaultStore,now=Date.now,render=board.payload}={}
     return panels.show(i,s,large,refresh,keepImage);
   }
   return {start,open,configure,configureCheckIn,wake,betsChanged,onChat,tick,move,startDraw,resolveDraw,showPanel,
-    clockReport:gid=>reports.get(gid)};
+    syncWallets:panels.sync,clockReport:gid=>reports.get(gid)};
 }
 module.exports={ createService,service:createService(),checkChannel };

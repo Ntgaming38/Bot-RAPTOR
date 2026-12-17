@@ -7,6 +7,7 @@ const board=require('../casino/board');
 const results=require('../casino/results');
 const policy=require('../utils/commandPolicy');
 const {protect}=require('./casino');
+const transfers=require('../casino/transfers');
 const {check,GameError}=game;
 const bowl=require('../casino/bowl');
 const art=require('../casino/art');
@@ -84,9 +85,17 @@ function mount(app,getClient) {
         res.on('close',()=>{off();clearInterval(heartbeat);clearTimeout(reconnect);clearTimeout(dirty);});
         return;
       }
+      const transferDenied = policy.reason(settings, {data:{name:'chuyencoin'},group:'fun'});
       let state=s;
       if(write) {
         const {action,ref,amount,side,full}=req.body||{};
+        if (['previewTransfer','confirmTransfer','cancelTransfer'].includes(action)) {
+          if (transferDenied) return res.status(403).json({error:transferDenied});
+          const tx = action==='previewTransfer'
+            ? await transfers.preview(guild,uid,req.body.recipient,amount)
+            : await transfers.resolve(guild,uid,req.body.id,action==='confirmTransfer');
+          return res.json(tx);
+        }
         check(ref && action==='choose','Thao tác không hợp lệ.');
         // Kiểm tra đúng kênh đã xét quyền, sau đó kiểm tra lại trên bản ghi khi ghi ví.
         game.verify(s,ref);
@@ -95,7 +104,7 @@ function mount(app,getClient) {
         });
         service.betsChanged(gid,state);
       }
-      res.json({...model(state,uid,Date.now()),guild:guild.name,channel:ch.name,link:board.url(gid,state.round)});
+      res.json({...model(state,uid,Date.now()),canTransfer:!transferDenied,guild:guild.name,channel:ch.name,link:board.url(gid,state.round)});
     } catch(e) {
       if(e instanceof GameError) return res.status(409).json({error:e.message});
       console.warn('[taixiu]',e.message);

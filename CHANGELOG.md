@@ -4,6 +4,12 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.62 — 2026-12-17 · Chuyển Coin giữa người chơi
+
+- Trước đây chỉ có thao tác phát Coin của quản trị viên. Thêm `/chuyencoin` và nút **Chuyển Coin** cạnh **Lịch sử** trên bàn Discord và web, cùng lối tắt ở ví và bảng giải trí.
+- Xác nhận riêng trong 2 phút. Kiểm tra lại thành viên, quyền dùng lệnh, số dư và phần thưởng cược đang chờ. Ghi cả hai ví một lần và lưu ba biên nhận gần nhất mỗi bên. Giữ nguyên quyền của `/tangcoin` và giveaway.
+- Kiểm chứng bằng `npm test`. Thử gửi trọn số dư, gửi trong khi đang cược, hủy, bấm lặp, đổi server, tắt lệnh hoặc rời server trước khi xác nhận. Kiểm tra giao diện di động và máy tính.
+
 ## 1.0.61 — 2026-12-17 · Trang chủ RAPTOR B2.1
 
 - Hai lệnh mở bảng trùng chức năng. Gộp vào `/help`, bỏ đăng ký `/panel` và giữ tùy chọn mở thẳng từng nhóm. Đường dẫn từ AI và phòng nhạc mở đúng bảng riêng.

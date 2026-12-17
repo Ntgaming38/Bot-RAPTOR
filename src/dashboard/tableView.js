@@ -40,12 +40,30 @@ function html() {
     </section>
     <div id="notice" role="status">Chọn số Coin và bấm Tài hoặc Xỉu.</div>
     <div id="next" hidden></div>
-    <section class="history"><div class="history-links"><button id="history" disabled>Lịch sử</button><button id="stats" class="ghost">Thống kê ↗</button></div><span id="last"></span></section>
+    <section class="history"><div class="history-links"><button id="history" disabled>Lịch sử</button><button id="transfer" disabled>Chuyển Coin</button><button id="stats" class="ghost">Thống kê ↗</button></div><span id="last"></span></section>
     <footer id="table-footer">Coin ảo trong server · Không quy đổi</footer>
   </main>
   <dialog id="confirm" aria-labelledby="question">
     <h2 id="question"></h2><p id="detail"></p>
     <div class="row"><button class="ghost" id="cancel" autofocus>Hủy</button><button id="accept">Xác nhận</button></div>
+  </dialog>
+  <dialog id="transfer-dialog" aria-labelledby="transfer-title">
+    <form id="transfer-form">
+      <h2 id="transfer-title">Chuyển Coin</h2>
+      <div id="transfer-fields">
+        <p id="transfer-available"></p>
+        <label>ID Discord của người nhận
+          <input id="transfer-user" inputmode="numeric" autocomplete="off" placeholder="Dán ID thành viên trong server" maxlength="20" required>
+        </label>
+        <label id="transfer-label" for="transfer-amount">Số Coin</label>
+        <input id="transfer-amount" inputmode="numeric" autocomplete="off" placeholder="Ví dụ 5000" maxlength="16" required>
+      </div>
+      <p id="transfer-detail" role="status"></p>
+      <div class="row">
+        <button type="button" class="ghost" id="transfer-cancel">Hủy</button>
+        <button id="transfer-submit" type="submit">Xem lại</button>
+      </div>
+    </form>
   </dialog>
   <dialog id="ledger" aria-labelledby="ledger-title">
     <div class="ledger-header"><h2 id="ledger-title">Lịch sử phiên</h2><button class="ghost" id="ledger-close" aria-label="Đóng lịch sử">×</button></div>
@@ -198,6 +216,9 @@ function mount() {
       resync=false;
     }
     state=d;connected=true;
+    $('transfer').textContent='Chuyển '+cur();
+    $('transfer').disabled=!d.canTransfer;
+    $('transfer').hidden=d.canTransfer===false;
     $('amount-label').textContent='Số '+d.currency;
     $('controls').setAttribute('aria-label','Chọn mức '+d.currency);
     $('table-footer').textContent=d.currency+' ảo trong server · Không quy đổi';
@@ -310,6 +331,72 @@ function mount() {
     const entry=list[list.findIndex(h=>h.id===selectedRound)+delta];
     if(entry) showRound(entry.id);
   }
+  const payment=$('transfer-dialog'), send=$('transfer-submit'), cancel=$('transfer-cancel');
+  let ticket=null, sending=false;
+  async function transferRequest(body) {
+    const res=await fetch(base+'/action',{method:'POST',headers:{'Content-Type':'application/json','X-Raptor-Action':'casino'},
+      body:JSON.stringify(body),signal:AbortSignal.timeout(12000)});
+    const data=await res.json();
+    if(!res.ok) throw new Error(data.error || 'Không thể chuyển lúc này.');
+    return data;
+  }
+  $('transfer').onclick=()=>{
+    if(!connected || !state?.canTransfer) return;
+    ticket=null;
+    $('transfer-form').reset();
+    $('transfer-fields').hidden=false;
+    $('transfer-available').textContent='Có thể chuyển tối đa '+fmt(state.balance)+'. Không mất phí.';
+    $('transfer-title').textContent='Chuyển '+cur();
+    $('transfer-label').textContent='Số '+cur();
+    $('transfer-detail').textContent='';
+    send.hidden=false;
+    send.textContent='Xem lại';
+    cancel.textContent='Hủy';
+    payment.showModal();
+  };
+  payment.oncancel=e=>{e.preventDefault();if(!sending)cancel.click();};
+  cancel.onclick=()=>{
+    if(sending) return;
+    if(ticket) transferRequest({action:'cancelTransfer',id:ticket.id}).catch(()=>{});
+    ticket=null;
+    payment.close();
+  };
+  $('transfer-form').onsubmit=async e=>{
+    e.preventDefault();
+    if(sending || send.hidden) return;
+    const recipient=$('transfer-user').value.trim(), raw=$('transfer-amount').value.trim();
+    const detail=$('transfer-detail');
+    if(!ticket && (!/^[1-9]\d{0,19}$/.test(recipient) || !/^\d{1,16}$/.test(raw) || !Number.isSafeInteger(Number(raw)) || !Number(raw))) {
+      detail.textContent='Nhập ID Discord và số tiền nguyên dương bằng chữ số.';
+      return;
+    }
+    const confirm=!!ticket;
+    sending=send.disabled=cancel.disabled=true;
+    try {
+      if(!confirm) {
+        ticket=await transferRequest({action:'previewTransfer',recipient,amount:Number(raw)});
+        $('transfer-fields').hidden=true;
+        $('transfer-title').textContent='Chuyển '+ticket.amount.toLocaleString('vi-VN')+' '+ticket.label;
+        detail.textContent='Người nhận · @'+ticket.username+' ('+ticket.recipient+')\nDự kiến còn '+ticket.remaining.toLocaleString('vi-VN')+' '+ticket.label+'.\nXác nhận trong 2 phút.';
+        send.textContent='Xác nhận chuyển';
+        return;
+      }
+      const tx=await transferRequest({action:'confirmTransfer',id:ticket.id});
+      $('transfer-title').textContent='Chuyển thành công';
+      detail.textContent='Đã chuyển '+tx.amount.toLocaleString('vi-VN')+' '+tx.label+' cho @'+ticket.username+'.\nVí còn '+tx.balance.toLocaleString('vi-VN')+' '+tx.label+'.';
+    } catch(err) {
+      if(confirm) $('transfer-title').textContent='Kiểm tra giao dịch';
+      detail.textContent=err.name==='Error'?err.message:'Mất kết nối. Kiểm tra /coin trước khi thử lại.';
+    } finally {
+      sending=send.disabled=cancel.disabled=false;
+      if(confirm) {
+        ticket=null;
+        send.hidden=true;
+        cancel.textContent='Đóng';
+        refresh();
+      } else if(ticket) cancel.focus();
+    }
+  };
   $('history').onclick=()=>openHistory();
   $('round-list').onchange=()=>showRound(Number($('round-list').value));
   $('older').onclick=()=>stepRound(-1);

@@ -164,6 +164,7 @@ async function handle(i, client, id = i.customId) {
     return select(i, 'group:maintenance', 'Chọn nhóm muốn bảo trì hoặc mở lại', Object.entries(groups).map(([value, label]) => ({ label, value })));
   }
   if (!['pick', 'do', 'sub'].includes(event)) return deny();
+  if (name === 'chuyencoin') return cmd.showForm(i);
   if (choices.has(name)) return select(i, 'choice:' + name, json.description, json.options[0].choices.map(c => ({ value: c.value, label: c.name })));
   if (confirm.has(name)) return i.reply({ flags, content: name === 'disconnect' ? 'Xóa hàng chờ và rời phòng?' : 'Xóa toàn bộ bài đang chờ?',
     components: [ui.row(ui.button(owner, 'confirm:' + name, 'Xác nhận', '✅', ButtonStyle.Danger))] });

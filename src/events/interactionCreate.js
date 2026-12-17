@@ -32,8 +32,12 @@ module.exports = {
       }
       return;
     }
-    if (id.startsWith('rp:') || id.startsWith('fav:')) {
+    if (id.startsWith('pay:') || id.startsWith('rp:') || id.startsWith('fav:')) {
       try {
+        if (id.startsWith('pay:')) {
+          if (await allowed(interaction, client, 'chuyencoin')) await client.commands.get('chuyencoin').execute(interaction, client);
+          return;
+        }
         const handler = id.startsWith('rp:') ? require('../utils/panelActions').handle : require('../commands/music/favorite').select;
         await run(() => handler(interaction, client));
       } catch (error) {

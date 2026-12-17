@@ -2,7 +2,7 @@ const {MessageFlags}=require('discord.js');
 const game=require('./game');
 const {coins}=game;
 const results=require('./results');
-const {row,button,dailyButton,url,selector,display,tableLink,summary,secondsLeft}=require('./board');
+const {row,button,dailyButton,transferButton,url,selector,display,tableLink,summary,secondsLeft}=require('./board');
 const {editText}=require('./countdown');
 const watchMs=5*60_000;
 
@@ -34,10 +34,10 @@ async function personal(s,uid,gid,channelId,now,large=false,keepImage=false) {
     const views=[
       button(prefix+(large?'personal':'large')+suffix,large?'Xem ảnh':'Chữ lớn'),
       button(prefix+(large?'large':'personal')+suffix,'Làm mới'),
-      button(prefix+'history'+suffix,'Lịch sử'),
+      button(prefix+'history'+suffix,'Lịch sử'),transferButton(),
     ];
     body.components.push(row(...views));
-  } else body.components.push(row(button(prefix+'history'+suffix,'Lịch sử')));
+  } else body.components.push(row(button(prefix+'history'+suffix,'Lịch sử'),transferButton()));
   body.components.push(row(...[tableLink(gid),button('coin:view','Ví & nhiệm vụ'),dailyButton()].filter(Boolean)));
   return body;
 }

@@ -76,6 +76,40 @@ async function rewardQuest(guildId,userId,day,def) {
   return {paid,balance:s.users[userId].balance};
 }
 
+// Hai ví cùng thuộc một bản ghi server. Kiểm tra lại cả hai mỗi khi Mongo thử ghi lại.
+function checkTransfer(state, sender, recipient, amount) {
+  const valid = id => typeof id === 'string' && /^[1-9]\d{0,19}$/.test(id);
+  game.check(valid(sender) && valid(recipient), 'ID Discord không hợp lệ.');
+  game.check(sender !== recipient, 'Bạn không thể chuyển cho chính mình.');
+  const label = currencyOf(state);
+  game.check(Number.isSafeInteger(amount) && amount > 0, 'Nhập số ' + label + ' nguyên dương.');
+  const balance = state.users[sender]?.balance ?? startingBalance;
+  game.check(Number.isSafeInteger(balance) && balance >= amount,
+    'Không đủ số dư. Bạn có thể chuyển tối đa ' + format(balance, label) + '.');
+  const receiving = state.users[recipient]?.balance ?? startingBalance;
+  const stake = state.round?.phase === 'result' ? 0 : (state.round?.bets?.[recipient]?.amount ?? 0);
+  game.check(Number.isSafeInteger(receiving) && Number.isSafeInteger(receiving + amount + 2 * stake),
+    'Ví người nhận không thể nhận thêm số tiền này.');
+  return { balance, label };
+}
+
+async function transferCoins(guildId, { id, sender, recipient, amount, label }) {
+  const saved = await store.update(guildId, state => {
+    const now = Date.now(), day = game.periods(now).day;
+    const current = checkTransfer(state, sender, recipient, amount);
+    game.check(label === current.label, 'Server đã đổi đơn vị tiền. Hãy tạo yêu cầu mới.');
+    const from = game.wallet(state, sender, day), to = game.wallet(state, recipient, day);
+    game.check(id && !from.transfers?.some(entry => entry.id === id), 'Giao dịch đã được xử lý.');
+    function apply(user, peer, delta) {
+      user.balance += delta;
+      user.transfers = [{ id, peer, delta, at: now }, ...(user.transfers || [])].slice(0, 3);
+    }
+    apply(from, recipient, -amount);
+    apply(to, sender, amount);
+  });
+  return saved;
+}
+
 // BXH Coin giàu nhất server (cho AI Chat). Đọc từ ví Coin, không dùng credits.
 async function getTopCoins(guildId, limit = 10) {
   const s = await store.read(guildId);
@@ -87,4 +121,4 @@ async function getTopCoins(guildId, limit = 10) {
     .map((x, i) => ({ rank: i + 1, ...x }));
 }
 
-module.exports = { CURRENCIES, DEFAULT_CURRENCY, startingBalance, currencyOf, getCurrency, format, getBalance, addCoins, spendCoins, rewardQuest, getTopCoins };
+module.exports = { CURRENCIES, DEFAULT_CURRENCY, startingBalance, currencyOf, getCurrency, format, getBalance, addCoins, spendCoins, checkTransfer, transferCoins, rewardQuest, getTopCoins };

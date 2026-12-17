@@ -2,9 +2,16 @@
 
 Bot hoàn chỉnh, chạy 24/24, lệnh slash `/`, dễ thêm chức năng mới.
 
-## RAPTOR 1.0.51 · Tặng Coin và giveaway không giới hạn ngân sách
+## RAPTOR 1.0.62 · Chuyển Coin giữa người chơi
 
-- Chỉ chủ server hoặc người có quyền Discord **Quản trị viên (Administrator)** trên server đó được tặng Coin, tự tặng và mở giveaway Coin. Quyền Quản lý máy chủ, Quản lý vai trò, vai trò xếp cao hoặc quyền chủ bot đều không tự cấp quyền này.
+- Dùng `/chuyencoin nguoi_nhan:@Minh so_coin:500` hoặc chọn **Chuyển Coin** cạnh **Lịch sử** trên bàn Tài Xỉu. Cũng có thể mở từ `/coin` hoặc `/help` → **Mở giải trí**.
+- Trên Discord, chọn người nhận và nhập số Coin. Trên bàn web, dán ID Discord rồi bấm **Xem lại**. Kiểm tra tên, ID và số tiền trước khi xác nhận. Yêu cầu hết hạn sau 2 phút. Yêu cầu mới thay thế yêu cầu trước đó của bạn trong cùng server.
+- Người chơi chuyển miễn phí từ 1 đến toàn bộ số dư khả dụng cho thành viên khác cùng server. Số đang cược đã được giữ riêng. Lệnh hoạt động cả khi gỡ bàn chơi. Gõ `/coin` để xem 3 giao dịch chuyển và nhận gần nhất. Bot không gửi tin nhắn riêng.
+- Chuyển Coin trừ ví người gửi và cộng ví người nhận trong cùng giao dịch. Không tính lãi/lỗ Tài Xỉu. Quản trị viên có thể tắt `chuyencoin` trên Dashboard.
+
+## RAPTOR 1.0.51 · Phát Coin và giveaway không giới hạn ngân sách
+
+- Chỉ chủ server hoặc người có quyền Discord **Quản trị viên (Administrator)** trên server đó được phát Coin mới qua `/tangcoin`, tự tặng và mở giveaway Coin. Quyền Quản lý máy chủ, Quản lý vai trò, vai trò xếp cao hoặc quyền chủ bot đều không tự cấp quyền này.
 - Vào **Dashboard → Tài Xỉu → Quà tặng và giveaway → Tặng cho mình**. Nhập số Coin và xác nhận. Cũng có thể chọn chính mình bằng `/tangcoin` hoặc nhập ID Discord của mình ở mục **Tặng trực tiếp**.
 - Gửi quà và mở giveaway không còn hạn mức mỗi ngày hoặc mỗi người. Số Coin phải nguyên dương và ví phải lưu được chính xác cả phần thắng đang chờ. Mọi người được đặt cược đến hết số dư thực có. Ví dụ, để đặt 5 triệu Coin hãy nhập `5000000` hoặc chọn **Tất tay** nếu ví có đúng số đó.
 
