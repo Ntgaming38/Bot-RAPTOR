@@ -112,7 +112,7 @@ async function musicView(i, client, shared = false, st) {
     if (!view.files) card.setDescription(escapeMarkdown(frame.description));
     return view;
   }
-  const view = ui.render(i, client, 'music');
+  const view = ui.musicView(i, client);
   view.components = components;
   await art.decorate(view, i, q, theme);
   if (!shared) return view;

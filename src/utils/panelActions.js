@@ -67,15 +67,7 @@ async function usage(i, client, cmd) {
     id = all?.find(c => c.name === data.name)?.id;
   }
   const line = (path, desc) => (id ? '</' + path + ':' + id + '>' : '`/' + path + '`') + '  ·  ' + desc;
-  const lines = [];
-  const managesGuild = i.memberPermissions?.has(PermissionFlagsBits.ManageGuild);
-  for (const sub of data.options || []) {
-    if (!managesGuild && ((data.name === 'custom' && sub.name !== 'list') || (data.name === 'points' && sub.name !== 'view'))) continue;
-    if (data.name === 'giveaway' && sub.name === 'coin' &&
-        !require('../casino/prizes').canGrant(i.guild, i.user.id, i.memberPermissions)) continue;
-    if (sub.type === 1) lines.push(line(data.name + ' ' + sub.name, sub.description));
-    if (sub.type === 2) for (const s of sub.options) lines.push(line([data.name, sub.name, s.name].join(' '), s.description));
-  }
+  const lines = ui.subcommands(i, data).map(sub => line(data.name + ' ' + sub.name, sub.description));
   if (!lines.length) lines.push(line(data.name, data.description));
   return i.editReply({ embeds: [{ color: 0x876aff, title: id ? 'Bấm lệnh để nhập thông tin trong Discord' : 'Gõ lệnh trong Discord',
     description: lines.join('\n').slice(0, 4000) }] });
@@ -86,7 +78,7 @@ function select(i, action, prompt, options) {
 }
 
 async function handle(i, client, id = i.customId) {
-  const [, owner, event, target, param] = id.split(':');
+  const [, owner, event, target, param, selected, detail] = id.split(':');
   if (event === 'deck') return require('../music/board').handle(i, client);
   const deny = () => i.reply({ flags, content: 'Thao tác không hợp lệ. Hãy mở /help của bạn.' });
   if (owner !== i.user.id || !i.guildId) return deny();
@@ -107,7 +99,16 @@ async function handle(i, client, id = i.customId) {
       if (!(error instanceof require('../casino/game').GameError)) throw error;
       notice = error.message;
     }
-    return ui.open(i, client, 'home', true, notice);
+    const group = ui.categories.some(c => c.key === param) ? param : 'home';
+    return ui.open(i, client, group === 'music' ? 'songs' : group, true, notice, selected, detail);
+  }
+  if (event === 'guide' || event === 'detail') {
+    if (!await allowed(i, client, 'help')) return;
+    const name = event === 'guide' ? value : param;
+    const cmd = ui.commandsFor(client, target, i).find(c => c.data.name === name);
+    if (!cmd || !ui.categories.some(c => c.key === target)) return deny();
+    if (event === 'detail' && !ui.subcommands(i, cmd.data.toJSON()).some(o => o.name === value)) return deny();
+    return ui.open(i, client, target === 'music' ? 'songs' : target, true, '', name, event === 'detail' ? value : '');
   }
   if (event === 'nav' || event === 'view') {
     const page = event === 'nav' ? value : target;

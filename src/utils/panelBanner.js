@@ -1,16 +1,18 @@
-// Neon Terminal B2.1. Chỉ giữ lớp nền tĩnh, không lưu số dư hay tên người dùng.
+// Hai dải ảnh B3. Chỉ giữ phần tĩnh, không lưu số dư vào bộ nhớ đệm.
 const { createCanvas, GlobalFonts, Path2D } = require('@napi-rs/canvas');
 const { join } = require('node:path');
 for (const face of ['Inter', 'InterBold']) {
   GlobalFonts.registerFromPath(join(__dirname, '../../assets/music', face + '.ttf'), face);
 }
 
-let background;
-function drawBackground(g) {
+const width = 352, height = 84;
+function background(wallet) {
+  const canvas = createCanvas(width * 2, height * 2);
+  const g = canvas.getContext('2d');
   g.scale(2, 2);
   let seed=56;
   const r=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
-  const white='#f9f8fa',yellow='#ffcf79';
+  const white='#f9f8fa';
   const rect=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h);};
   function box(x,y,w,h,r,c,l,lw=1){g.beginPath();g.roundRect(x,y,w,h,r);if(c){g.fillStyle=c;g.fill()}if(l){g.strokeStyle=l;g.lineWidth=lw;g.stroke()}}
   function path(str,color,s,w=1){const p=new Path2D(str);if(color){g.fillStyle=color;g.fill(p)}if(s){g.strokeStyle=s;g.lineWidth=w;g.stroke(p)}}
@@ -85,50 +87,6 @@ function drawBackground(g) {
    if(help)studio();else terminal();
    g.restore()
   }
-  function both(){
-   g.save();
-   box(0,0,448,343,14,grad(0,0,448,30,'#07172a','#0a0e20','#17102c'));
-   g.beginPath();g.roundRect(0,0,448,343,14);g.clip();
-   for(let i=0;i<3;i++)path('M'+(17+i*7)+' 34l5 -15l5 -2l-5 15Z',cyan);
-   text('RAPTOR',49,26,14,white,'InterBold','left',2.5);
-
-   for(let i=0;i<2;i++){
-    const a=i?violet:cyan, x=i*224;
-    g.save();
-    g.translate(x,52);g.beginPath();g.rect(0,0,224,291);g.clip();
-    rect(0,0,224,291,i?'#130f29':'#09162a');
-    halo(110,115,180,i?'#45268682':'#063f6977');
-    g.save();
-    g.translate(i?-183:-181,-3);
-    g.scale(.89,.89);
-    if(i)g.translate(0,-2);
-    art(!!i);
-    g.restore();
-    rect(0,90,224,80,grad(0,90,0,158,...(i?['#15102b00','#15102b9a','#16112e']:['#0a182b00','#0a182b90','#0a1b31'])));
-    text(i?'Panel giải trí':'Lệnh của bot',112,141,21,white,'InterBold','center',-.55);
-    line(16,166,208,166,a+'44');
-    for(let j=0;j<3;j++){
-     let y=191+j*36;
-     if(i) {
-      g.save();
-      g.translate(21,y-9);
-      g.scale(.75,.75);
-      g.lineJoin=g.lineCap='round';
-      const icon=[
-        'M10 6a6 6 0 1 1 0 12a6 6 0 1 1 0 -12 M15 5a6 6 0 1 1 1 13 M10 10v4',
-        'M3 6l2 2 4 -4 M12 6h9 M3 15l2 2 4 -4 M12 15h9 M12 20h6',
-        'M4 5h16v16H4Z M4 10h16 M8 3v4 M16 3v4 M8 15l3 3 5 -5'
-      ][j];
-      path(icon,null,[yellow,violet,'#7ef7cb'][j],2);
-      g.restore();
-     }
-    }
-    g.restore()
-   }
-   line(224,52,224,343,grad(0,52,0,343,'#479dff73','#aeacffc9','#a78ffb35'));
-   line(0,52,448,52,grad(0,0,448,0,'#52ddff88','#5381f6','#a689ff8a'));
-   g.restore();box(.5,.5,447,342,14,null,grad(0,0,448,0,'#399ad580','#736af159','#b388ff73'),.9);
-  }
   function terminal(){
    g.save();g.translate(328,81);
    halo(8,-10,113,'#00c6ffb0');
@@ -167,40 +125,39 @@ function drawBackground(g) {
    }
    gleam(-86,24,6,ice);gleam(87,-42,6,ice);g.restore()
   }
-  both();
+
+  const hue = wallet ? '#16102d' : '#071a30';
+  box(0, 0, width, height, 11, hue);
+  g.clip();
+  g.save();
+  const scale = height / 180;
+  g.translate(width - 448 * scale, 0);
+  g.scale(scale, scale);
+  art(wallet);
+  g.restore();
+  rect(0, 0, width, height, grad(116, 0, 230, 0, hue, hue + 'e8', hue + '00'));
+  text(wallet ? 'Giải trí & ví' : 'Hướng dẫn lệnh', 16, 32, 21, white, 'InterBold', 'left', -.55);
+  if (wallet) {
+    path('M24 57a5 5 0 1 1 -0.01 0 M22 55a5 5 0 1 1 8 6 M24 60v4', null, '#ffcf79', 1.5);
+  } else {
+    text('Xem cách dùng từng lệnh', 16, 60, 14, ice, 'Inter');
+  }
+  return canvas;
 }
 
-async function banner(profile) {
-  if (!background) {
-    const base = createCanvas(896, 686);
-    drawBackground(base.getContext('2d'));
-    background = base;
-  }
-  const canvas = createCanvas(896, 686);
+let guideImage, walletBase;
+async function banners(balance) {
+  guideImage ??= background(false).toBuffer('image/png');
+  walletBase ??= background(true);
+  const canvas = createCanvas(width * 2, height * 2);
   const g = canvas.getContext('2d');
-  g.drawImage(background, 0, 0);
+  g.drawImage(walletBase, 0, 0);
   g.scale(2, 2);
+  g.fillStyle = '#ffcf79';
+  g.font = '14px InterBold';
   g.textBaseline = 'middle';
-  function fit(value, x, y, width, color, right = false, font = 'InterBold') {
-    g.fillStyle = color;
-    g.textAlign = right ? 'right' : 'left';
-    g.font = '17px ' + font;
-    const size = Math.min(17, 17 * width / Math.max(g.measureText(value).width, 1));
-    g.font = Math.max(12, size) + 'px ' + font;
-    if (g.measureText(value).width > width && y === 26) {
-      const chars = Array.from(value);
-      while (chars.length && g.measureText(chars.join('') + '…').width > width) chars.pop();
-      value = chars.join('') + '…';
-    }
-    g.fillText(value, x, y, width);
-  }
-  fit('Chào, ' + profile.name + '!', 429, 26, 265, '#f9f8fa', true);
-  profile.examples.forEach(([command, label], j) => {
-    fit('/' + command, 18, 243 + j * 36, 86, '#aaf7ff');
-    fit(label, 206, 243 + j * 36, 96, '#d4e0f0', true, 'Inter');
-  });
-  [profile.balance, profile.quests, profile.checkin].forEach((value, j) =>
-    fit(value, 275, 243 + j * 36, 158, ['#ffcf79', '#e1d5ff', '#7ef7cb'][j]));
-  return canvas.encode('png');
+  g.fillText(balance, 40, 60, 186);
+  return { guide: guideImage, wallet: await canvas.encode('png') };
 }
-module.exports = { banner };
+
+module.exports = { banners };

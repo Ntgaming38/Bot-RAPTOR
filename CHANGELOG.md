@@ -4,6 +4,12 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.63 — 2026-12-17 · Hai khung riêng cho /help B3
+
+- Trước đây các nút nằm chung dưới ảnh và chọn lệnh khi tra cứu có thể chạy ngay thao tác. Khung xanh chỉ hướng dẫn cách dùng, có menu nhóm, lệnh và thao tác. Khung tím luôn hiện các nút nhanh khả dụng và số dư của người gọi.
+- Điểm danh giữ nguyên mục đang xem, không lặp giao dịch khi phải gửi lại bảng bằng chữ. Bảng nhạc tiếp tục dùng `/nowplaying`.
+- Kiểm tra bằng `npm test`. Rà từng nhóm, quyền xem, hướng dẫn lệnh con, trường hợp thiếu ảnh, nút cũ và cập nhật ví.
+
 ## 1.0.62 — 2026-12-17 · Chuyển Coin giữa người chơi
 
 - Trước đây chỉ có thao tác phát Coin của quản trị viên. Thêm `/chuyencoin` và nút **Chuyển Coin** cạnh **Lịch sử** trên bàn Discord và web, cùng lối tắt ở ví và bảng giải trí.

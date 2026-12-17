@@ -44,8 +44,9 @@ module.exports = {
         report(client, 'component', interaction.guildId);
         console.error('[panel]', error?.message);
         const payload = { content: 'Không thực hiện được thao tác. Hãy mở lại /help.', flags: MessageFlags.Ephemeral };
-        if (interaction.replied) await interaction.followUp(payload).catch(() => {});
-        else if (interaction.deferred) await interaction.editReply({ content: payload.content }).catch(() => {});
+        if (interaction.replied || (interaction.deferred && interaction.message?.flags?.has(MessageFlags.IsComponentsV2))) {
+          await interaction.followUp(payload).catch(() => {});
+        } else if (interaction.deferred) await interaction.editReply({ content: payload.content }).catch(() => {});
         else await interaction.reply(payload).catch(() => {});
       }
       return;

@@ -4,7 +4,7 @@ Bot hoàn chỉnh, chạy 24/24, lệnh slash `/`, dễ thêm chức năng mới
 
 ## RAPTOR 1.0.62 · Chuyển Coin giữa người chơi
 
-- Dùng `/chuyencoin nguoi_nhan:@Minh so_coin:500` hoặc chọn **Chuyển Coin** cạnh **Lịch sử** trên bàn Tài Xỉu. Cũng có thể mở từ `/coin` hoặc `/help` → **Mở giải trí**.
+- Dùng `/chuyencoin nguoi_nhan:@Minh so_coin:500` hoặc chọn **Chuyển Coin** cạnh **Lịch sử** trên bàn Tài Xỉu. Cũng có thể mở từ `/coin` hoặc `/help` → **Giải trí & ví** → **Chuyển Coin**.
 - Trên Discord, chọn người nhận và nhập số Coin. Trên bàn web, dán ID Discord rồi bấm **Xem lại**. Kiểm tra tên, ID và số tiền trước khi xác nhận. Yêu cầu hết hạn sau 2 phút. Yêu cầu mới thay thế yêu cầu trước đó của bạn trong cùng server.
 - Người chơi chuyển miễn phí từ 1 đến toàn bộ số dư khả dụng cho thành viên khác cùng server. Số đang cược đã được giữ riêng. Lệnh hoạt động cả khi gỡ bàn chơi. Gõ `/coin` để xem 3 giao dịch chuyển và nhận gần nhất. Bot không gửi tin nhắn riêng.
 - Chuyển Coin trừ ví người gửi và cộng ví người nhận trong cùng giao dịch. Không tính lãi/lỗ Tài Xỉu. Quản trị viên có thể tắt `chuyencoin` trên Dashboard.
@@ -217,7 +217,7 @@ Dữ liệu được ghi theo server vào collection `casino_tables` hoặc `dat
 
 ![Mèo DJ giữa phố Tokyo](assets/music/arcade.webp)
 
-Quản trị viên chọn `/theme` → **05 · Tokyo Arcade**, hoặc vào **Dashboard → Phòng nhạc → Thiết lập → Giao diện** để xem trước rồi bấm **Lưu cài đặt nhạc**. Mở `/help` → **Mở giải trí** → **Phòng nhạc**, `/nowplaying` hoặc xem bảng chung đã tạo bằng `/musicboard setup`.
+Quản trị viên chọn `/theme` → **05 · Tokyo Arcade**, hoặc vào **Dashboard → Phòng nhạc → Thiết lập → Giao diện** để xem trước rồi bấm **Lưu cài đặt nhạc**. Mở `/nowplaying` hoặc xem bảng chung đã tạo bằng `/musicboard setup`.
 
 - Khi chờ, dùng **Tìm bài**, **Radio** hoặc **Playlist**. Khi phát, ba nút chuyển thành **Tạm dừng** (hoặc **Phát tiếp**), **Tiếp** và **Thêm bài**.
 - Menu dưới thẻ có chú thích từng thao tác. Khi đang phát, mở menu để xem hàng chờ, chỉnh âm lượng, lưu bài, mở EQ hoặc dừng và rời voice.
@@ -255,16 +255,16 @@ Xem [ghi chú từng bản](CHANGELOG.md). Khi bot khởi động, cơ chế đ�
 
 ## Bảng điều khiển RAPTOR
 
-Gõ `/help` để mở bảng riêng. Bên trái là các lệnh thường dùng. Bên phải hiển thị
-số dư, tiến độ nhiệm vụ và thưởng điểm danh theo cài đặt của server khi mở bảng.
-Chọn **Tra cứu lệnh** để xem từng nhóm, hoặc **Mở giải trí** để vào phòng nhạc,
-ví, trò chơi và hồ sơ. Tùy chọn `group` mở thẳng một nhóm.
-Với lệnh cần chọn thành viên, role hoặc kênh, bấm liên kết rồi điền trong Discord.
-Các nút vẫn dùng được khi bot thiếu quyền đính kèm ảnh.
+Gõ `/help` để mở hai khung trong một phản hồi riêng.
+
+- **Hướng dẫn lệnh** (xanh) — chọn nhóm, lệnh rồi thao tác nếu có. Bạn có thể xem tham số và ví dụ trước khi tự gõ lệnh trong Discord. Chọn **Thu gọn hướng dẫn** để trở về. Tùy chọn `group` mở thẳng hướng dẫn của nhóm.
+- **Giải trí & ví** (tím) — bấm **Phát nhạc**, **Tài Xỉu**, **Điểm danh**, **Ví của tôi**, **Chuyển Coin** hoặc **Nhiệm vụ**. Bảng ẩn nút bị tắt trên server. Khi thiếu quyền đính kèm ảnh, bot dùng tiêu đề chữ.
+
+Các tính năng khác vẫn mở bằng lệnh, ví dụ `/nowplaying`, `/favorite list`, `/rank` và `/shop list`.
 
 | Mục | Cách sử dụng |
 | --- | --- |
-| Bảng Nhạc | `/nowplaying` hoặc **Phòng nhạc**. Bảng gần nhất tự cập nhật mỗi 15 giây trong 10 phút. Mở lại bảng để tiếp tục. |
+| Bảng Nhạc | `/nowplaying`. Bảng gần nhất tự cập nhật mỗi 15 giây trong 10 phút. Mở lại bảng để tiếp tục. |
 | Tua và hiệu ứng | `/seek` nhận giây, MM:SS hoặc HH:MM:SS. `/equalizer` có Bass Boost, Nightcore, Slowed, Karaoke và Âm gốc. Đổi EQ ngay trong lúc phát trên Discord hoặc Dashboard. Chọn Âm gốc để tắt hiệu ứng. Karaoke giảm âm ở giữa hai kênh, nên mức giảm giọng hát tùy bản thu. |
 | Tủ nhạc | `/favorite add` lưu bài hiện tại. `/favorite list` phát lại, `/favorite remove` bỏ một bài. Tối đa 25 bài cho mỗi người trong mỗi server. |
 | Radio | `/radio` chọn 1 trong 8 thể loại SoundCloud. Radio ưu tiên hàng chờ, tắt lặp và chỉ hoạt động khi còn người nghe. Tắt bằng lựa chọn **Tắt radio** hoặc ngắt voice. Cài đặt `/autoplay` độc lập. |

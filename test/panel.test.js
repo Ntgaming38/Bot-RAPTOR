@@ -49,25 +49,55 @@ function fixture(admin = false) {
   return { client, player, i, q, node, voice, track, replies };
 }
 
-test('all registered commands appear exactly once and all menus fit Discord limits', () => {
+function section(view, index) {
+  return view.components[index].toJSON().components;
+}
+const controls = (view, index) => section(view, index).flatMap(item => item.components || []);
+const contents = (view, index) => section(view, index).map(x => x.content || '').join('\n');
+
+test('B3 lists every registered command once and renders every instruction within Discord limits', () => {
   const { client, i } = fixture(true);
   i.memberPermissions = { has: () => true };
+  i.user.id = '12345678901234567890';
   assert.ok(!commands.has('panel'));
   const shown = [];
-  for (const key of ['home', 'commands', 'entertainment', ...menu.categories.map(c => c.key === 'music' ? 'songs' : c.key)]) {
-    const view = menu.render(i, client, key);
-    const rows = view.components.map(r => r.toJSON());
-    const embed = view.embeds[0].toJSON();
-    assert.ok((embed.fields || []).every(f => f.value.length <= 1024));
-    assert.ok(rows.length <= 5);
+  function verify(view) {
+    assert.equal(view.flags, MessageFlags.IsComponentsV2);
+    assert.equal(view.components.length, 2);
     const ids = new Set();
-    for (const row of rows) {
-      assert.ok(row.components.length <= 5);
-      for (const item of row.components) {
+    let total = 2;
+    for (const n of [0, 1]) {
+      const children = section(view, n);
+      total += children.length;
+      assert.ok(children.length <= 10);
+      for (const child of children) {
+        if (child.components) assert.ok(child.components.length <= 5);
+      }
+      for (const item of controls(view, n)) {
+        total++;
         assert.ok(item.custom_id.length <= 100 && !ids.has(item.custom_id));
         ids.add(item.custom_id);
-        if (item.options) assert.ok(item.options.length <= 25 && row.components.length === 1);
-        if (item.custom_id.includes(':pick:')) shown.push(...item.options.map(o => o.value));
+        if (item.options) assert.ok(item.options.length <= 25 && item.options.length > 0);
+      }
+    }
+    assert.ok(total <= 40);
+    assert.ok(contents(view, 0).length + contents(view, 1).length <= 4000);
+  }
+  verify(menu.render(i, client));
+  for (const { key } of menu.categories) {
+    const view = menu.render(i, client, key);
+    verify(view);
+    const picker = controls(view, 0).find(c => c.custom_id.includes(':guide:'));
+    for (const { value } of picker.options) {
+      shown.push(value);
+      const cmd = menu.render(i, client, key, {}, null, '', value);
+      verify(cmd);
+      assert.ok(contents(cmd, 0).includes('/' + value));
+      const sub = controls(cmd, 0).find(c => c.custom_id.includes(':detail:'));
+      for (const o of sub?.options || []) {
+        const selected = menu.render(i, client, key, {}, null, '', value, o.value);
+        verify(selected);
+        assert.ok(contents(selected, 0).includes('/' + value + ' ' + o.value));
       }
     }
   }
@@ -76,16 +106,27 @@ test('all registered commands appear exactly once and all menus fit Discord limi
   for (const cmd of commands.values()) assert.ok(cmd.data.toJSON().description.length <= 100);
 });
 
-test('home sends a private panel with image when available, otherwise text controls', async () => {
+test('B3 sends one private response with two separate banners, or text headings when uploads are unavailable', async () => {
   const { client, i, replies } = fixture();
   await menu.open(i, client);
   assert.equal(replies[0].flags, MessageFlags.Ephemeral);
   assert.ok(!replies[1].files);
-  assert.equal(replies[1].embeds[0].toJSON().fields.length, 2);
+  assert.match(contents(replies[1], 0), /Hướng dẫn lệnh/);
+  assert.match(contents(replies[1], 1), /Giải trí & ví/);
   i.appPermissions = { has: () => true };
   await menu.open(i, client);
-  if (replies[3].files) assert.equal(replies[3].files[0].attachment.subarray(1, 4).toString(), 'PNG');
-  assert.match(replies[3].embeds[0].toJSON().footer.text, new RegExp(require('../package.json').version.replaceAll('.', '[.]')));
+  const view = replies[3];
+  assert.equal(view.flags, MessageFlags.IsComponentsV2);
+  assert.ok(!view.embeds && !view.content);
+  assert.equal(view.files.length, 2);
+  for (const [n, file] of view.files.entries()) {
+    assert.equal(file.attachment.subarray(1, 4).toString(), 'PNG');
+    assert.equal(file.attachment.readUInt32BE(16), 704);
+    assert.equal(file.attachment.readUInt32BE(20), 168);
+    const header = section(view, n)[0];
+    assert.equal(header.items[0].media.url, 'attachment://' + file.name);
+    assert.equal(header.items[0].description, file.description);
+  }
 });
 
 test('music view refreshes while open, then stops on navigation', async t => {
@@ -525,11 +566,11 @@ test('/taixiu replaces /casino and keeps the previous command block on buttons',
 });
 
 function privateClick(i, customId, values) {
-  return { ...i, customId, values, message: { flags: { has: flag => flag === MessageFlags.Ephemeral } },
+  return { ...i, customId, values, message: { flags: { has: flag => [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2].includes(flag) } },
     async deferUpdate() { this.deferred = true; } };
 }
 
-test('B2.1 opens one private home, swaps pages, filters permissions and restores personal data', async t => {
+test('B3 separates read-only help from live actions and keeps each balance private', async t => {
   const { client, i, replies } = fixture();
   const state = require('../src/casino/game').initial();
   state.config.currency = 'Xu';
@@ -543,35 +584,60 @@ test('B2.1 opens one private home, swaps pages, filters permissions and restores
   await commands.get('help').execute(i, client);
   assert.equal(replies[0].flags, MessageFlags.Ephemeral);
   const view = replies[1];
-  const ids = v => v.components.flatMap(r => r.toJSON().components.map(c => c.custom_id.slice(7)));
-  assert.deepEqual(ids(view), ['view:commands','view:entertainment','do:play','daily:home','do:taixiu']);
-  assert.equal(view.components[1].toJSON().components[1].style, 3);
-  if (view.files) {
-    const file = view.files[0];
-    assert.match(file.description, /50\.000\.000 Xu · Nhiệm vụ 2\/3 · Nhận 250 Xu/);
-    assert.equal(file.attachment.readUInt32BE(16), 896);
-    assert.equal(file.attachment.readUInt32BE(20), 686);
-  }
-  const click = (action, values) => actions.handle(privateClick(i, 'rp:123:' + action, values), client);
-  await click('view:commands');
-  assert.deepEqual(replies.at(-1).attachments, []);
-  assert.ok(!replies.at(-1).files);
+  const ids = (v,n) => controls(v,n).map(c => c.custom_id.slice(7));
+  assert.deepEqual(view.components.map(c => c.toJSON().accent_color), [0x46cbf5,0xa37bfa]);
+  assert.deepEqual(ids(view,0), ['nav']);
+  assert.deepEqual(ids(view,1), ['do:play','do:taixiu','daily:home','do:coin','do:chuyencoin','do:quests']);
+  assert.equal(controls(view,1)[2].style, 3);
+  assert.match(view.files[1].description, /50\.000\.000 Xu/);
+  assert.match(contents(view,1), /Nhiệm vụ 2\/3.*Điểm danh \+250 Xu/);
+  const click = async (action, values) => {
+    await actions.handle(privateClick(i, 'rp:123:' + action, values), client);
+    return replies.at(-1);
+  };
   assert.ok(!menu.commandsFor(client, 'fun', i).some(c => c.data.name === 'tangcoin'));
   assert.ok(!menu.commandsFor(client, 'ai', i).length);
-  await click('nav', ['music']);
-  assert.ok(ids(replies.at(-1)).includes('pick:music'));
-  await click('view:entertainment');
-  assert.ok(ids(replies.at(-1)).includes('do:shop:list'));
-  assert.ok(ids(replies.at(-1)).includes('view:home'));
-  await click('view:home');
-  assert.deepEqual(ids(replies.at(-1)), ids(view));
+  const group = await click('nav', ['music']);
+  assert.deepEqual(group.attachments, []);
+  assert.ok(ids(group,0).includes('guide:music'));
+  const play = t.mock.method(client.commands.get('play'), 'execute', async () => {});
+  const shown = await click('guide:music', ['play']);
+  assert.equal(play.mock.callCount(),0);
+  assert.match(contents(shown,0), /\/play song:/);
+  assert.deepEqual(controls(shown,1).map(c=>c.label),controls(view,1).map(c=>c.label));
+  const collapsed = await click('nav', ['home']);
+  assert.deepEqual(ids(collapsed,0), ['nav']);
   assert.deepEqual(state, original);
-  const second = { ...i, user: { id: '456', username: 'Minh' }, appPermissions: null };
+  const second = { ...i, user: { id: '456', username: 'Minh' } };
   await menu.open(second, client);
-  const text = replies.at(-1).embeds[0].toJSON();
-  assert.match(text.title, /Minh/);
-  assert.match(text.fields[1].value, /^5\.000 Xu/);
+  const next = replies.at(-1);
+  assert.match(next.files[1].description, /5\.000 Xu/);
+  assert.ok(view.files[0].attachment.equals(next.files[0].attachment));
+  assert.ok(!view.files[1].attachment.equals(next.files[1].attachment));
   assert.deepEqual(state, original);
+});
+
+test('B3 help group selection, subcommands, permissions, ownership and old music embeds', async () => {
+  const { i, client, replies } = fixture(true);
+  const click = async (id, value) => {
+    await actions.handle(privateClick(i, id, [value]), client);
+    return replies.at(-1);
+  };
+  await commands.get('help').execute({ ...i, options: { getString: () => 'music' } }, client);
+  assert.ok(controls(replies.at(-1),0).some(c => c.custom_id.endsWith('guide:music')));
+  const view = await click('rp:123:guide:giveaway', 'giveaway');
+  const sub = controls(view,0).at(-1);
+  assert.ok(!sub.options.some(o => o.value === 'coin'));
+  assert.match((await click(sub.custom_id,'coin')).content,/không hợp lệ/);
+  assert.match((await click('rp:456:guide:music','play')).content,/không hợp lệ/);
+  const guide = await click(sub.custom_id, 'start');
+  assert.match(contents(guide,0), /giveaway start/);
+  assert.match(contents(guide,0), /prize/);
+  const old = privateClick(i, 'rp:123:view:home');
+  old.message.flags.has = f => f === MessageFlags.Ephemeral;
+  await actions.handle(old, client);
+  assert.deepEqual(replies.at(-1).embeds, []);
+  assert.equal(replies.at(-1).content, null);
 });
 
 test('private check-in obeys dashboard and owner, pays once, updates wallet and quest in place', async t => {
@@ -593,7 +659,7 @@ test('private check-in obeys dashboard and owner, pays once, updates wallet and 
   });
   const st = { disabledCommands: ['diemdanh'] };
   t.mock.method(settings, 'getGuildSettings', async () => st);
-  const id = 'rp:123:daily:home';
+  const id = 'rp:123:daily:home:music:play';
   await actions.handle(privateClick(i, id), client);
   assert.match(replies.at(-1).content, /Dashboard/);
   st.disabledCommands = [];
@@ -602,11 +668,13 @@ test('private check-in obeys dashboard and owner, pays once, updates wallet and 
   assert.deepEqual(state.users, {});
   await actions.handle(privateClick(i, id), client);
   const result = replies.at(-1);
-  assert.match(result.content, /150 Coin.*\n.*30 Coin/);
-  assert.ok(result.content.includes('<t:' + Math.ceil((state.users['123'].lastClaim + 25*60000)/1000) + ':R>'));
-  assert.match(result.embeds[0].toJSON().fields[1].value, /5\.180 Coin\nNhiệm vụ 1\/1\nLúc \d{2}:\d{2} \(VN\)/);
+  assert.match(contents(result,1), /150 Coin.*\n.*30 Coin/);
+  assert.ok(contents(result,1).includes('<t:' + Math.ceil((state.users['123'].lastClaim + 25*60000)/1000) + ':R>'));
+  assert.match(contents(result,1), /5\.180 Coin/);
+  assert.match(contents(result,1), /Nhiệm vụ 1\/1/);
+  assert.match(contents(result,0), /\/play song:/);
   await actions.handle(privateClick(i, 'rp:123:daily:entertainment'), client);
-  assert.match(replies.at(-1).content, /điểm danh lại/);
+  assert.match(contents(replies.at(-1),1), /điểm danh lại/);
   assert.equal(award.mock.callCount(), 1);
   assert.equal(state.users['123'].balance, 5180);
 });
@@ -616,7 +684,7 @@ test('public or legacy buttons cannot replace a public message with a private pr
   t.mock.method(require('../src/casino/store').store, 'read', async () => { throw new Error('offline'); });
   await actions.handle({ ...i, customId: 'rp:123:view:home', message: { flags: { has: () => false } } }, client);
   assert.equal(replies[0].flags, MessageFlags.Ephemeral);
-  assert.match(replies[1].embeds[0].toJSON().fields[1].value, /Ví chưa tải được/);
+  assert.match(contents(replies[1],1), /Ví chưa tải được/);
 });
 
 test('tiered preview matches actual reward across Vietnamese midnight without changing claims', () => {
@@ -644,9 +712,8 @@ test('legacy AI and music shortcuts open /help privately and respect disabled co
   assert.equal(replies[0].flags, MessageFlags.Ephemeral);
   const home = replies[1];
   assert.equal(read.mock.callCount(), 0);
-  assert.equal(home.components[1].toJSON().components.length, 1);
-  assert.equal(home.components[1].toJSON().components[0].label, 'Tài Xỉu');
-  assert.doesNotMatch(home.embeds[0].toJSON().fields[0].value, /play|coin/);
+  assert.deepEqual(controls(home,1).map(c=>c.label), ['Tài Xỉu','Chuyển Coin','Nhiệm vụ']);
+  assert.doesNotMatch(contents(home,0), /play|coin/);
   await actions.handle(privateClick(i, 'rp:123:deck:more', ['panel']), client);
   assert.equal(replies.length, 3);
   assert.deepEqual(replies[2].attachments, []);
@@ -665,4 +732,41 @@ test('ManageGuild alone does not expose giveaway Coin or /tangcoin in command di
   i.guild.ownerId = i.user.id;
   await click();
   assert.match(replies.at(-1).embeds[0].description, /giveaway coin/);
+});
+
+test('B3 fallback retries only rendering when an uploaded image fails after check-in', async t => {
+  const { i, client } = fixture();
+  const checkIn = t.mock.method(require('../src/casino/interactions'), 'checkIn', async () => 'Đã nhận 100 Coin');
+  const click = privateClick(i, 'rp:123:daily:home:fun:chuyencoin');
+  click.appPermissions = { has: () => true };
+  const attempts = [];
+  click.editReply = async payload => {
+    attempts.push(payload);
+    if (attempts.length === 1) throw Object.assign(new Error('file rejected'), { code: 50013 });
+  };
+  await actions.handle(click,client);
+  assert.equal(attempts.length, 2);
+  assert.equal(checkIn.mock.callCount(), 1);
+  assert.ok(!attempts[1].files);
+  assert.match(contents(attempts[1],0), /chuyencoin nguoi_nhan/);
+  assert.match(contents(attempts[1],1), /Đã nhận 100 Coin/);
+  assert.deepEqual(attempts[1].attachments, []);
+  assert.equal(attempts[1].content, undefined);
+});
+
+test('B3 command lookup never executes a command and action buttons still launch their forms', async t => {
+  const { i, client, replies } = fixture();
+  const click = async (id, choice) => {
+    await route.execute(privateClick(i, 'rp:123:' + id, choice ? [choice] : undefined), client);
+    return replies.at(-1);
+  };
+  const pay = t.mock.method(client.commands.get('chuyencoin'), 'showForm', async () => {});
+  const guide = await click('guide:fun', 'chuyencoin');
+  assert.match(contents(guide,0), /nguoi_nhan/);
+  assert.equal(pay.mock.callCount(),0);
+  await click('do:chuyencoin');
+  assert.equal(pay.mock.callCount(),1);
+  assert.equal((await click('do:play')).toJSON().custom_id, 'rp:123:form:play');
+  t.mock.method(settings,'getGuildSettings',async()=>({disabledCommands:['help']}));
+  assert.match((await click('guide:fun','chuyencoin')).content,/help đang tắt/);
 });
