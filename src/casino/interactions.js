@@ -39,7 +39,7 @@ function walletView(s,uid,list,now,notice='') {
   ];
   return {embeds:[{color:0x9865ff,title:'🪙 Ví '+currency+' • RAPTOR',description:lines.filter(Boolean).join('\n'),
     footer:{text:'Đặt lại lượt chơi và nhiệm vụ lúc 00:00 giờ Việt Nam • '+currency+' ảo, không quy đổi'}}],
-    components:[row(dailyButton(),button('coin:earn','Kiếm '+currency,3),transferButton())]};
+    components:[row(dailyButton(),button('coin:earn','Kiếm '+currency,3),transferButton(currency))]};
 }
 async function walletOperation(i,action) {
   const gid=i.guildId,uid=i.user.id;

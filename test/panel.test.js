@@ -55,7 +55,7 @@ function section(view, index) {
 const controls = (view, index) => section(view, index).flatMap(item => item.components || []);
 const contents = (view, index) => section(view, index).map(x => x.content || '').join('\n');
 
-test('B3 lists every registered command once and renders every instruction within Discord limits', () => {
+test('C3 lists every registered command once and renders every instruction within Discord limits', () => {
   const { client, i } = fixture(true);
   i.memberPermissions = { has: () => true };
   i.user.id = '12345678901234567890';
@@ -63,10 +63,10 @@ test('B3 lists every registered command once and renders every instruction withi
   const shown = [];
   function verify(view) {
     assert.equal(view.flags, MessageFlags.IsComponentsV2);
-    assert.equal(view.components.length, 2);
+    assert.equal(view.components.length, 3);
     const ids = new Set();
-    let total = 2;
-    for (const n of [0, 1]) {
+    let total = 3;
+    for (const n of [0, 1, 2]) {
       const children = section(view, n);
       total += children.length;
       assert.ok(children.length <= 10);
@@ -81,23 +81,29 @@ test('B3 lists every registered command once and renders every instruction withi
       }
     }
     assert.ok(total <= 40);
-    assert.ok(contents(view, 0).length + contents(view, 1).length <= 4000);
+    assert.ok(contents(view, 0).length + contents(view, 1).length + contents(view, 2).length <= 4000);
   }
   verify(menu.render(i, client));
   for (const { key } of menu.categories) {
     const view = menu.render(i, client, key);
     verify(view);
-    const picker = controls(view, 0).find(c => c.custom_id.includes(':guide:'));
+    const n = key === 'wallet' ? 2 : ['music','library','fun'].includes(key) ? 1 : 0;
+    const picker = controls(view, n).find(c => c.custom_id.endsWith(':guide:' + key));
+    for (const other of [0,1,2].filter(x => x !== n)) {
+      assert.ok(!controls(view,other).some(c => c.custom_id.endsWith(':guide:' + key)));
+    }
     for (const { value } of picker.options) {
+      if (value === 'home') continue;
+      assert.ok(contents(view,n).includes('`/' + value + '`'));
       shown.push(value);
       const cmd = menu.render(i, client, key, {}, null, '', value);
       verify(cmd);
-      assert.ok(contents(cmd, 0).includes('/' + value));
-      const sub = controls(cmd, 0).find(c => c.custom_id.includes(':detail:'));
+      assert.ok(contents(cmd, n).includes('/' + value));
+      const sub = controls(cmd, n).find(c => c.custom_id.includes(':detail:'));
       for (const o of sub?.options || []) {
         const selected = menu.render(i, client, key, {}, null, '', value, o.value);
         verify(selected);
-        assert.ok(contents(selected, 0).includes('/' + value + ' ' + o.value));
+        assert.ok(contents(selected, n).includes('/' + value + ' ' + o.value));
       }
     }
   }
@@ -106,23 +112,24 @@ test('B3 lists every registered command once and renders every instruction withi
   for (const cmd of commands.values()) assert.ok(cmd.data.toJSON().description.length <= 100);
 });
 
-test('B3 sends one private response with two separate banners, or text headings when uploads are unavailable', async () => {
+test('C3 sends one private response with three separate banners, or text headings when uploads are unavailable', async () => {
   const { client, i, replies } = fixture();
   await menu.open(i, client);
   assert.equal(replies[0].flags, MessageFlags.Ephemeral);
   assert.ok(!replies[1].files);
   assert.match(contents(replies[1], 0), /Hướng dẫn lệnh/);
-  assert.match(contents(replies[1], 1), /Giải trí & ví/);
+  assert.match(contents(replies[1], 1), /Giải trí/);
+  assert.match(contents(replies[1], 2), /Ví của tôi/);
   i.appPermissions = { has: () => true };
   await menu.open(i, client);
   const view = replies[3];
   assert.equal(view.flags, MessageFlags.IsComponentsV2);
   assert.ok(!view.embeds && !view.content);
-  assert.equal(view.files.length, 2);
+  assert.equal(view.files.length, 3);
   for (const [n, file] of view.files.entries()) {
     assert.equal(file.attachment.subarray(1, 4).toString(), 'PNG');
     assert.equal(file.attachment.readUInt32BE(16), 704);
-    assert.equal(file.attachment.readUInt32BE(20), 168);
+    assert.equal(file.attachment.readUInt32BE(20), 130);
     const header = section(view, n)[0];
     assert.equal(header.items[0].media.url, 'attachment://' + file.name);
     assert.equal(header.items[0].description, file.description);
@@ -570,7 +577,7 @@ function privateClick(i, customId, values) {
     async deferUpdate() { this.deferred = true; } };
 }
 
-test('B3 separates read-only help from live actions and keeps each balance private', async t => {
+test('C3 separates read-only help from live actions and keeps each balance private', async t => {
   const { client, i, replies } = fixture();
   const state = require('../src/casino/game').initial();
   state.config.currency = 'Xu';
@@ -585,46 +592,62 @@ test('B3 separates read-only help from live actions and keeps each balance priva
   assert.equal(replies[0].flags, MessageFlags.Ephemeral);
   const view = replies[1];
   const ids = (v,n) => controls(v,n).map(c => c.custom_id.slice(7));
-  assert.deepEqual(view.components.map(c => c.toJSON().accent_color), [0x46cbf5,0xa37bfa]);
-  assert.deepEqual(ids(view,0), ['nav']);
-  assert.deepEqual(ids(view,1), ['do:play','do:taixiu','daily:home','do:coin','do:chuyencoin','do:quests']);
-  assert.equal(controls(view,1)[2].style, 3);
-  assert.match(view.files[1].description, /50\.000\.000 Xu/);
-  assert.match(contents(view,1), /Nhiệm vụ 2\/3.*Điểm danh \+250 Xu/);
+  assert.deepEqual(view.components.map(c => c.toJSON().accent_color), [0x56d8fa,0xff86b8,0xffbf58]);
+  assert.deepEqual(ids(view,0), ['nav:commands']);
+  assert.deepEqual(ids(view,1), ['nav:entertainment','do:play','do:taixiu','do:quests']);
+  assert.deepEqual(ids(view,2), ['guide:wallet','daily:home','do:chuyencoin','do:coin']);
+  assert.equal(controls(view,2)[1].style, 3);
+  assert.match(view.files[2].description, /50\.000\.000 Xu/);
+  assert.match(contents(view,1), /Nhiệm vụ 2\/3/);
+  assert.match(contents(view,2), /Điểm danh \+250 Xu/);
   const click = async (action, values) => {
     await actions.handle(privateClick(i, 'rp:123:' + action, values), client);
     return replies.at(-1);
   };
-  assert.ok(!menu.commandsFor(client, 'fun', i).some(c => c.data.name === 'tangcoin'));
+  assert.ok(!menu.commandsFor(client, 'wallet', i).some(c => c.data.name === 'tangcoin'));
   assert.ok(!menu.commandsFor(client, 'ai', i).length);
-  const group = await click('nav', ['music']);
+  const group = await click('nav:entertainment', ['music']);
   assert.deepEqual(group.attachments, []);
-  assert.ok(ids(group,0).includes('guide:music'));
+  assert.ok(ids(group,1).includes('guide:music'));
   const play = t.mock.method(client.commands.get('play'), 'execute', async () => {});
   const shown = await click('guide:music', ['play']);
   assert.equal(play.mock.callCount(),0);
-  assert.match(contents(shown,0), /\/play song:/);
-  assert.deepEqual(controls(shown,1).map(c=>c.label),controls(view,1).map(c=>c.label));
+  assert.match(contents(shown,1), /\/play song:/);
+  assert.deepEqual(controls(shown,1).filter(c=>c.label).map(c=>c.label),['Phát nhạc','Tài Xỉu','Nhiệm vụ']);
   const collapsed = await click('nav', ['home']);
-  assert.deepEqual(ids(collapsed,0), ['nav']);
+  assert.deepEqual(ids(collapsed,0), ['nav:commands']);
   assert.deepEqual(state, original);
   const second = { ...i, user: { id: '456', username: 'Minh' } };
   await menu.open(second, client);
   const next = replies.at(-1);
-  assert.match(next.files[1].description, /5\.000 Xu/);
+  assert.match(next.files[2].description, /5\.000 Xu/);
   assert.ok(view.files[0].attachment.equals(next.files[0].attachment));
-  assert.ok(!view.files[1].attachment.equals(next.files[1].attachment));
+  assert.ok(view.files[1].attachment.equals(next.files[1].attachment));
+  assert.ok(!view.files[2].attachment.equals(next.files[2].attachment));
   assert.deepEqual(state, original);
 });
 
-test('B3 help group selection, subcommands, permissions, ownership and old music embeds', async () => {
+test('C3 registers /help without arguments and opens home even with an old group option', async () => {
+  const { i, client, replies } = fixture();
+  const help = commands.get('help');
+  assert.deepEqual(help.data.toJSON().options ?? [], []);
+  await help.execute({ ...i, options: { getString: () => 'music' } }, client);
+  const home = replies.at(-1);
+  assert.equal(home.components.length, 3);
+  assert.ok(!controls(home,1).some(c => c.custom_id.endsWith('guide:music')));
+  const usage = contents(menu.render(i, client, 'utility', {}, null, '', 'help'),0);
+  assert.match(usage, /`\/help`/);
+  assert.doesNotMatch(usage, /group/);
+});
+
+test('C3 in-panel group selection, subcommands, permissions, ownership and old music embeds', async () => {
   const { i, client, replies } = fixture(true);
   const click = async (id, value) => {
     await actions.handle(privateClick(i, id, [value]), client);
     return replies.at(-1);
   };
-  await commands.get('help').execute({ ...i, options: { getString: () => 'music' } }, client);
-  assert.ok(controls(replies.at(-1),0).some(c => c.custom_id.endsWith('guide:music')));
+  await click('rp:123:nav:entertainment', 'music');
+  assert.ok(controls(replies.at(-1),1).some(c => c.custom_id.endsWith('guide:music')));
   const view = await click('rp:123:guide:giveaway', 'giveaway');
   const sub = controls(view,0).at(-1);
   assert.ok(!sub.options.some(o => o.value === 'coin'));
@@ -668,13 +691,13 @@ test('private check-in obeys dashboard and owner, pays once, updates wallet and 
   assert.deepEqual(state.users, {});
   await actions.handle(privateClick(i, id), client);
   const result = replies.at(-1);
-  assert.match(contents(result,1), /150 Coin.*\n.*30 Coin/);
-  assert.ok(contents(result,1).includes('<t:' + Math.ceil((state.users['123'].lastClaim + 25*60000)/1000) + ':R>'));
-  assert.match(contents(result,1), /5\.180 Coin/);
+  assert.match(contents(result,2), /150 Coin.*\n.*30 Coin/);
+  assert.ok(contents(result,2).includes('<t:' + Math.ceil((state.users['123'].lastClaim + 25*60000)/1000) + ':R>'));
+  assert.match(contents(result,2), /5\.180 Coin/);
   assert.match(contents(result,1), /Nhiệm vụ 1\/1/);
-  assert.match(contents(result,0), /\/play song:/);
+  assert.match(contents(result,1), /\/play song:/);
   await actions.handle(privateClick(i, 'rp:123:daily:entertainment'), client);
-  assert.match(contents(replies.at(-1),1), /điểm danh lại/);
+  assert.match(contents(replies.at(-1),2), /điểm danh lại/);
   assert.equal(award.mock.callCount(), 1);
   assert.equal(state.users['123'].balance, 5180);
 });
@@ -684,7 +707,7 @@ test('public or legacy buttons cannot replace a public message with a private pr
   t.mock.method(require('../src/casino/store').store, 'read', async () => { throw new Error('offline'); });
   await actions.handle({ ...i, customId: 'rp:123:view:home', message: { flags: { has: () => false } } }, client);
   assert.equal(replies[0].flags, MessageFlags.Ephemeral);
-  assert.match(contents(replies[1],1), /Ví chưa tải được/);
+  assert.match(contents(replies[1],2), /Ví chưa tải được/);
 });
 
 test('tiered preview matches actual reward across Vietnamese midnight without changing claims', () => {
@@ -712,7 +735,8 @@ test('legacy AI and music shortcuts open /help privately and respect disabled co
   assert.equal(replies[0].flags, MessageFlags.Ephemeral);
   const home = replies[1];
   assert.equal(read.mock.callCount(), 0);
-  assert.deepEqual(controls(home,1).map(c=>c.label), ['Tài Xỉu','Chuyển Coin','Nhiệm vụ']);
+  assert.deepEqual(controls(home,1).filter(c=>c.label).map(c=>c.label), ['Tài Xỉu','Nhiệm vụ']);
+  assert.deepEqual(controls(home,2).filter(c=>c.label).map(c=>c.label), ['Chuyển tiền']);
   assert.doesNotMatch(contents(home,0), /play|coin/);
   await actions.handle(privateClick(i, 'rp:123:deck:more', ['panel']), client);
   assert.equal(replies.length, 3);
@@ -724,7 +748,7 @@ test('legacy AI and music shortcuts open /help privately and respect disabled co
 
 test('ManageGuild alone does not expose giveaway Coin or /tangcoin in command directory', async () => {
   const { client, i, replies } = fixture(true);
-  assert.ok(!menu.commandsFor(client, 'fun', i).some(cmd => cmd.data.name === 'tangcoin'));
+  assert.ok(!menu.commandsFor(client, 'wallet', i).some(cmd => cmd.data.name === 'tangcoin'));
   const click = () => actions.handle(privateClick(i, 'rp:123:pick:giveaway', ['giveaway']), client);
   await click();
   assert.match(replies.at(-1).embeds[0].description, /giveaway start/);
@@ -734,7 +758,7 @@ test('ManageGuild alone does not expose giveaway Coin or /tangcoin in command di
   assert.match(replies.at(-1).embeds[0].description, /giveaway coin/);
 });
 
-test('B3 fallback retries only rendering when an uploaded image fails after check-in', async t => {
+test('C3 fallback retries only rendering when an uploaded image fails after check-in', async t => {
   const { i, client } = fixture();
   const checkIn = t.mock.method(require('../src/casino/interactions'), 'checkIn', async () => 'Đã nhận 100 Coin');
   const click = privateClick(i, 'rp:123:daily:home:fun:chuyencoin');
@@ -748,13 +772,13 @@ test('B3 fallback retries only rendering when an uploaded image fails after chec
   assert.equal(attempts.length, 2);
   assert.equal(checkIn.mock.callCount(), 1);
   assert.ok(!attempts[1].files);
-  assert.match(contents(attempts[1],0), /chuyencoin nguoi_nhan/);
-  assert.match(contents(attempts[1],1), /Đã nhận 100 Coin/);
+  assert.match(contents(attempts[1],2), /chuyencoin nguoi_nhan/);
+  assert.match(contents(attempts[1],2), /Đã nhận 100 Coin/);
   assert.deepEqual(attempts[1].attachments, []);
   assert.equal(attempts[1].content, undefined);
 });
 
-test('B3 command lookup never executes a command and action buttons still launch their forms', async t => {
+test('C3 command lookup never executes a command and action buttons still launch their forms', async t => {
   const { i, client, replies } = fixture();
   const click = async (id, choice) => {
     await route.execute(privateClick(i, 'rp:123:' + id, choice ? [choice] : undefined), client);
@@ -762,11 +786,92 @@ test('B3 command lookup never executes a command and action buttons still launch
   };
   const pay = t.mock.method(client.commands.get('chuyencoin'), 'showForm', async () => {});
   const guide = await click('guide:fun', 'chuyencoin');
-  assert.match(contents(guide,0), /nguoi_nhan/);
+  assert.match(contents(guide,2), /nguoi_nhan/);
   assert.equal(pay.mock.callCount(),0);
   await click('do:chuyencoin');
   assert.equal(pay.mock.callCount(),1);
   assert.equal((await click('do:play')).toJSON().custom_id, 'rp:123:form:play');
   t.mock.method(settings,'getGuildSettings',async()=>({disabledCommands:['help']}));
   assert.match((await click('guide:fun','chuyencoin')).content,/help đang tắt/);
+});
+
+test('C3 routes every category and shortcut to just one panel and hides empty groups', async t => {
+  const { i, client, replies } = fixture();
+  i.memberPermissions = { has: () => true };
+  const home = menu.render(i, client);
+  const options = n => controls(home,n)[0].options.map(o => o.value);
+  assert.deepEqual(options(0), ['level','utility','ticket','giveaway','moderation','ai','system']);
+  assert.deepEqual(options(1), ['music','library','fun']);
+  assert.deepEqual(options(2), ['home','chuyencoin','coin','diemdanh','shop','tangcoin']);
+  assert.doesNotMatch(contents(home,0), /giải trí|trò chơi|nhạc|ví của tôi/i);
+  for (const n of [1,2]) {
+    const names = options(n).flatMap(key => n === 1 ? menu.commandsFor(client,key,i).map(c => c.data.name) : [key]);
+    for (const b of controls(home,n).filter(c=>c.label)) {
+      assert.ok(names.includes(b.custom_id.includes(':daily:') ? 'diemdanh' : b.custom_id.split(':').pop()));
+    }
+  }
+  await actions.handle(privateClick(i,'rp:123:nav:commands',['music']),client);
+  assert.match(replies.at(-1).content,/không hợp lệ/);
+  const disabledCommands = menu.commandsFor(client, 'library', i).map(c=>c.data.name);
+  t.mock.method(settings,'lastKnown',()=>({disabledCommands}));
+  assert.ok(!controls(menu.render(i,client),1)[0].options.some(o=>o.value==='library'));
+});
+
+test('C3 refresh shows the actual zero or large balance, server currency and transfer modal without renaming slash options', async t => {
+  const { i, client, replies } = fixture();
+  const game = require('../src/casino/game');
+  const state = game.initial();
+  i.appPermissions = { has: () => true };
+  t.mock.method(require('../src/casino/store').store,'read',async gid => {
+    assert.equal(gid,i.guildId);
+    return structuredClone(state);
+  });
+  for (const [index,unit] of game.CURRENCIES.entries()) {
+    state.config.currency = unit;
+    const amount = index ? 1234567890 + index : 0;
+    state.users['123'] = { balance:amount };
+    const click = async (event,value) => {
+      await actions.handle(privateClick(i,'rp:123:'+event, value ? [value] : undefined),client);
+      return replies.at(-1);
+    };
+    const home = await click('guide:wallet','home');
+    assert.equal(home.files[2].description,'Ví của tôi · '+game.coins(amount,unit));
+    assert.equal(controls(home,2).find(b=>b.custom_id.endsWith('do:chuyencoin')).label,'Chuyển '+unit);
+    const help = await click('guide:wallet','chuyencoin');
+    assert.ok(contents(help,2).includes('Chuyển '+unit));
+    assert.ok(contents(help,2).includes('so_coin'));
+    if (unit !== 'Coin') assert.doesNotMatch(JSON.stringify(help.components),/\bCoin\b/);
+    const modal = (await click('do:chuyencoin')).toJSON();
+    assert.equal(modal.title,'Chuyển '+unit);
+    assert.equal(modal.components[1].label,'Số '+unit);
+    assert.equal(require('../src/casino/board').transferButton(unit).toJSON().label,modal.title);
+  }
+});
+
+test('C3 listens only for committed changes in the selected wallet and edits only the latest private board', async t => {
+  const { i, client } = fixture();
+  const { store, createStore } = require('../src/casino/store');
+  const data = createStore(path.join(tmp,'wallet-test'),{isMongo:()=>false});
+  i.guildId = '935';
+  const id = i.guildId+':'+i.user.id;
+  t.after(()=>menu.stopLive(id));
+  t.mock.method(store,'read',data.read);
+  t.mock.method(store,'watchWallet',data.watchWallet);
+  const views = [];
+  i.editReply = async payload => {
+    views.push(payload);
+    return { flags: { has: flag => flag === MessageFlags.Ephemeral } };
+  };
+  await menu.open(i,client);
+  await menu.open(i,client,'songs',false,'','play');
+  await data.update('935',s=>{s.users['456']={balance:50};});
+  await data.update('936',s=>{s.users['123']={balance:60};});
+  assert.equal(store.read.mock.callCount(),2);
+  await data.update('935',s=>{s.users['123']={balance:0};});
+  await data.update('935',s=>{s.config.currency='VND';});
+  await new Promise(resolve=>setTimeout(resolve,1400));
+  assert.equal(views.length,3);
+  assert.match(contents(views.at(-1),2),/\*\*0 VND\*\*/);
+  assert.match(contents(views.at(-1),1),/\/play song:/);
+  assert.equal(store.read.mock.callCount(),3);
 });

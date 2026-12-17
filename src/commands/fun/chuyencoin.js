@@ -5,14 +5,15 @@ const { GameError, check, coins } = require('../../casino/game');
 const transfers = require('../../casino/transfers');
 const flags = MessageFlags.Ephemeral;
 
-function showForm(i) {
+async function showForm(i) {
+  const label = await require('../../utils/currency').getCurrency(i.guildId).catch(() => 'tiền');
   const person = new UserSelectMenuBuilder().setCustomId('nguoi_nhan').setMinValues(1).setMaxValues(1)
     .setPlaceholder('Chọn thành viên trong server');
   const amount = new TextInputBuilder().setCustomId('so_coin').setStyle(TextInputStyle.Short)
     .setRequired(true).setMaxLength(16).setPlaceholder('Ví dụ 5000');
-  return i.showModal(new ModalBuilder().setCustomId('pay:form:' + i.user.id).setTitle('Chuyển Coin')
+  return i.showModal(new ModalBuilder().setCustomId('pay:form:' + i.user.id).setTitle('Chuyển ' + label)
     .addLabelComponents(new LabelBuilder().setLabel('Người nhận').setUserSelectMenuComponent(person),
-      new LabelBuilder().setLabel('Số Coin').setDescription('Nhập số nguyên. Bạn sẽ xem lại trước khi chuyển.')
+      new LabelBuilder().setLabel('Số ' + label).setDescription('Nhập số nguyên. Bạn sẽ xem lại trước khi chuyển.')
         .setTextInputComponent(amount)));
 }
 

@@ -1,12 +1,12 @@
-// Hai dải ảnh B3. Chỉ giữ phần tĩnh, không lưu số dư vào bộ nhớ đệm.
-const { createCanvas, GlobalFonts, Path2D } = require('@napi-rs/canvas');
+// Ba dải ảnh C3. Chỉ giữ phần tĩnh, không lưu số dư vào bộ nhớ đệm.
+const { createCanvas, GlobalFonts, Path2D, loadImage } = require('@napi-rs/canvas');
 const { join } = require('node:path');
 for (const face of ['Inter', 'InterBold']) {
   GlobalFonts.registerFromPath(join(__dirname, '../../assets/music', face + '.ttf'), face);
 }
 
-const width = 352, height = 84;
-function background(wallet) {
+const width = 352, height = 65;
+function background(kind) {
   const canvas = createCanvas(width * 2, height * 2);
   const g = canvas.getContext('2d');
   g.scale(2, 2);
@@ -21,53 +21,14 @@ function background(wallet) {
   function grad(x,y,x1,y1,...stops){let t=g.createLinearGradient(x,y,x1,y1);stops.forEach((c,i)=>t.addColorStop(i/(stops.length-1),c));return t}
   function text(s,x,y,size,c=white,f='InterBold',align='left',ls=0){g.save();g.fillStyle=c;g.font=size+'px '+f;g.textAlign=align;g.textBaseline='middle';g.letterSpacing=ls+'px';g.fillText(s,x,y);g.restore()}
   function gleam(x,y,sz,c){g.save();g.translate(x,y);g.scale(sz,sz);path('M-1 0 Q0 -.045 0 -1 Q.05 0 1 0 Q0 .045 0 1 Q-.05 0 -1 0',c);g.restore()}
-  const cyan='#55efff',ice='#aaf7ff',violet='#ba9aff';
+  const cyan='#55efff',ice='#aaf7ff';
   function halo(x,y,w,c){const h=g.createRadialGradient(x,y,0,x,y,w);h.addColorStop(0,c);h.addColorStop(1,c.slice(0,7)+'00');circ(x,y,w,h)}
   function arc(x,y,w,a,b,c,t=1){g.strokeStyle=c;g.lineWidth=t;g.beginPath();g.arc(x,y,w,a,b);g.stroke()}
   function glow(c,n,fn){g.save();g.shadowColor=c;g.shadowBlur=n*2;fn();g.restore()}
-  function plate(d,a,b,l,w=.7){
-   const p=new Path2D(d);let [x,y,x2,y2]=p.getBounds();
-   path(d,grad(x,y,x+(x2-x)*.27,y2,a,b),l,w);
-  }
-  function studio(){
-   g.save();g.translate(331,92);g.rotate(-.21);
-   const ring=(x,y,rx,ry,a,c,t=1)=>{g.beginPath();g.ellipse(x,y,rx,ry,a,0,2*Math.PI);if(t===0){g.fillStyle=c;g.fill()}else{g.strokeStyle=c;g.lineWidth=t;g.stroke()}};
-   const b=grad(-65,-59,66,-15,'#7245ff','#e8c5ff','#632ed7','#80aaff','#e8d2ff');
-   // headband
-   for(let j=0;j<4;j++){
-     const u=j*3;g.save();g.translate(-u,u/3);
-     path('M-63 24C-75 -98 75 -98 63 24',null,j===0?b:j===3?'#372786':'#180c4b',15);
-     g.restore();
-   }
-   path('M-81 20C-90 -106 60 -106 62 6',null,b,2);
-   path('M-71 22C-83 -98 64 -98 53 22',null,'#150d32',4);
-   glow('#9451ff',6,()=>path('M-78 -12C-61 -84 31 -87 53 -25',null,'#eed2ff',1.4));
-   for(const side of [-1,1]){
-    g.save();g.scale(side,1);g.translate(54,30);g.rotate(.37);
-    const k=side===1?1:-1;
-    for(let i=-13;i<9;i++)ring(i,0,20,38,0,grad(-10,-36,18,35,'#5956af','#171136','#30176e','#0b0822'),0);
-    ring(-13,0,19,37,0,'#7968dd');
-    for(let i=0;i<8;i++)ring(-14+i*.9,0,19,37,0,'#090d264a',.65);
-    if(side===1){
-      ring(10,0,22,34,0,b,0);ring(13,0,21,33,0,'#140d37',0);
-      ring(17,0,19,30,0,grad(2,-35,42,12,'#af8bff','#382a8e','#16113e'),0);
-      ring(17,0,19,30,0,'#b49afe',1);
-      glow('#b66bff',5,()=>ring(18,0,15,24,0,'#e6caff',1.8));
-      ring(20,0,11,18,0,'#130e32',0);
-      for(let j=-1;j<2;j++)line(19+j*4,-8,21+j*4,8,'#cac3ff',2)
-    }else{ring(-13,0,16,26,0,'#0c0722',0);ring(-13,0,16,26,0,'#a575ff',1.5)}
-    g.restore()
-   }
-   g.restore();
-   for(let i=0;i<11;i++){
-    const h=[3,9,16,8,23,12,6,17,11,6,3][i];
-    glow('#bc67ff',4,()=>box(311+5*i,97-h,2.8,h*2,1.3,i<6?cyan:'#e1c6ff'));
-   }
-  }
-  function art(help){
-   const a=help?violet:cyan, c=help?'#8943ff':'#008fff';seed=71;
+  function art(){
+   const a=cyan, c='#008fff';seed=71;
    g.save();g.beginPath();g.roundRect(0,0,448,180,12);g.clip();
-   rect(0,0,448,180,grad(0,0,448,140,'#070c1c',help?'#19103d':'#061e35','#070a18'));
+   rect(0,0,448,180,grad(0,0,448,140,'#070c1c','#061e35','#070a18'));
    halo(332,74,184,c+'c0');halo(245,205,160,'#451FFF86');
    for(let i=0;i<448;i+=15)line(i,0,i,180,a+'18',.4);
    for(let i=0;i<180;i+=15)line(0,i,448,i,a+'18',.4);
@@ -75,7 +36,7 @@ function background(wallet) {
    for(let i=0;i<24;i++){
      let x=160+r()*330,y=r()*185;line(x,y,x+65,y-31,grad(x,y,x+65,y-31,a+'00',a+'8b'),.45+r()*.7)
    }
-   const px=help?331:327,py=help?91:87;
+   const px=327,py=87;
    for(let i=0;i<4;i++)arc(px,py,79+i*6,0,Math.PI*2,a+'66',.54);
    for(let i=0;i<100;i++){
     let an=i*Math.PI/50;arc(px,py,88,an,an+.01,a+'aa',i%5?2:5);
@@ -84,7 +45,7 @@ function background(wallet) {
     let an=i*1.05+.08;
     glow(c,6,()=>arc(px,py,82,an,an+.57,a,1.6));
    }
-   if(help)studio();else terminal();
+   terminal();
    g.restore()
   }
   function terminal(){
@@ -126,38 +87,86 @@ function background(wallet) {
    gleam(-86,24,6,ice);gleam(87,-42,6,ice);g.restore()
   }
 
-  const hue = wallet ? '#16102d' : '#071a30';
-  box(0, 0, width, height, 11, hue);
-  g.clip();
-  g.save();
-  const scale = height / 180;
-  g.translate(width - 448 * scale, 0);
-  g.scale(scale, scale);
-  art(wallet);
-  g.restore();
-  rect(0, 0, width, height, grad(116, 0, 230, 0, hue, hue + 'e8', hue + '00'));
-  text(wallet ? 'Giải trí & ví' : 'Hướng dẫn lệnh', 16, 32, 21, white, 'InterBold', 'left', -.55);
-  if (wallet) {
-    path('M24 57a5 5 0 1 1 -0.01 0 M22 55a5 5 0 1 1 8 6 M24 60v4', null, '#ffcf79', 1.5);
+  function coin(x,y,s){
+   g.save();g.translate(x,y);g.rotate(.33);g.scale(s*.83,s);
+   halo(0,0,90,'#fd9b246f')
+   for(let i=10;i>=0;i--){
+    const c=grad(0,-42,0,42,'#fff8a1','#875023','#df8924','#76401a','#d48719','#ffec86');
+    circ(i,0,41,c);
+   }
+   for(let j=.06;j<3.09;j+=.074)line(Math.sin(j)*41,-Math.cos(j)*41,Math.sin(j)*41+9,-Math.cos(j)*41,'#5520077f',1.2);
+   circ(0,0,41,grad(-22,-42,14,42,'#e89130','#ffed81','#d67a12','#fff998','#ea8f0f'))
+   arc(0,0,40,0,7,'#ffeb9c',1.1);arc(0,0,35,0,7,'#864818',2.5);
+   arc(0,1,34.7,0,7,'#fff891',1.65);circ(0,0,31.5,grad(-5,-30,10,28,'#b75d0a','#ffbc29','#ffec87','#cb6a08'))
+   for(let j=0;j<64;j++)line(37*Math.cos(j*Math.PI/32),37*Math.sin(j*Math.PI/32),39*Math.cos(j*Math.PI/32),39*Math.sin(j*Math.PI/32),'#984e148b',1)
+   g.transform(1,0,-.13,1,0,0);
+   for(let i=3;i>=0;i--)text('R',i*.6,i+1,47,i?'#9b4506':'#fff6ad','InterBold','center')
+   gleam(-27,-27,14,'#ffffff');gleam(29,24,9,'#ffffbf');g.restore()
+  }
+  if (kind === 'wallet') {
+    rect(0,0,width,height,grad(0,0,width,height,'#25170c','#55300e','#2c1709'));
+    for(let i=0;i<11;i++) arc(width*.87,height*.87,height*.85+i*7,0,7,'#f3c35728',.6);
+    for(let i=0;i<50;i++) circ(width*(.46+r()*.55),r()*height,r()*.9,'#ffe086bb');
+    coin(width-height*2,height*.72,height*.008);
+    coin(width-height*1.15,height*.5,height*.0108);
+    gleam(width-16,10,7,'#ffdc88');
+    text('Ví của tôi',14,23,19,white,'InterBold','left',-.32);
   } else {
-    text('Xem cách dùng từng lệnh', 16, 60, 14, ice, 'Inter');
+    rect(0,0,width,height,'#071a30');
+    g.save();
+    const scale = height / 180;
+    g.translate(width - 448 * scale, 0);
+    g.scale(scale, scale);
+    art();
+    g.restore();
+    rect(0,0,width,height,grad(174,0,246,0,'#071a30','#071a30e8','#071a3000'));
+    text('Hướng dẫn lệnh',14,23,19,white,'InterBold','left',-.32);
+    text('Xem cách dùng và ví dụ',14,48,13,ice,'Inter');
   }
   return canvas;
 }
 
-let guideImage, walletBase;
+async function entertainmentBanner() {
+  const image = await loadImage(join(__dirname, '../../assets/music/sakura.webp'));
+  const canvas = createCanvas(width * 2, height * 2);
+  const g = canvas.getContext('2d');
+  g.scale(2, 2);
+  const crop = image.width * height / width;
+  g.drawImage(image, 0, (image.height - crop) * .43, image.width, crop, 0, 0, width, height);
+  const shade = g.createLinearGradient(0, 0, width * .83, 0);
+  shade.addColorStop(0, '#311123');
+  shade.addColorStop(.33, '#311123ee');
+  shade.addColorStop(.67, '#311123bd');
+  shade.addColorStop(1, '#31112300');
+  g.fillStyle = shade;
+  g.fillRect(0, 0, width, height);
+  g.textBaseline = 'middle';
+  g.fillStyle = '#ffffff';
+  g.font = '19px InterBold';
+  g.fillText('Giải trí', 14, 23);
+  g.fillStyle = '#ffc5e1';
+  g.font = '13px Inter';
+  g.fillText('Chọn hoạt động để bắt đầu', 14, 48);
+  return canvas.encode('png');
+}
+
+let guideImage, funImage, walletBase;
 async function banners(balance) {
-  guideImage ??= background(false).toBuffer('image/png');
-  walletBase ??= background(true);
+  guideImage ??= background('guide').toBuffer('image/png');
+  funImage ??= entertainmentBanner().catch(error => {
+    funImage = null;
+    throw error;
+  });
+  walletBase ??= background('wallet');
   const canvas = createCanvas(width * 2, height * 2);
   const g = canvas.getContext('2d');
   g.drawImage(walletBase, 0, 0);
   g.scale(2, 2);
-  g.fillStyle = '#ffcf79';
+  g.fillStyle = '#ffda88';
   g.font = '14px InterBold';
   g.textBaseline = 'middle';
-  g.fillText(balance, 40, 60, 186);
-  return { guide: guideImage, wallet: await canvas.encode('png') };
+  g.fillText(balance, 14, 48, 188);
+  return { guide: guideImage, entertainment: await funImage, wallet: await canvas.encode('png') };
 }
 
 module.exports = { banners };

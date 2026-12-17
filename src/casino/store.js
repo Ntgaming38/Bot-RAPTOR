@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const db = require('../db');
 const { writeJsonAtomic } = require('../utils/jsonStore');
-const { initial, check, defaults } = require('./game');
+const { initial, check, defaults, startingBalance } = require('./game');
 
 // Mỗi server có một bản ghi. Số dư, lượt chơi và kết quả được ghi cùng nhau.
 // Optimistic concurrency trên Mongo, kiểm tra phiên bản + rename đồng bộ trên JSON.
@@ -27,7 +27,7 @@ function createStore(dir = path.join(__dirname,'../../data/casino'), database = 
     return s;
   }
   const jobs = new Map(), listeners=new Map();
-  function subscribe(gid,fn) {
+  function listen(gid,fn) {
     if(!listeners.has(gid)) listeners.set(gid,new Set());
     const group=listeners.get(gid);
     group.add(fn);
@@ -36,10 +36,24 @@ function createStore(dir = path.join(__dirname,'../../data/casino'), database = 
       if(!group.size && listeners.get(gid)===group) listeners.delete(gid);
     };
   }
+  function subscribe(gid,fn) {
+    return listen(gid, () => fn());
+  }
+  // Chỉ báo thay đổi của chính ví đang xem, không chuyển bản ghi server ra ngoài.
+  function watchWallet(gid, uid, amount, label, fn) {
+    return listen(gid, state => {
+      const next = state.users?.[uid]?.balance ?? startingBalance;
+      const currency = state.config?.currency || defaults.currency;
+      if (next === amount && currency === label) return;
+      amount = next;
+      label = currency;
+      fn();
+    });
+  }
   function changed(gid,s) {
     // Chỉ báo có thay đổi sau khi đã lưu thành công. Không đẩy dữ liệu ví ra luồng chung.
     for(const notify of listeners.get(gid)||[]) {
-      try { notify(); } catch(e) { console.warn('[casino stream]',e.message); }
+      try { notify(s); } catch(e) { console.warn('[casino stream]',e.message); }
     }
     return s;
   }
@@ -75,7 +89,7 @@ function createStore(dir = path.join(__dirname,'../../data/casino'), database = 
     if (!fs.existsSync(dir)) return [];
     return fs.readdirSync(dir).filter(f=>/^\d+\.json$/.test(f)).map(f=>f.slice(0,-5));
   }
-  return { read, update, active, subscribe };
+  return { read, update, active, subscribe, watchWallet };
 }
 
 module.exports = { createStore, store:createStore() };

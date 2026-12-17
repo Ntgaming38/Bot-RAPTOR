@@ -4,6 +4,14 @@ Quy tắc (sư phụ chốt 2026-12-02): mỗi bản vá tăng số cuối của
 (1.0.1 → 1.0.2 …) trong `package.json` và ghi một mục vào file này:
 ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
+## 1.0.64 — 2026-12-17 · Ba bảng C3 trong /help
+
+- Bỏ tùy chọn `group` của `/help`. Gõ lệnh để mở thẳng ba bảng, sau đó chọn nhóm ngay trong bảng cần xem.
+- Trước đây phần tra cứu lặp lại các lệnh giải trí và ví. Mỗi lệnh nay thuộc đúng một trong ba bảng Hướng dẫn lệnh, Giải trí và Ví của tôi. Giữ ảnh terminal xanh, dùng ảnh hoa anh đào cho giải trí và ảnh Coin vàng cho ví.
+- Đọc số dư cùng nguồn với `/coin` theo người dùng và server. Chỉ lưu nền chung, có thể làm mới số dư và điểm danh trên bảng riêng. Giữ tương thích với menu cũ.
+- Bảng riêng mới nhất cập nhật theo giao dịch và nhãn tiền tệ trong tối đa 10 phút. Nút chuyển, biểu mẫu và mô tả trong bảng dùng đơn vị của server.
+- Kiểm tra bằng `npm test`. Duyệt toàn bộ lệnh và lệnh con, quyền truy cập, số dư khác nhau, trường hợp ví bằng 0, thiếu ảnh và nút cũ.
+
 ## 1.0.63 — 2026-12-17 · Hai khung riêng cho /help B3
 
 - Trước đây các nút nằm chung dưới ảnh và chọn lệnh khi tra cứu có thể chạy ngay thao tác. Khung xanh chỉ hướng dẫn cách dùng, có menu nhóm, lệnh và thao tác. Khung tím luôn hiện các nút nhanh khả dụng và số dư của người gọi.

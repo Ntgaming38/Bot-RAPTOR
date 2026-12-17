@@ -104,21 +104,24 @@ async function handle(i, client, id = i.customId) {
   }
   if (event === 'guide' || event === 'detail') {
     if (!await allowed(i, client, 'help')) return;
+    if (event === 'guide' && target === 'wallet' && value === 'home') return ui.open(i, client, 'home', true);
     const name = event === 'guide' ? value : param;
-    const cmd = ui.commandsFor(client, target, i).find(c => c.data.name === name);
-    if (!cmd || !ui.categories.some(c => c.key === target)) return deny();
+    const group = ui.helpGroup(target, name);
+    const cmd = ui.commandsFor(client, group, i).find(c => c.data.name === name);
+    if (!cmd || !ui.categories.some(c => c.key === group)) return deny();
     if (event === 'detail' && !ui.subcommands(i, cmd.data.toJSON()).some(o => o.name === value)) return deny();
-    return ui.open(i, client, target === 'music' ? 'songs' : target, true, '', name, event === 'detail' ? value : '');
+    return ui.open(i, client, group === 'music' ? 'songs' : group, true, '', name, event === 'detail' ? value : '');
   }
   if (event === 'nav' || event === 'view') {
     const page = event === 'nav' ? value : target;
+    if (event === 'nav' && target && page !== 'home' && ui.sectionFor(page) !== target) return deny();
     if (!['home', 'commands', 'entertainment'].includes(page) && !ui.categories.some(c => c.key === page)) return deny();
     if (!await allowed(i, client, 'help')) return;
     return ui.open(i, client, event === 'nav' && page === 'music' ? 'songs' : page, true);
   }
   const name = event === 'pick' ? value : target;
   // Kiểm tra đúng nhóm trước, rồi đọc lại quyền và cấu hình hiện tại bằng allowed().
-  if (event === 'pick' && !ui.commandsFor(client, target).some(c => c.data.name === name)) return deny();
+  if (event === 'pick' && !ui.commandsFor(client, ui.helpGroup(target, name)).some(c => c.data.name === name)) return deny();
   const cmd = client.commands.get(name);
   if (!cmd) return deny();
   if (!(await allowed(i, client, name))) return;

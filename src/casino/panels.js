@@ -34,10 +34,10 @@ async function personal(s,uid,gid,channelId,now,large=false,keepImage=false) {
     const views=[
       button(prefix+(large?'personal':'large')+suffix,large?'Xem ảnh':'Chữ lớn'),
       button(prefix+(large?'large':'personal')+suffix,'Làm mới'),
-      button(prefix+'history'+suffix,'Lịch sử'),transferButton(),
+      button(prefix+'history'+suffix,'Lịch sử'),transferButton(s.config?.currency),
     ];
     body.components.push(row(...views));
-  } else body.components.push(row(button(prefix+'history'+suffix,'Lịch sử'),transferButton()));
+  } else body.components.push(row(button(prefix+'history'+suffix,'Lịch sử'),transferButton(s.config?.currency)));
   body.components.push(row(...[tableLink(gid),button('coin:view','Ví & nhiệm vụ'),dailyButton()].filter(Boolean)));
   return body;
 }

@@ -4,7 +4,7 @@ const game=require('./game');
 const art=require('./art');
 function row(...buttons) { return new ActionRowBuilder().addComponents(...buttons); }
 function button(id,label,style=2) { return new ButtonBuilder().setCustomId(id).setLabel(label).setStyle(style); }
-function transferButton() { return button('pay:open','Chuyển Coin',ButtonStyle.Primary); }
+function transferButton(currency = game.DEFAULT_CURRENCY) { return button('pay:open','Chuyển ' + currency,ButtonStyle.Primary); }
 function dailyButton() { return button('coin:daily','Điểm Danh',ButtonStyle.Success); }
 function selector(prefix,ref='',side='',currency=game.DEFAULT_CURRENCY) {
   const options=game.amounts.map(a=>({label:game.coins(a,currency),value:String(a)}));
@@ -89,7 +89,7 @@ async function payload(s,now=Date.now(),gid) {
     actions.push(button(prefix+'tai','Tài',3),button(prefix+'xiu','Xỉu',4));
   }
   const link=tableLink(gid);
-  body.components.push(row(...actions,button(prefix+'personal','Ví của tôi'),button(prefix+'history','Lịch sử'),transferButton()),
+  body.components.push(row(...actions,button(prefix+'personal','Ví của tôi'),button(prefix+'history','Lịch sử'),transferButton(s.config?.currency)),
     row(...[link,dailyButton(),button(prefix+'stats','Thống kê'),button(prefix+'rank','Top'),button(prefix+'rules','Luật')].filter(Boolean)));
   return body;
 }
