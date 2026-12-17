@@ -3,6 +3,7 @@ const { Events, AuditLogEvent } = require('discord.js');
 module.exports = {
   name: Events.MessageDelete,
   async execute(message) {
+    require('../lieng/service').service.onDelete(message);
     try {
       const logger = require('../utils/logger');
       // Ai xóa (mod xóa hộ thì hiện tên, tự xóa thì thôi)

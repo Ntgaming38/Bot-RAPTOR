@@ -12,7 +12,7 @@ const radio = require('../music/radio');
 const categories = [
   ['music', '🎧', 'Nhạc', 'Phát nhạc, hàng chờ, hiệu ứng và radio', 0x24d9bf],
   ['library', '🎶', 'Thư viện nhạc', 'Bài ghim, nhạc chung, giao diện và cài đặt', 0xff92b6],
-  ['fun', '🎲', 'Trò chơi & cộng đồng', 'Tài Xỉu, gacha, nhiệm vụ và tương tác', 0xffb454],
+  ['fun', '🎲', 'Trò chơi & cộng đồng', 'Liêng, Tài Xỉu, gacha, nhiệm vụ và tương tác', 0xffb454],
   ['wallet', '💰', 'Ví của tôi', 'Số dư, chuyển tiền, điểm danh và cửa hàng', 0xffca64],
   ['level', '🏆', 'Cấp độ', 'Hồ sơ và bảng xếp hạng', 0xffca64],
   ['utility', '🧰', 'Tiện ích', 'Kênh, thành viên, thông báo và nhắc việc', 0x70adff],
@@ -242,7 +242,7 @@ function render(i, client, group = 'home', profile = {}, images, notice = '', se
     button(owner, 'do:' + name, label, emoji);
   const daily = visible(i, client.commands.get('diemdanh')) &&
     button(owner, ['daily', 'home', ...path].join(':'), 'Điểm danh', '✅', ButtonStyle.Success);
-  const play = [quick('play', 'Phát nhạc', '🎧'), quick('taixiu', 'Tài Xỉu', '🎲'), quick('quests', 'Nhiệm vụ', '🎯')].filter(Boolean);
+  const play = [quick('play', 'Phát nhạc', '🎧'), quick('taixiu', 'Tài Xỉu', '🎲'), quick('lieng', 'Liêng', '🃏'), quick('quests', 'Nhiệm vụ', '🎯')].filter(Boolean);
   const money = [daily, quick('chuyencoin', 'Chuyển ' + (profile.currency || 'tiền'), '💸'), quick('coin', 'Mở ví', '👛')].filter(Boolean);
   if (play.length) panel.addActionRowComponents(row(...play));
   if (money.length) wallet.addActionRowComponents(row(...money));

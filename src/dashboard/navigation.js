@@ -1,7 +1,7 @@
 const {icon,brand,switchTheme,normalize,esc,version,css} = require('./web');
 const groups=[
   ['', {ov:'Tổng quan',u:'Phòng nhạc',embed:'Soạn tin nhắn'}],
-  ['Cộng đồng',{w:'Chào mừng',g:'Tạm biệt',r:'Vai trò',x:'Cấp độ',v:'Giveaway',casino:'Tài Xỉu',shop:'Cửa hàng',voice:'Phòng thoại tạm',ai:'Trò chuyện AI'}],
+  ['Cộng đồng',{w:'Chào mừng',g:'Tạm biệt',r:'Vai trò',x:'Cấp độ',v:'Giveaway',casino:'Tài Xỉu',lieng:'Liêng',shop:'Cửa hàng',voice:'Phòng thoại tạm',ai:'Trò chuyện AI'}],
   ['Quản trị',{t:'Ticket hỗ trợ',s:'Trạng thái & tin tức',mod:'Kiểm duyệt',am:'AutoMod',o:'Nhật ký'}],
   ['Hệ thống',{cmd:'Quản lý lệnh',nick:'Tên hiển thị',set:'Cài đặt'}],
 ];

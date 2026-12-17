@@ -2,6 +2,15 @@
 
 Bot hoàn chỉnh, chạy 24/24, lệnh slash `/`, dễ thêm chức năng mới.
 
+## RAPTOR 1.0.65 · Liêng RAPTOR VIP
+
+1. Vào **Dashboard → Liêng**, bật bàn, chọn một kênh văn bản khác kênh Tài Xỉu và lưu. Bàn mặc định tắt. RAPTOR cần quyền xem kênh, đọc lịch sử, gửi tin, nhúng liên kết và đính kèm tệp.
+2. Chọn **Bám cuối kênh** để đưa bảng xuống dưới khi có tin mới, tối đa một lần mỗi 30 giây. **Ghim tin nhắn** cần thêm quyền ghim. **Giữ nguyên vị trí** chỉ sửa tin hiện có. `/lieng` và nút Liêng ở mục Giải trí của `/help` dẫn đến cùng một bàn.
+3. Bấm **Tập với 3 BOT** để chơi thử ngay, không cần quỹ và không trừ ví. Để chơi theo chế độ server, bấm **Tham gia**. Chủ bàn có thể đặt **Mức cược** trước khi người khác vào, **Thêm BOT** từng ghế rồi **Bắt đầu**. Mỗi lần tham gia chỉ áp dụng cho một ván.
+4. Trong chế độ ví chung, chủ server hoặc Administrator có thể chuyển tiền ảo từ ví cá nhân vào **Quỹ BOT** trên Dashboard. Quỹ khởi điểm bằng 0, dùng chung cho các BOT và nhận lại số dư cùng tiền thắng của BOT sau ván. Đấu tập dùng điểm riêng.
+5. Nhấn **Xem bài** ở mỗi lượt. Sau 20 giây, tự nhường nếu chưa cần theo, nếu có thì bỏ bài. Tố là tổng tiền bỏ thêm, bao gồm tiền theo. Chọn 25%, 50%, 75%, 100% hoặc nhập số nguyên. Không có trần cược riêng ngoài số dư và phạm vi số nguyên an toàn của ví. Không thu phí.
+6. Sáp > Liêng > Ảnh > Điểm. A23 thấp nhất và QKA cao nhất trong Liêng. Đồng hạng và giá trị chia đều từng quỹ, phần lẻ theo thứ tự ghế. Khi có người tất tay, chia quỹ phụ theo tiền đã góp và hoàn phần không ai theo. Lịch sử giữ 15 ván gần nhất, không lật bài đã bỏ. Không gửi DM.
+
 ## RAPTOR 1.0.62 · Chuyển Coin giữa người chơi
 
 - Dùng `/chuyencoin nguoi_nhan:@Minh so_coin:500` hoặc chọn **Chuyển Coin** cạnh **Lịch sử** trên bàn Tài Xỉu. Cũng có thể mở từ `/coin` hoặc `/help` → **Ví của tôi** → **Chuyển Coin**.
@@ -258,7 +267,7 @@ Xem [ghi chú từng bản](CHANGELOG.md). Khi bot khởi động, cơ chế đ�
 Gõ `/help` rồi nhấn Enter để mở ba bảng C3 trong một phản hồi riêng. Mỗi lệnh thuộc một bảng duy nhất.
 
 - **Hướng dẫn lệnh** (xanh) gồm tiện ích, cấp độ, hỗ trợ, giveaway, quản trị, AI và hệ thống.
-- **Giải trí** (hồng) gồm nhạc, thư viện nhạc, trò chơi và cộng đồng. Bấm nhanh **Phát nhạc**, **Tài Xỉu**, **Nhiệm vụ**.
+- **Giải trí** (hồng) gồm nhạc, thư viện nhạc, trò chơi và cộng đồng. Bấm nhanh **Phát nhạc**, **Tài Xỉu**, **Liêng**, **Nhiệm vụ**.
 - **Ví của tôi** (vàng) gồm `/coin`, `/diemdanh`, `/chuyencoin`, `/shop` và `/tangcoin` dành cho quản trị viên. Bấm **Điểm danh**, **Chuyển Coin** hoặc **Mở ví**. Số dư dùng chung với Tài Xỉu. Bảng riêng mới nhất tự cập nhật khi thay đổi số dư hoặc đơn vị tiền trong tối đa 10 phút, đến khi mở bảng khác. Chọn **Làm mới số dư** để đọc lại ví của bạn trên server này.
 
 Số dư, phần thưởng, nút chuyển và biểu mẫu chuyển trên Discord dùng đơn vị server chọn trong Dashboard → Tài Xỉu (Coin, Xu, ¥ hoặc VND). Đổi nhãn giữ nguyên giá trị, tên lệnh và tham số.

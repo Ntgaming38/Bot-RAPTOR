@@ -14,6 +14,7 @@ async function dashboard(t,options={}) {
     aichat:options.aichat||{},
     meta:{guild,viewer:'Minh',channels:[{type:0,id:channelId,name:'welcome'}],
       roles:[{id:'22',name:'DJ'},{id:'23',name:'VIP'}],categories:[],voice:[]},
+    'casino/lieng':{config:require('../src/lieng/game').defaults,channels:[{id:'98',name:'ban-lieng'}],bank:500,currency:'Xu',admin:true,fundingVersion:3},
     casino:{config:require('../src/casino/game').defaults,channels:[{id:'99',name:'gaming'}],admin:true,activity:[]},
     settings:{musicTheme:'tokyo',ticketLook:{footer:'Hỗ trợ 24/7'},musicLook:{logo}},
     logs:{types:[['join','Vào server']],toggles:{}},
@@ -66,12 +67,12 @@ async function dashboard(t,options={}) {
   return {doc,$,click,input,writes,check,data};
 }
 
-test('Dashboard renders 20 categories, 18 message previews and a game preview without sending messages',async t=>{
+test('Dashboard renders 21 categories, 18 message previews and a game preview without sending messages',async t=>{
   const {doc,$,click,writes,check}=await dashboard(t);
   const ids=[...doc.querySelectorAll('[id]')].map(el=>el.id);
   assert.deepEqual(ids.filter((id,i)=>ids.indexOf(id)!==i),[]);
   const links=doc.querySelectorAll('.side .nav[id]');
-  assert.equal(links.length,20);
+  assert.equal(links.length,21);
   for(const link of links){
     await click(link.id);
     for(const sub of doc.querySelectorAll('.switch-row button'))sub.click();
@@ -515,5 +516,28 @@ test('Only an eligible owner can see tested AI models and switching requires a c
   doc.defaultView.confirm=()=>true;
   await click('ai-apply');
   assert.deepEqual(writes,[{key:'/dashboard/api/owner/ai',body:{select:'qwen3:4b-instruct'}}]);
+  check();
+});
+
+test('Liêng has its own channel, placement, mode and guarded fund transfer',async t=>{
+  const {doc,$,click,input,writes,check}=await dashboard(t);
+  await click('t-lieng');
+  assert.equal($('p-lieng').style.display,'block');
+  assert.match($('lg-bank').textContent,/500 Xu/);
+  assert.match($('lg-note').textContent,/30 giây/);
+  await input('lg-channelId','98');
+  await input('lg-enabled','true');
+  await input('lg-placement','pin');
+  assert.match($('lg-note').textContent,/Ghim/);
+  await click('lg-save');
+  assert.equal(writes.length,0);
+  doc.defaultView.confirm=()=>true;
+  await click('lg-save');
+  assert.deepEqual(writes[0],{key:'casino/lieng',body:{...require('../src/lieng/game').defaults,enabled:true,channelId:'98',placement:'pin'}});
+  await input('lg-amount','2000');
+  await click('lg-fund');
+  assert.deepEqual(writes[1],{key:'casino/lieng/fund',body:{amount:2000,version:3}});
+  await click('t-casino');
+  assert.equal($('p-lieng').style.display,'none');
   check();
 });

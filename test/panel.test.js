@@ -594,7 +594,7 @@ test('C3 separates read-only help from live actions and keeps each balance priva
   const ids = (v,n) => controls(v,n).map(c => c.custom_id.slice(7));
   assert.deepEqual(view.components.map(c => c.toJSON().accent_color), [0x56d8fa,0xff86b8,0xffbf58]);
   assert.deepEqual(ids(view,0), ['nav:commands']);
-  assert.deepEqual(ids(view,1), ['nav:entertainment','do:play','do:taixiu','do:quests']);
+  assert.deepEqual(ids(view,1), ['nav:entertainment','do:play','do:taixiu','do:lieng','do:quests']);
   assert.deepEqual(ids(view,2), ['guide:wallet','daily:home','do:chuyencoin','do:coin']);
   assert.equal(controls(view,2)[1].style, 3);
   assert.match(view.files[2].description, /50\.000\.000 Xu/);
@@ -613,7 +613,7 @@ test('C3 separates read-only help from live actions and keeps each balance priva
   const shown = await click('guide:music', ['play']);
   assert.equal(play.mock.callCount(),0);
   assert.match(contents(shown,1), /\/play song:/);
-  assert.deepEqual(controls(shown,1).filter(c=>c.label).map(c=>c.label),['Phát nhạc','Tài Xỉu','Nhiệm vụ']);
+  assert.deepEqual(controls(shown,1).filter(c=>c.label).map(c=>c.label),['Phát nhạc','Tài Xỉu','Liêng','Nhiệm vụ']);
   const collapsed = await click('nav', ['home']);
   assert.deepEqual(ids(collapsed,0), ['nav:commands']);
   assert.deepEqual(state, original);
@@ -735,7 +735,7 @@ test('legacy AI and music shortcuts open /help privately and respect disabled co
   assert.equal(replies[0].flags, MessageFlags.Ephemeral);
   const home = replies[1];
   assert.equal(read.mock.callCount(), 0);
-  assert.deepEqual(controls(home,1).filter(c=>c.label).map(c=>c.label), ['Tài Xỉu','Nhiệm vụ']);
+  assert.deepEqual(controls(home,1).filter(c=>c.label).map(c=>c.label), ['Tài Xỉu','Liêng','Nhiệm vụ']);
   assert.deepEqual(controls(home,2).filter(c=>c.label).map(c=>c.label), ['Chuyển tiền']);
   assert.doesNotMatch(contents(home,0), /play|coin/);
   await actions.handle(privateClick(i, 'rp:123:deck:more', ['panel']), client);

@@ -8,6 +8,7 @@ module.exports = {
     if (message.author.bot || !message.guild) return;
 
     require('../casino/service').service.onChat(message);
+    require('../lieng/service').service.onChat(message);
 
     // Chạm activity cho auto-close ticket
     try {

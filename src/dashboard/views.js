@@ -298,6 +298,7 @@ ${overview.html}
 <div style="max-width:280px"><label>Số phòng tối đa mỗi người tạo cùng lúc</label><input id="tv-max" type="number" min="1" max="10" value="1"></div>
 <button id="tv-save" type="button">Lưu cấu hình voice tạm</button></div>
 ${require('./casinoView').html}
+${require('./liengView').html}
 <div id="p-shop" class="card" style="display:none"><h2>Cửa hàng role</h2>
 <p class="mut">Thành viên xem hàng bằng <b>/shop list</b> và mua bằng <b>/shop buy</b>. Coin kiếm được qua <b>/diemdanh</b>, nhiệm vụ và hoạt động trong server.</p>
 <div id="shop-items"></div>
@@ -363,6 +364,7 @@ document.getElementById('t-r').onclick=e=>{t('t-r',['p-r'])};
 document.getElementById('t-u').onclick=e=>{t('t-u',['p-u']);musicTab.load()};
 document.getElementById('t-s').onclick=e=>{t('t-s',['p-s','p-a'])};
 document.getElementById('t-cmd').onclick=e=>{t('t-cmd',['p-cmd']);loadCmds()};
+document.getElementById('t-lieng').onclick=()=>{t('t-lieng',['p-lieng']);liengUI.load()};
 document.getElementById('t-casino').onclick=()=>{t('t-casino',['p-casino']);casinoUI.load()};
 document.getElementById('t-shop').onclick=e=>{t('t-shop',['p-shop']);loadShop()};
 document.getElementById('t-ai').onclick=e=>{t('t-ai',['p-ai'])};
@@ -370,7 +372,7 @@ document.getElementById('t-nick').onclick=e=>{t('t-nick',['p-nick']);loadNick()}
 document.getElementById('t-embed').onclick=e=>{t('t-embed',['p-embed']);loadEmbedPanel()};
 document.getElementById('t-set').onclick=e=>{t('t-set',['p-set']);loadMiscSettings()};
 t('t-ov',['p-ov']);
-function t(tab,pages){if(!Array.isArray(pages))pages=[pages];document.querySelectorAll('.nav').forEach(x=>x.classList.remove('on'));document.getElementById(tab).classList.add('on');['p-ov','p-mod','p-am','p-w','p-l','p-x','p-m','p-t','p-a','p-s','p-r','p-g','p-o','p-u','p-v','p-cmd','p-set','p-casino','p-shop','p-embed','p-voice','p-ai','p-nick'].forEach(p=>document.getElementById(p).style.display='none');pages.forEach(p=>document.getElementById(p).style.display='block');document.dispatchEvent(new Event('raptor-nav'))}
+function t(tab,pages){if(!Array.isArray(pages))pages=[pages];document.querySelectorAll('.nav').forEach(x=>x.classList.remove('on'));document.getElementById(tab).classList.add('on');['p-ov','p-mod','p-am','p-w','p-l','p-x','p-m','p-t','p-a','p-s','p-r','p-g','p-o','p-u','p-v','p-cmd','p-set','p-casino','p-lieng','p-shop','p-embed','p-voice','p-ai','p-nick'].forEach(p=>document.getElementById(p).style.display='none');pages.forEach(p=>document.getElementById(p).style.display='block');document.dispatchEvent(new Event('raptor-nav'))}
 function opt(sel,list,cur,allowEmpty){const s=$(sel);s.innerHTML=(allowEmpty&&!list.some(o=>o.id==='')?'<option value="">— không dùng —</option>':'')+list.map(o=>'<option value="'+o.id+'"'+(o.lock?' disabled':'')+'>'+o.name.replace(/</g,'&lt;')+(o.lock?' 🔒':'')+'</option>').join('');if(cur)s.value=cur;mkSearch(s)}
 let META=null;
 async function api(m,url,body){
@@ -730,6 +732,7 @@ ${require('./roleEditor').script}
 ${require('./musicView').script}
 ${require('./studio').script}
 ${require('./casinoView').script}
+${require('./liengView').script}
 ${navigation.script}
 overviewUI.load();
 </script>`,navigation.styles+ops.styles);

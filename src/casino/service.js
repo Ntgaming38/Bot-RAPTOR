@@ -272,6 +272,7 @@ function createService({store=defaultStore,now=Date.now,render=board.payload}={}
     if(cfg.enabled) {
       check(channel?.guild.id===gid,'Kênh không thuộc server.');
       checkChannel(channel,cfg.placement==='pin');
+      check(!s.lieng?.config.enabled || channel.id!==s.lieng.config.channelId,'Kênh này đang dùng cho Liêng. Hãy chọn kênh riêng.');
       if(!preview.round) game.next(preview,channel.id,'',now());
     }
     let message, saved, openedAt, postedLeft;
@@ -299,6 +300,7 @@ function createService({store=defaultStore,now=Date.now,render=board.payload}={}
           state.round?.phase===old?.phase,'Bảng vừa thay đổi, vui lòng thử lại.');
         check(now()<deadline,'Phiên vừa kết thúc.');
         if(reset) check(!active(state.round),'Đã có người chọn Coin. Hãy chờ phiên kết thúc.');
+        check(!cfg.enabled || !state.lieng?.config.enabled || channel.id!==state.lieng.config.channelId,'Kênh này đang dùng cho Liêng. Hãy chọn kênh riêng.');
         state.config=cfg;
         if(reset) state.round=null;
         if(cfg.enabled) {

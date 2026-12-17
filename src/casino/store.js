@@ -68,6 +68,7 @@ function createStore(dir = path.join(__dirname,'../../data/casino'), database = 
       const version = s.version;
       const result = mutate(s);
       if (result === false) return s;
+      if (s.lieng?.hand) require('../lieng/game').checkFunds(s);
       s.version++;
       if (database.isMongo()) {
         try {
@@ -83,7 +84,7 @@ function createStore(dir = path.join(__dirname,'../../data/casino'), database = 
   }
   async function active() {
     if (database.isMongo()) {
-      const docs = await collection().find({ $or:[{ round:{ $ne:null } },{ 'draws.0':{ $exists:true } }] },{ projection:{_id:1} }).toArray();
+      const docs = await collection().find({ $or:[{ round:{ $ne:null } },{ 'draws.0':{ $exists:true } },{ 'lieng.config.enabled':true }] },{ projection:{_id:1} }).toArray();
       return docs.map(d => d._id);
     }
     if (!fs.existsSync(dir)) return [];

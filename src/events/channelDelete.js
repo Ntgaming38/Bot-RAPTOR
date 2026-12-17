@@ -3,6 +3,7 @@ const { Events, AuditLogEvent } = require('discord.js');
 module.exports = {
   name: Events.ChannelDelete,
   async execute(channel) {
+    require('../lieng/service').service.channelDeleted(channel);
     try {
       if (!channel.guild) return;
       const logger = require('../utils/logger');

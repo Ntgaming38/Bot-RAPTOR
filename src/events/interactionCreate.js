@@ -10,6 +10,10 @@ module.exports = {
     const run = fn => client.player?.context
       ? client.player.context.provide({ guild: interaction.guild }, fn)
       : fn();
+    if (id.startsWith('lg:')) {
+      if (await allowed(interaction, client, 'lieng')) await require('../lieng/interactions').handle(interaction);
+      return;
+    }
     if (/^(tx|coin):/.test(id)) {
       try {
         const name=id==='coin:daily'?'diemdanh':id==='coin:join'?'giveaway':id.startsWith('coin:')?'coin':'taixiu';
