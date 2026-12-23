@@ -44,6 +44,7 @@
  .filters{flex-direction:column-reverse;margin:16px 0}
  .filters .search,.filter-group{width:100%}
  .filter-group button{flex:1;padding:9px 0;gap:5px;font-size:12px}
+ .chooser-banner{background-image:linear-gradient(88deg,#110f29 15%,#17132dda 40%,#13092c24 87%),url(/dashboard/music-art/tokyo?size=mobile)}
  .chooser-banner p{font-size:13px}
  .srv{grid-template-columns:auto minmax(0,1fr) auto;padding:15px;gap:12px}
  .action{grid-column:auto;gap:5px;padding:10px}

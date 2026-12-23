@@ -254,6 +254,19 @@ test('Website serves fonts and scenes, guards pages and preserves 100+ valid com
     assert.equal(r.status,200,asset);
     assert.ok((await r.arrayBuffer()).byteLength>1024);
   }
+  const {loadImage}=require('@napi-rs/canvas');
+  for(const [path,kind,width] of [['music-art/tokyo?size=mobile','webp',600],['music-art/arcade?size=thumb','webp',160],['logo.jpg?size=icon','jpeg',96]]){
+    const [r,second]=await Promise.all([request('/'+path),request('/'+path)]);
+    assert.equal(r.status,200);
+    assert.equal(r.headers.get('content-type'),'image/'+kind);
+    assert.match(r.headers.get('cache-control'),/max-age=/);
+    const bytes=Buffer.from(await r.arrayBuffer());
+    assert.equal((await loadImage(bytes)).width,width);
+    assert.deepEqual(bytes,Buffer.from(await second.arrayBuffer()));
+    const original=await request('/'+path.split('?')[0]);
+    assert.ok(bytes.length<(await original.arrayBuffer()).byteLength/2);
+  }
+  assert.equal((await request('/music-art/unknown?size=mobile')).status,404);
   const root='/api/guilds/123/';
   for(ready of [true,false])assert.equal((await (await request(root+'overview')).json()).bot.ready,ready);
   const toggle=body=>request(root+'overview/toggles',body,'POST');

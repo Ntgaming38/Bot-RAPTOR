@@ -11,7 +11,7 @@ function esc(s) {
 function normalize(text) {
   return String(text).normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replaceAll('đ','d').trim();
 }
-const brand=`<a class="brand" href="/" aria-label="RAPTOR – Trang chủ"><img src="/dashboard/logo.jpg?v=3" alt=""><b>RAPTOR</b></a>`;
+const brand=`<a class="brand" href="/" aria-label="RAPTOR – Trang chủ"><img src="/dashboard/logo.jpg?size=icon" alt=""><b>RAPTOR</b></a>`;
 const switchTheme=`<button id="theme-btn" class="square" aria-label="Đổi giao diện sáng tối" title="Đổi giao diện sáng tối">${icon('sun')}${icon('moon')}</button>`;
 
 function shell(title,body,extra='',styles='',kind='admin') {
@@ -20,7 +20,7 @@ function shell(title,body,extra='',styles='',kind='admin') {
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark light">
 <title>${esc(title)} · RAPTOR</title>
-<link rel="icon" href="/dashboard/logo.jpg?v=3">
+<link rel="icon" href="/dashboard/logo.jpg?size=icon">
 <style>${common}${styles}</style>
 </head><body class="${kind}">
 <script>try{if(document.body.classList.contains('admin')&&localStorage.getItem('raptor-theme')==='light')document.body.classList.add('light')}catch{}</script>

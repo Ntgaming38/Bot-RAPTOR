@@ -6,6 +6,12 @@ ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
 [Lịch sử đầy đủ đến bản 1.0.64](docs/CHANGELOG-1.0.64.md)
 
+## 1.0.68 — 2026-12-23 · Giảm dung lượng khi vào Dashboard trên điện thoại
+
+- Lần đầu mở trang có thể chậm vì biểu tượng, ảnh nền và năm ảnh xem trước dùng tệp gốc, kể cả trên màn hình nhỏ.
+- Phục vụ biểu tượng 96 px, nền di động 600 px và ảnh xem trước 160 px tải khi cần. Dùng phông hệ thống trên trang giới thiệu di động. Bộ nhớ đệm chỉ giữ các kích thước cố định của ảnh tĩnh, với ảnh gốc dự phòng. Giữ ảnh đầy đủ cho máy tính và thẻ nhạc.
+- Kiểm tra bằng `npm test` cho kích thước, dung lượng, định dạng, lượt tải đồng thời và đổi hình nền ở cả hai cỡ màn hình.
+
 ## 1.0.67 — 2026-12-23 · Mở nhanh trang Chọn server
 
 - Trang đã hiện khung nhưng phải đợi API hồ sơ và quyền chủ bot mới có danh sách. Khi Discord mất kết nối, mỗi server còn phải chờ một lượt tra cứu.

@@ -3,6 +3,7 @@ const { hash } = require('node:crypto');
 const ops = require('../utils/operations');
 const settings = require('../utils/guildSettings');
 const { choices } = require('../music/art');
+const {preview: assetPreview} = require('./thumbnails');
 const tools = require('./musicTools');
 const { reason } = require('../utils/commandPolicy');
 const advice = {
@@ -88,11 +89,17 @@ function sameSite(req, res, next) {
 }
 function mount(app, guard, getClient) {
   const root = '/dashboard/api/guilds/:gid/music';
-  app.get('/dashboard/music-art/:key', (req,res) => {
+  app.get('/dashboard/music-art/:key', async (req,res) => {
     const key = req.params.key;
     if (!choices.some(c => c.value === key)) return res.sendStatus(404);
     res.set('Cache-Control','public, max-age=86400');
-    res.sendFile(path.join(__dirname, '../../assets/music', key + '.webp'));
+    const file = path.join(__dirname, '../../assets/music', key + '.webp');
+    const width = req.query.size === 'thumb' ? 160 : req.query.size === 'mobile' ? 600 : 0;
+    if (width) {
+      const small = await assetPreview(key, file, width);
+      if (small) return res.type('image/webp').send(small);
+    }
+    res.sendFile(file);
   });
   // Kết xuất đúng thẻ của bot. Không lưu giao diện hay sửa tin nhắn.
   app.get(root + '/preview/:theme', guard, async (req,res) => {

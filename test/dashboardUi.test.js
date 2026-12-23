@@ -233,10 +233,15 @@ test('Landing offers five switchable scenes without changing server settings',t=
   const doc=dom.window.document;
   assert.equal(doc.querySelector('.actions .ghost').getAttribute('href'),'/dashboard?open=1');
   assert.equal(doc.querySelectorAll('[data-bg]').length,5);
+  assert.equal(doc.querySelectorAll('[data-bg] img[loading="lazy"][src$="?size=thumb"]').length,5);
+  dom.window.matchMedia=()=>({matches:true});
   doc.getElementById('back').click();
   assert.equal(doc.querySelector('.scene').dataset.scene,'gaming');
+  assert.match(doc.querySelector('.city').style.backgroundImage,/gaming\?size=mobile/);
+  dom.window.matchMedia=()=>({matches:false});
   doc.getElementById('next').click();
   assert.equal(doc.querySelector('.scene').dataset.scene,'arcade');
+  assert.doesNotMatch(doc.querySelector('.city').style.backgroundImage,/size=/);
   doc.querySelector('[data-bg=rain]').click();
   assert.equal(doc.querySelector('#scene-name').textContent,'Tokyo Rain');
   assert.equal(doc.querySelectorAll('[data-bg][aria-pressed=true]').length,1);

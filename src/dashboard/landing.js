@@ -37,7 +37,7 @@ function landing(invite,count) {
       </div>
     </section>
     <div class="band scene-list" id="themes" role="group" aria-label="Đổi hình nền trang giới thiệu">
-      ${scenes.map(([id,name],i)=>`<button type="button" data-bg="${id}" aria-pressed="${i===0}"><img alt="" src="/dashboard/music-art/${id}"><span>${name}</span></button>`).join('')}
+      ${scenes.map(([id,name],i)=>`<button type="button" data-bg="${id}" aria-pressed="${i===0}"><img alt="" loading="lazy" decoding="async" src="/dashboard/music-art/${id}?size=thumb"><span>${name}</span></button>`).join('')}
     </div>
     <section class="band explore" id="features">
       <div class="sect-title"><h2>Tính năng nổi bật</h2><span>${count?count+' lệnh Discord　·　':''}19 bản xem trước</span></div>
@@ -61,7 +61,8 @@ function landing(invite,count) {
     active=(n+options.length)%options.length;
     const button=options[active];
     scene.dataset.scene=button.dataset.bg;
-    scene.querySelector('.city').style.backgroundImage='url('+button.querySelector('img').src+')';
+    const small=window.matchMedia?.('(max-width:760px)').matches;
+    scene.querySelector('.city').style.backgroundImage='url(/dashboard/music-art/'+button.dataset.bg+(small?'?size=mobile':'')+')';
     document.getElementById('scene-name').textContent=button.textContent;
     options.forEach((el,i)=>el.setAttribute('aria-pressed',String(i===active)));
     const list=document.getElementById('themes');

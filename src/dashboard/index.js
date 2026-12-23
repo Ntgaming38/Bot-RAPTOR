@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const session = require('express-session');
 const config = require('../config');
 const views = require('./views');
+const {preview: assetPreview} = require('./thumbnails');
 const renameGrants = require('../utils/renameGrants');
 const messageStyle = require('../utils/messageStyle');
 const musicDiag = require('../music/diag');
@@ -1737,13 +1738,14 @@ function mount(app) {
     res.set('Cache-Control','private, no-store');
     res.send(views.home(req.session.user, chooserGuilds(req.session.user)));
   });
-  app.get('/dashboard/logo.jpg', (req, res) => {
+  app.get('/dashboard/logo.jpg', async (req, res) => {
     // Logo nhung trong code (utils/logoData.js, base64) — ban 2026-11-18.
     try {
       const buf = Buffer.from(require('../utils/logoData'), 'base64');
       res.set('Content-Type', 'image/jpeg');
       res.set('Cache-Control', 'public, max-age=3600');
-      return res.send(buf);
+      const small = req.query.size === 'icon' && await assetPreview('logo', buf, 96, 'jpeg');
+      return res.send(small || buf);
     } catch {
       return res.sendFile(path.join(__dirname, '..', '..', 'assets', 'raptor-logo.jpg'));
     }

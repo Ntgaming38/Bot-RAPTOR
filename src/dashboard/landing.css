@@ -55,13 +55,15 @@ footer.band .brand{margin-right:auto;color:white}
 @media(max-width:760px){
   .front-nav .band{min-height:66px;justify-content:space-between}.front-nav nav{display:none}
   .band{width:90%}.front-nav .btn{padding:9px 12px}.scene .band{min-height:auto;padding:clamp(210px,57vw,325px) 0 24px}
-  .city{bottom:auto;height:clamp(288px,75vw,405px);background-position:right center}
+  .landing{font-family:system-ui,sans-serif}
+  .landing .brand b,.intro h1{font-family:system-ui,sans-serif}
+  .city{background-image:url(/dashboard/music-art/arcade?size=mobile);bottom:auto;height:clamp(288px,75vw,405px);background-position:right center}
   .scene:after{bottom:auto;height:clamp(290px,75vw,405px);background:linear-gradient(0deg,#090a13 0%,#090a13b3 22%,transparent 58%)}
-  .intro{width:100%}.intro h1{font-size:clamp(68px,20vw,96px);margin:5px 0 8px}.intro h2{font-size:clamp(19px,5.25vw,27px)}.intro p{font-size:14px;margin:9px 0 20px;max-width:100%}
+  .intro{width:100%}.intro h1{font-size:clamp(50px,17.5vw,96px);margin:5px 0 8px}.intro h2{font-size:clamp(19px,5.25vw,27px)}.intro p{font-size:14px;margin:9px 0 20px;max-width:100%}
   .edition{font-size:10px;gap:8px;letter-spacing:.14em}.scene-controls{top:14px;bottom:auto}.scene-controls span{display:none}.scene-controls .square{width:34px;height:34px}
   .actions{gap:8px}.actions .btn{padding:13px 5px;font-size:13px;gap:6px;flex:1 1 140px}.actions .ico{width:17px;height:17px}
   .scene-list{width:95%;margin-left:auto;margin-right:0;scroll-margin-top:66vh}.scene-list button{min-width:149px;padding:9px}
-  .explore{padding:32px 0}.sect-title{margin-bottom:15px}.begin{padding:24px;background-image:linear-gradient(#131528db,#131528db),url(/dashboard/music-art/tokyo)}footer.band{gap:15px;font-size:12px}footer .brand b{display:none}
+  .explore{padding:32px 0}.sect-title{margin-bottom:15px}.begin{padding:24px;background-image:linear-gradient(#131528db,#131528db),url(/dashboard/music-art/tokyo?size=mobile)}footer.band{gap:15px;font-size:12px}footer .brand b{display:none}
 }
 @media(max-width:580px){.features{grid-template-columns:1fr;gap:10px}.features article{padding:18px}.features p{margin:9px 0}}
 @media(max-width:355px){.actions .btn{font-size:12px;padding-inline:3px}.actions .btn svg{width:15px}.actions .btn.add svg{display:none}}
