@@ -14,13 +14,13 @@ function button(t, key, title, style = Style.Secondary, disabled = false) {
     .setDisabled(disabled);
 }
 const name = (p) => (p.bot ? '🤖 ' : '') + escapeMarkdown(p.name);
-const note = '🤖 Bạn có thể chơi một mình! Nhấn Tham gia → Thêm BOT → Bắt đầu. BOT giữ ghế đến khi người cuối cùng rời bàn.';
+const note = '🤖 Bạn có thể chơi một mình! Nhấn Tham gia → Thêm BOT → Bắt đầu. Bàn tự chia và thu cược mỗi ván đến khi bạn rời bàn hoặc không đủ cược.';
 const rules =
   '**Liêng · RAPTOR VIP**\n' +
   note +
   '\n**AI chiến thuật** chỉ biết 3 lá của mình và thông tin công khai. AI chia thử 360 lần mỗi lượt để cân nhắc theo, tố hoặc bỏ bài. Chủ bàn có thể chuyển sang BOT thường trước khi chia.' +
-  '\nBOT có tiền cược ảo không giới hạn. Sau mỗi ván có BOT, tất cả người chơi nhấn **Chơi tiếp** để chia bài. **Bỏ bài** vẫn giữ ghế. Chọn **Rời bàn** để kết thúc hoặc **Rời sau ván** để rời khi đã tính kết quả.' +
-  '\nChủ bàn chọn cược trước khi người khác vào. Mỗi ghế đóng mức này lúc chia bài. Mỗi lượt 20 giây, quá giờ tự nhường nếu không cần theo, nếu có thì bỏ bài.' +
+  '\nBOT có tiền cược ảo không giới hạn. Sau 6 giây xem kết quả, bàn tự chia tiếp. Khi chỉ còn một người, bàn tự thêm BOT nếu cần. **Bỏ bài** hoặc đóng trang vẫn giữ ghế. Chọn **Rời bàn** lúc xem kết quả hoặc **Rời sau ván** khi đang chơi để ngừng cược.' +
+  '\nChủ bàn chọn **Mức cược** từ 1 đến số dư. Nếu đổi cược khi đã có người khác ngồi cùng, mỗi người cần đồng ý mức mới một lần. Chỉ thu cược khi chia bài. Mỗi lượt 30 giây, quá giờ tự nhường nếu không cần theo, nếu có thì bỏ bài.' +
   '\n**Tố** là tổng số bỏ thêm trong lượt, gồm cả tiền theo. Không giới hạn số lần tố. Tất tay theo số dư, chỉ tranh phần quỹ đã góp. Không thu phí.' +
   '\n**Sáp > Liêng > Ảnh > Điểm.** Sáp A cao nhất. A23 thấp nhất, QKA cao nhất. Ảnh gồm ba lá J/Q/K. A tính 1, 10/J/Q/K tính 0. Lấy hàng đơn vị. Ngang hạng và giá trị thì chia đều, phần lẻ theo thứ tự ghế.' +
   '\nChỉ dùng tiền ảo, không quy đổi. Nhấn Xem bài mỗi lượt. Bài đã bỏ không công khai.';
@@ -58,10 +58,12 @@ async function board(s, gid) {
     h = t.hand,
     player = game.current(t);
   const human = t.seats.filter((p) => !p.bot).length;
+  const ready = game.readyPlayers(t);
+  const startLabel = game.rematch(t) ? 'Chơi tiếp' : 'Bắt đầu';
   const format = (n) => coins(n, game.label(s));
   const info = [
     '# Liêng L4 · ' +
-      (h ? 'Ván #' + t.seq : t.ready ? 'Chờ chơi tiếp' : 'Chờ người chơi') +
+      (h ? 'Ván #' + t.seq : t.nextAt ? 'Kết quả #' + t.seq : t.ready ? 'Chờ chơi tiếp' : t.firstReady ? 'Đã đổi mức cược' : 'Chờ người chơi') +
       '\n👤 ' +
       human +
       ' · 🤖 ' +
@@ -88,7 +90,7 @@ async function board(s, gid) {
       row(
         button(t, 'view', 'Xem bài', Style.Primary),
         button(t, 'join', 'Chờ ván sau', Style.Secondary, t.seats.length + t.queue.length >= 6),
-        button(t, 'leave', game.hasBots(t) ? 'Rời sau ván' : 'Rời hàng chờ'),
+        button(t, 'leave', 'Rời sau ván'),
       ),
     );
   } else {
@@ -98,17 +100,20 @@ async function board(s, gid) {
     }
     if (t.seats.length) {
       const until = game.deadline(t);
-      info.push('Chủ bàn **' + name(t.seats[0]) + '**' + (until ? ' · Hết chờ <t:' + Math.ceil(until / 1000) + ':R>' : ''));
+      info.push('Chủ bàn **' + name(t.seats[0]) + '**' + (until && !t.nextAt ? ' · Hết chờ <t:' + Math.ceil(until / 1000) + ':R>' : ''));
     }
-    if (t.ready)
-      info.push(human === 1
+    if (t.nextAt)
+      info.push('⏳ Tự chia ván mới <t:' + Math.ceil(t.nextAt / 1000) + ':R>' +
+        (t.seats.length === 1 ? ' cùng BOT nếu chưa có người vào' : '') + ' · Bấm **Rời bàn** để ngừng cược.');
+    if (ready)
+      info.push(t.seats.length === 1 ? 'Chờ thêm người chơi hoặc Thêm BOT.' : human === 1
         ? '🤖 BOT đang chờ bạn. Nhấn **Chơi tiếp** để chia ván mới hoặc **Rời bàn** để kết thúc.'
-        : '**Chơi tiếp** · ' + t.ready.length + '/' + human + ' người sẵn sàng. Chia bài khi tất cả đã xác nhận.');
+        : ready.length + '/' + human + ' người sẵn sàng. Mỗi người bấm **' + startLabel + '** một lần để chia bài.');
     actions.push(
       row(
         button(t, 'join', 'Tham gia', Style.Success, t.seats.length >= 6),
         button(t, 'bot', 'Thêm BOT', Style.Primary, t.seats.length >= 6),
-        button(t, 'start', t.ready ? 'Chơi tiếp' : 'Bắt đầu', Style.Success, t.seats.length < 2),
+        ...(!t.nextAt || (human === 1 && game.hasBots(t)) ? [button(t, 'start', startLabel, Style.Success, t.seats.length < 2)] : []),
         button(t, 'leave', 'Rời bàn'),
       ),
     );
@@ -116,10 +121,11 @@ async function board(s, gid) {
   const link = tableLink(gid);
   if (link) actions[0].setComponents(link, ...actions[0].components);
   const extra = [button(t, 'rules', 'Luật chơi'), button(t, 'history', 'Lịch sử')];
-  if (!h) extra.unshift(button(t, 'ante', 'Mức cược'));
+  if (!h) extra.unshift(button(t, 'ante', 'Mức cược', Style.Secondary, !t.seats.length));
   if (!h && t.seats.length <= 1) extra.push(button(t, 'train', 'Tập với 3 BOT', Style.Primary));
   if (!h && game.hasBots(t)) extra.push(button(t, 'mode', game.smart(t) ? 'Đổi sang BOT thường' : 'Dùng AI chiến thuật'));
-  if (!t.ready) info.push(h ? '🤖 Có thể chơi một mình với BOT ở ván sau.' : note);
+  if (h) info.push('🤖 Có thể chơi một mình với BOT. Bàn tự chia và thu cược mỗi ván. Chọn **Rời sau ván** để dừng.');
+  else if (!game.rematch(t)) info.push(note);
   actions.push(row(...extra));
   return {
     content: info.join('\n'),

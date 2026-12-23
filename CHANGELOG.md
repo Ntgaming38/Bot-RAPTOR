@@ -6,6 +6,13 @@ ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
 [Lịch sử đầy đủ đến bản 1.0.64](docs/CHANGELOG-1.0.64.md)
 
+## 1.0.70 — 2026-12-23 · Liêng tự chia ván và tăng thời gian mỗi lượt
+
+- Bản trước phải bấm chơi tiếp sau mỗi ván có BOT và bàn toàn người thật mất ghế sau khi so bài. Giờ bấm **Bắt đầu** một lần, xem kết quả 6 giây rồi bàn tự chia. Chơi một mình với BOT có thể bấm **Chơi tiếp** để bỏ qua thời gian chờ. Nếu chỉ còn một người thiếu đối thủ, RAPTOR thêm một BOT.
+- Mỗi người có 30 giây mỗi lượt. **Bỏ bài** và đóng trang vẫn giữ ghế. Dùng **Rời sau ván** hoặc **Rời bàn** để ngừng cược. Bàn kiểm tra quyền xem kênh và số dư trước khi tự chia, dừng khi hết người chơi. Bàn cũ chờ bấm chơi lại một lần. Nếu quá hạn chia lại trên 60 giây hoặc lệnh bị tạm tắt, bàn tạm dừng thu cược.
+- Chủ bàn tự chọn mức cược nguyên từ 1 đến số dư trên Discord và web. Quản trị viên đặt mức gợi ý. Khi đổi cược với khách đang ngồi, hủy đếm ngược và chờ từng người đồng ý mức mới.
+- Kiểm tra bằng `npm test` với các tình huống tự chia nhiều ván, đếm ngược, đổi chủ bàn, rời bàn, số dư thay đổi, thao tác trùng và khôi phục khi gián đoạn.
+
 ## 1.0.69 — 2026-12-23 · Bàn Liêng L4 và AI chiến thuật trong Discord
 
 - Bản trước chỉ có bàn lớn và AI chiến thuật trong demo. RAPTOR nay tự làm mới ảnh bàn trong kênh và thêm nút **Mở bàn lớn** ở bảng Liêng, `/lieng` và Dashboard. Sau khi đăng nhập Discord, người chơi trở lại đúng bàn.

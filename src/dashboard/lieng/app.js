@@ -98,7 +98,7 @@ function clock() {
   if (!node || !state) return;
   const seconds = Math.max(0, Math.ceil((expires - Date.now()) / 1000));
   node.textContent = seconds;
-  node.style.setProperty('--deg', Math.min(360, seconds * 18) + 'deg');
+  node.style.setProperty('--deg', Math.min(360, seconds * 360000 / state.timerMs) + 'deg');
   if (!seconds && Date.now() - lastRead > 1000) refresh();
 }
 function render() {
@@ -131,7 +131,7 @@ function render() {
     $('hand').innerHTML = '<div class="my-seat"><b>' + escape(me.name) + '</b><span>' + escape(me.action) + '</span></div>';
 
   $('history').disabled = $('rules').disabled = false;
-  $('exit').disabled = busy || s.leaving || !(s.queued || (me && (!s.playing || bots)));
+  $('exit').disabled = busy || s.leaving || !(s.queued || me);
   $('exit').innerHTML = icon('exit') + (s.queued ? 'Rời hàng chờ' : s.playing && me ? 'Rời sau ván' : 'Rời bàn');
   $('setup').disabled = busy || s.playing || !s.owner || (!bots && full);
   let main, detail;
@@ -141,27 +141,33 @@ function render() {
   };
   if (s.playing) {
     main = s.turn ? 'Đến lượt bạn' : escape(current.name) + ' đang chọn';
-    detail = s.queued ? 'Đang chờ ván sau' : !me ? 'Đang xem' : me.fold ? 'Bạn đã bỏ bài' :
-      s.leaving ? 'Rời sau ván này' : 'Đã cược ' + fmt(me.bet);
+    detail = s.queued ? 'Sẽ tự vào ván sau' : !me ? 'Tham gia để chơi liên tục' : s.leaving ? 'Rời sau ván này' :
+      me.fold ? 'Đã bỏ bài · Tự vào ván sau' : 'Đã cược ' + fmt(me.bet);
     if (me) {
       option('fold','Bỏ bài','',!s.turn);
       option('call',s.due ? 'Theo' : 'Nhường',s.due ? money(Math.min(s.balance,s.due)) : '',!s.turn || (!!s.due && !s.balance));
       option('raise','Tố thêm','',!s.turn || !s.canRaise || s.balance <= s.due);
       option('all','Tất tay','',!s.turn || !s.balance || (!s.canRaise && s.balance > s.due));
-    } else if (!s.queued) option('join',full?'Đủ ghế':'Chờ ván sau','',full);
+    } else if (!s.queued) option('join',full?'Đủ ghế':'Chờ ván sau',fmt(s.ante) + '/ván',full);
   } else {
+    const humans = s.seats.length - bots;
+    const everyone = s.readyCount != null;
+    const short = !s.practice && s.balance < s.ante;
     main = s.rematch ? last.cancel ? 'Đã hoàn cược' : previous ? 'Ván #' + s.seq + ' · ' + signed(previous.net) + ' ' + escape(last.label) : 'Chờ chơi tiếp'
-      : me ? s.owner ? 'Bạn là chủ bàn' : 'Chờ chủ bàn chia bài' : 'Liêng · RAPTOR VIP';
-    detail = s.ready ? 'Đang chờ người khác' : s.rematch && bots ? 'BOT đang giữ ghế' :
-      !me ? 'Đấu tập không trừ ví' : !others.length ? 'Thêm BOT hoặc đợi bạn bè' : 'Mỗi ghế góp ' + fmt(s.ante);
-    if (!me) option('join',full?'Đủ ghế':'Tham gia',fmt(s.ante),full);
+      : me ? everyone ? 'Chủ bàn đã đổi cược' : s.owner ? 'Bạn là chủ bàn' : 'Chờ chủ bàn chia bài' : 'Liêng · RAPTOR VIP';
+    detail = me && short ? s.owner ? 'Hãy giảm mức cược' : 'Ví không đủ cược' :
+      everyone && humans > 1 ? s.readyCount + '/' + humans + ' người sẵn sàng' : s.rematch && bots ? 'BOT đang giữ ghế' :
+      !others.length && me ? 'Thêm BOT hoặc đợi bạn bè' : 'Tự chia và thu cược mỗi ván';
+    if (s.auto) detail = me && short ? 'Không đủ cược ván sau' : s.seats.length === 1 ? 'Tự thêm BOT nếu còn một mình' : 'Tự chia ván tiếp theo';
+    if (!me) option('join',full?'Đủ ghế':'Tham gia',!s.seats.length && short ? 'Tự chọn cược' : fmt(s.ante) + '/ván',full);
     if (s.owner && !full) option('bot','Thêm BOT',strategy);
-    if (s.owner && s.seats.length - bots === 1) option('ante','Mức cược');
-    if (s.owner || (me && s.rematch)) option('start',s.ready?'Sẵn sàng':s.rematch?'Chơi tiếp':'Bắt đầu',fmt(s.ante),s.seats.length < 2 || s.ready);
+    if (s.owner) option('ante','Mức cược');
+    if (s.auto ? s.owner && humans === 1 && bots : s.owner || (me && everyone))
+      option('start',s.ready?'Đã sẵn sàng':s.rematch?'Chơi tiếp':'Bắt đầu',fmt(s.ante) + '/ván',s.seats.length < 2 || s.ready || short);
     if (!s.seats.length || (s.owner && s.seats.length === 1)) option('train','Tập với 3 BOT','Miễn phí');
     if (last && !actions.length) option('show','Xem kết quả');
   }
-  $('status').innerHTML = (s.playing ? '<span class="clock" id="seconds"></span>' : '<span class="mark">♦</span>') +
+  $('status').innerHTML = (s.playing || s.auto ? '<span class="clock" id="seconds"></span>' : '<span class="mark">♦</span>') +
     `<div><b>${main}</b><small>${detail}</small></div>`;
   $('choices').className = 'choices' + (s.playing && me ? '' : ' done');
   $('choices').innerHTML = actions.join('');
@@ -182,7 +188,7 @@ function wager(ante) {
     const n = input.valueAsNumber;
     const ok = Number.isSafeInteger(n) && n >= low && n <= high;
     $('confirm').disabled = !ok;
-    $('note').textContent = ok ? (ante ? 'Thu cược khi chia bài.' : 'Sau khi tố còn ' + money(balance-n) + ' ' + state.currency) :
+    $('note').textContent = ok ? (ante ? 'Mỗi ghế góp ' + money(n) + ' ' + state.currency + ' khi chia bài.' : 'Sau khi tố còn ' + money(balance-n) + ' ' + state.currency) :
       'Nhập số nguyên từ ' + money(low) + ' đến ' + money(high) + '.';
   }
   for (const button of document.querySelectorAll('[data-percent]')) button.onclick = () => {
@@ -203,7 +209,7 @@ $('setup').onclick = () => {
     <button data-mode="ai"><b>AI chiến thuật</b><small>Chia thử 360 lần từ bài của chính mình và số đối thủ còn lại.</small></button>
     <button data-mode="bot"><b>BOT thường</b><small>Chọn theo điểm bài và tính cách riêng của từng BOT.</small></button></div>
     <p>Số ghế BOT</p><div class="splits">${[1,2,3,4,5].map(n=>'<button data-seat="'+n+'" '+(n<min||n>max?'disabled':'')+'>'+n+'</button>').join('')}</div>
-    <p>BOT giữ ghế đến khi người cuối cùng rời bàn. Đổi đối thủ sẽ yêu cầu mọi người xác nhận chơi tiếp.</p>
+    <p>BOT giữ ghế đến khi người cuối cùng rời bàn. Bàn tự chia ván tiếp theo sau 6 giây xem kết quả.</p>
     <button class="primary" id="apply">Áp dụng</button>`);
   const update = () => {
     for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed',smart === (b.dataset.mode === 'ai'));
@@ -227,13 +233,13 @@ function historyView(latest = false) {
 $('history').onclick = () => historyView();
 $('rules').onclick = () => modal('Luật chơi', `<p>Bàn này đồng bộ với kênh Discord. ${state.practice?'Đấu tập không trừ ví.':'Mỗi ghế góp '+fmt(state.ante)+' từ ví server khi chia bài. Tiền ảo không quy đổi.'}</p>
   <h3>Chơi một mình hoặc cùng bạn bè</h3><p>Chọn Tham gia, thêm BOT hoặc chờ bạn bè. Chủ bàn chọn kiểu đối thủ trước khi bắt đầu. AI chỉ biết bài của mình và thông tin công khai.</p>
-  <p>Mỗi người nhận ba lá và có 20 giây mỗi lượt. Theo để bằng mức cược cao nhất, tố để nâng mức cược hoặc tất tay để dùng hết số dư. Hết giờ sẽ tự nhường nếu được, hoặc bỏ bài nếu cần theo.</p>
+  <p>Chủ bàn chọn Mức cược trước khi chia bài. Nếu đổi cược khi đã có bạn bè ngồi cùng, mỗi người đồng ý một lần ở mức mới. Bàn tự chia và thu cược sau 6 giây xem kết quả. Nếu chỉ còn một người, bàn tự thêm BOT khi cần. Khi chơi một mình với BOT, bấm Chơi tiếp để chia ngay.</p>
+  <p>Mỗi người nhận ba lá và có 30 giây mỗi lượt. Theo để bằng mức cược cao nhất, tố để nâng mức cược hoặc tất tay để dùng hết số dư. Hết giờ sẽ tự nhường nếu được, hoặc bỏ bài nếu cần theo.</p>
   <h3>So bài từ mạnh đến yếu</h3><p>Sáp gồm 3 lá cùng số. Liêng gồm 3 lá liên tiếp, cao nhất là Q K A. Ảnh gồm 3 lá J, Q hoặc K còn lại. Cuối cùng so hàng đơn vị của tổng điểm, A tính 1, J Q K tính 0.</p>
-  <p>Bài bằng nhau chia quỹ. Tất tay ít hơn chỉ tranh phần đã góp. Chơi tiếp để giữ ghế với BOT. Tắt trang không tự rời bàn.</p>`);
+  <p>Bài bằng nhau chia quỹ. Tất tay ít hơn chỉ tranh phần đã góp. Bỏ bài hoặc đóng trang vẫn giữ ghế. Hãy bấm Rời sau ván hoặc Rời bàn để dừng. Nếu không đủ tiền cược, bạn tự rời trước lần chia kế tiếp.</p>`);
 $('exit').onclick = () => {
-  const after = state.playing && !state.queued;
-  confirmAction(state.queued?'Rời hàng chờ?':after?'Rời sau ván?':'Rời bàn?',
-    after ? 'Ván hiện tại vẫn tính kết quả. Bạn sẽ rời khi ván kết thúc.' : 'Các BOT sẽ rời cùng người chơi cuối cùng.',
+  if (state.playing || state.auto) return send('leave');
+  confirmAction('Rời bàn?', 'Các BOT sẽ rời cùng người chơi cuối cùng.',
     'Xác nhận rời', () => send('leave'));
 };
 $('choices').onclick = e => {
@@ -242,8 +248,6 @@ $('choices').onclick = e => {
   if (b.id === 'show') return historyView(true);
   if (b.id === 'raise' || b.id === 'ante') return wager(b.id === 'ante');
   if (b.id === 'all') return confirmAction('Tất tay?', 'Bạn sẽ đặt toàn bộ ' + fmt(state.balance) + ' còn lại.', 'Xác nhận tất tay', () => send('all'));
-  if (b.id === 'start' && !state.practice)
-    return confirmAction(state.rematch?'Chơi tiếp?':'Bắt đầu?', 'Mỗi ghế góp ' + fmt(state.ante) + ' khi chia bài.', 'Xác nhận', () => send('start'));
   send(b.id);
 };
 
@@ -319,7 +323,9 @@ async function send(type, fields = {}) {
     const next = await request({ type, ref: before.ref, expected: before.balance, ...fields });
     accept(next);
     if (type === 'leave' && next.leaving) notice('Bạn sẽ rời bàn sau khi kết thúc ván.');
+    if ((type === 'join' || type === 'start') && !next.practice) notice('Bàn tự thu cược mỗi ván. Bấm Rời bàn hoặc Rời sau ván để dừng.');
     if (type === 'bot' || type === 'setup') notice('Đã lưu ghế đối thủ.');
+    if (type === 'ante') notice('Mức cược đầu ván là ' + money(next.ante) + ' ' + next.currency + ' mỗi ghế.');
   } catch (error) {
     if (error.status === 409) notice(error.message);
     else unavailable(error);

@@ -531,6 +531,9 @@ test('Liêng has its own channel, placement, mode and unlimited BOTs without fun
   assert.match($('lg-status').textContent,/Xu/);
   assert.match($('p-lieng').textContent,/tiền cược ảo không giới hạn/);
   assert.match($('p-lieng').textContent,/Chơi tiếp/);
+  assert.match($('p-lieng').textContent,/30 giây mỗi lượt/);
+  assert.match($('p-lieng').textContent,/tự chia lại sau 6 giây/);
+  assert.match($('p-lieng').textContent,/Cược gợi ý khi mở bàn/);
   assert.equal(doc.querySelector('#lg-bank, #lg-amount, #lg-fund'),null);
   assert.match($('lg-note').textContent,/30 giây/);
   await input('lg-channelId','98');

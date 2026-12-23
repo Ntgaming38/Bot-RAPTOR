@@ -18,6 +18,7 @@ function model(s, uid, now = Date.now()) {
   const seat = t.seats.find(p => p.id === uid);
   const mine = !!h && game.current(t)?.id === uid;
   const practice = game.practice(t);
+  const ready = game.readyPlayers(t);
   const history = t.history.map(r => ({
     number: r.number, total: r.total, label: r.label, cancel: r.cancel,
     rows: r.rows.map(p => ({
@@ -29,16 +30,18 @@ function model(s, uid, now = Date.now()) {
   const seats = players.map((p, i) => ({
     name: p.name, self: p.id === uid, bot: p.bot ? Number(p.id.slice(1)) : null,
     active: h?.turn === i, bet: p.bet || 0, fold: !!p.fold,
-    action: h ? p.action : t.ready && !p.bot && !t.ready.includes(p.id) ? 'Chờ xác nhận' : i ? 'Sẵn sàng' : 'Chủ bàn',
-    last: t.ready && t.history.length ? t.history[0].rows.findIndex(row => row.id === p.id) : -1,
+    action: h ? p.action : ready && !p.bot && !ready.includes(p.id) ? 'Chưa sẵn sàng' : i ? 'Sẵn sàng' : 'Chủ bàn',
+    last: game.rematch(t) && t.history.length ? t.history[0].rows.findIndex(row => row.id === p.id) : -1,
   }));
   return {
     now, ref: { revision: t.revision, messageId: t.messageId },
     seq: t.seq, until: game.deadline(t) || 0, playing: !!h, smart: game.smart(t),
-    currency: game.label(s), practice, ante: game.stake(t), minimum: t.config.ante,
+    currency: game.label(s), practice, ante: game.stake(t), minimum: 1,
     balance: practice ? (me?.stack ?? Math.max(100000, game.stake(t))) : game.balance(s, uid),
-    pot: h ? game.sum(players) : 0, seats, history, rematch: !!t.ready,
-    ready: !!t.ready?.includes(uid), owner: game.owner(t) === uid, leaving: !!seat?.leaving,
+    pot: h ? game.sum(players) : 0, seats, history, rematch: game.rematch(t),
+    auto: !!t.nextAt, timerMs: t.nextAt ? game.RESULT_MS : game.TURN_MS,
+    ready: !!ready?.includes(uid), readyCount: ready?.length ?? null,
+    owner: game.owner(t) === uid, leaving: !!seat?.leaving,
     queued: t.queue.some(p => p.id === uid), waiting: t.queue.length,
     turn: mine, due: mine ? game.due(h) : 0, canRaise: mine && game.canRaise(h),
     cards: h && me ? me.cards.map(face) : [], hand: h && me ? score(me.cards).name : '',

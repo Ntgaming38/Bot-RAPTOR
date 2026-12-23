@@ -8,17 +8,18 @@ const html = `<section id="p-lieng" class="card" style="display:none">
 <option value="sticky">Bám cuối kênh</option><option value="pin">Ghim tin nhắn</option><option value="normal">Giữ nguyên vị trí</option></select></div>
 <div><label for="lg-enabled">Trạng thái</label><select id="lg-enabled"><option value="false">Tắt và gỡ bảng</option><option value="true">Bật Liêng</option></select></div>
 <div><label for="lg-mode">Chế độ</label><select id="lg-mode"><option value="wallet">Ví chung với Tài Xỉu</option><option value="practice">Đấu tập · không trừ ví</option></select></div>
-<div><label for="lg-ante">Cược tối thiểu đầu ván</label><input type="number" step="1" min="1" id="lg-ante" value="100" inputmode="numeric"></div>
+<div><label for="lg-ante">Cược gợi ý khi mở bàn</label><input type="number" step="1" min="1" id="lg-ante" value="100" inputmode="numeric"></div>
 <div><label for="lg-difficulty">Độ khó BOT</label><select id="lg-difficulty"><option value="easy">Dễ</option><option value="normal">Thường</option><option value="hard">Khó</option></select></div>
 </div>
 <p class="mut" id="lg-note"></p>
-<p>2–6 ghế · 20 giây mỗi lượt · Không giới hạn cược và tố ngoài số dư · Không thu phí.</p>
+<p>Chủ bàn có thể chọn <strong>Mức cược</strong> từ 1 đến số dư của mình trước mỗi ván, kể cả thấp hơn mức gợi ý của server.</p>
+<p>2–6 ghế · 30 giây mỗi lượt · Không giới hạn cược và tố ngoài số dư · Không thu phí.</p>
 <button type="button" id="lg-save">Lưu cài đặt</button> <a id="lg-jump" target="_blank" rel="noopener" hidden>Mở bàn trên Discord ↗</a>
 <a id="lg-large" target="_blank" rel="noopener" hidden>Mở bàn lớn ↗</a>
 </fieldset>
 <h3>Chơi cùng AI chiến thuật</h3>
 <p class="mut">Mở bàn lớn từ /lieng để chơi trên điện thoại hoặc máy tính. AI mặc định chia thử 360 lần mỗi lượt và chỉ biết bài của chính mình. Chủ bàn có thể chọn BOT thường trước khi chia bài.</p>
-<p class="mut">BOT có tiền cược ảo không giới hạn và không dùng ví quản trị viên. Sau mỗi ván, bấm <strong>Chơi tiếp</strong> để xác nhận cược ván mới. BOT giữ ghế đến khi người chơi cuối cùng rời bàn.</p>
+<p class="mut">BOT có tiền cược ảo không giới hạn và không dùng ví quản trị viên. Bấm <strong>Bắt đầu</strong> một lần, bàn tự chia lại sau 6 giây xem kết quả. Khi chơi một mình với BOT, bấm <strong>Chơi tiếp</strong> để chia ngay. BOT giữ ghế đến khi người cuối cùng rời bàn.</p>
 </section>`;
 
 function mount() {

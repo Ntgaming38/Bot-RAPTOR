@@ -22,6 +22,20 @@ function validate(guild, cfg, s) {
   return channel;
 }
 
+// Bỏ qua người đã rời server hoặc mất quyền xem kênh trước khi thu cược mới.
+async function unavailablePlayers(guild, channel, t) {
+  const excluded = new Set();
+  await Promise.all(t.seats.filter(p => !p.bot).map(async p => {
+    const member = await guild.members.fetch(p.id).catch(e => {
+      if (e.code !== 10007) throw e;
+      return null;
+    });
+    if (!member || member.user.bot || !channel.permissionsFor(member)?.has([P.ViewChannel, P.ReadMessageHistory]))
+      excluded.add(p.id);
+  }));
+  return excluded;
+}
+
 function createService(store = defaultStore, now = Date.now, render = view.board) {
   const locks = new Map(),
     jobs = new Map(),
@@ -135,21 +149,23 @@ function createService(store = defaultStore, now = Date.now, render = view.board
         const t = state.lieng;
         if (!t?.config.enabled) return schedule(guild, t);
         const expired = (game.deadline(t) || Infinity) <= now();
-        if (expired && t.hand) validate(guild, t.config, state);
         if (expired) {
           // Không xử thua nếu bot vừa ngừng hoặc lệnh đang bảo trì.
+          const channel = (t.hand || t.nextAt) && validate(guild, t.config, state);
           const policy = require('../utils/commandPolicy');
-          const settings = t.hand ? await policy.readPolicy(guild.id) : null;
+          const settings = channel ? await policy.readPolicy(guild.id) : null;
           const suspended =
-            t.hand && (!settings || policy.reason(settings, { data: { name: 'lieng' }, group: 'fun' }));
+            channel && (!settings || policy.reason(settings, { data: { name: 'lieng' }, group: 'fun' }));
+          const excluded = t.nextAt && !suspended ? await unavailablePlayers(guild, channel, t) : undefined;
           state = await store.update(guild.id, (s) => {
             if (!s.lieng?.config.enabled) return false;
             if (s.lieng.revision !== t.revision) return false;
             if (s.lieng.hand && (restart || suspended)) return game.finish(s, now(), true);
+            if (s.lieng.nextAt && suspended) return game.pause(s.lieng);
             try {
-              return game.tick(s, now());
+              return game.tick(s, now(), excluded);
             } catch (e) {
-              if (!(e instanceof GameError) || !s.lieng.hand) throw e;
+              if (!(e instanceof GameError) || !t.hand || !s.lieng.hand) throw e;
               game.finish(s, now(), true);
             }
           });
@@ -158,10 +174,12 @@ function createService(store = defaultStore, now = Date.now, render = view.board
           return await replace(guild, state, state.lieng.config, false);
         await publish(guild, state);
       } catch (e) {
-        if (state?.lieng?.hand && (e instanceof GameError || [10003, 50001, 50013].includes(e.code))) {
+        if ((state?.lieng?.hand || state?.lieng?.nextAt) && (e instanceof GameError || [10003, 50001, 50013].includes(e.code))) {
           state = await store
             .update(guild.id, (s) => {
-              if (!s.lieng?.hand || s.lieng.revision !== state.lieng.revision) return false;
+              if (s.lieng?.revision !== state.lieng.revision) return false;
+              if (s.lieng.nextAt) return game.pause(s.lieng);
+              if (!s.lieng.hand) return false;
               game.finish(s, now(), true);
             })
             .catch((err) => {

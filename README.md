@@ -2,7 +2,7 @@
 
 Bot hoàn chỉnh, chạy 24/24, lệnh slash `/`, dễ thêm chức năng mới.
 
-## RAPTOR 1.0.69 · Bàn lớn Liêng L4
+## RAPTOR 1.0.70 · Bàn lớn Liêng L4 chơi liên tục
 
 Trong Discord, gõ `/lieng` hoặc đến kênh Liêng rồi chọn **Mở bàn lớn**. Điện thoại và máy tính dùng chung ván, ghế và số dư với Discord. Chỉ thành viên có quyền xem và đọc lịch sử kênh Liêng mới được mở dữ liệu bàn. Mỗi người chỉ xem được bài trên tay mình. Đóng trang vẫn giữ ghế.
 
@@ -12,9 +12,9 @@ Nút mở bàn dùng chung cấu hình với Tài Xỉu. Đặt `KEEP_ALIVE=true
 
 1. Vào **Dashboard → Liêng**, bật bàn, chọn một kênh văn bản khác kênh Tài Xỉu và lưu. Bàn mặc định tắt. RAPTOR cần quyền xem kênh, đọc lịch sử, gửi tin, nhúng liên kết và đính kèm tệp.
 2. Chọn **Bám cuối kênh** để đưa bảng xuống dưới khi có tin mới, tối đa một lần mỗi 30 giây. **Ghim tin nhắn** cần thêm quyền ghim. **Giữ nguyên vị trí** chỉ sửa tin hiện có. `/lieng` và nút Liêng ở mục Giải trí của `/help` dẫn đến cùng một bàn.
-3. Bấm **Tập với 3 BOT** để thử ngay bằng điểm tập. Để chơi theo chế độ server, bấm **Tham gia**. Chủ bàn có thể đặt **Mức cược** trước khi người khác vào, **Thêm BOT** từng ghế rồi **Bắt đầu**. BOT có tiền cược ảo không giới hạn. Người chơi chỉ cược trong phạm vi số dư của mình.
-4. Bàn có BOT giữ ghế, mức cược và chế độ chơi giữa các ván. Chọn **Chơi tiếp** để xác nhận ván mới. Khi có nhiều người, chỉ chia bài và tính cược khi tất cả đã xác nhận. Đổi người hoặc thêm BOT thì cần xác nhận lại. **Bỏ bài** vẫn giữ ghế. Nhấn **Rời sau ván** khi đang chơi hoặc **Rời bàn** khi đang chờ. BOT rời cùng người cuối cùng. Bàn chỉ có người thật tiếp tục dùng hàng chờ từng ván.
-5. Nhấn **Xem bài** ở mỗi lượt. Sau 20 giây, tự nhường nếu chưa cần theo, nếu có thì bỏ bài. Tố là tổng tiền bỏ thêm, bao gồm tiền theo. Chọn 25%, 50%, 75%, 100% hoặc nhập số nguyên. Không có trần cược riêng ngoài số dư và phạm vi số nguyên an toàn của ví. Không thu phí.
+3. Bấm **Tập với 3 BOT** để thử miễn phí. Để chơi theo chế độ server, bấm **Tham gia**. Người vào đầu tiên là chủ bàn và có thể chọn **Mức cược** từ 1 đến số dư trong ví, kể cả thấp hơn gợi ý của quản trị viên. Nếu đổi cược khi có người khác ngồi cùng, mỗi người đồng ý mức mới một lần trước khi chia. BOT có tiền cược ảo không giới hạn.
+4. Chọn **Thêm BOT** hoặc chờ bạn bè rồi bấm **Bắt đầu** một lần. Sau 6 giây xem kết quả, bàn tự chia ván kế và thu cược theo mức đã chọn. Một mình với BOT có thể bấm **Chơi tiếp** để chia ngay. Người bấm **Chờ ván sau** tự vào ở lần chia kế tiếp. Bàn giữ ghế và thêm một BOT nếu chỉ còn một người thiếu đối thủ. Khi không còn người đủ cược, bàn dừng và BOT rời ghế.
+5. Nhấn **Xem bài** mỗi lượt. Sau 30 giây, bot tự nhường nếu chưa cần theo, nếu có thì bỏ bài. **Bỏ bài và đóng trang đều giữ ghế và tiếp tục tính cược**. Để ngừng chơi, chọn **Rời sau ván** khi đang chơi hoặc **Rời bàn** lúc xem kết quả. Tố là tổng tiền bỏ thêm, bao gồm tiền theo. Chọn 25%, 50%, 75%, 100% hoặc nhập số nguyên. Không có trần cược riêng ngoài số dư và phạm vi số nguyên an toàn của ví. Không thu phí.
 6. Sáp > Liêng > Ảnh > Điểm. A23 thấp nhất và QKA cao nhất trong Liêng. Đồng hạng và giá trị chia đều từng quỹ, phần lẻ theo thứ tự ghế. Khi có người tất tay, chia quỹ phụ theo tiền đã góp và hoàn phần không ai theo. Lịch sử giữ 15 ván gần nhất, không lật bài đã bỏ. Không gửi DM.
 
 ## RAPTOR 1.0.62 · Chuyển Coin giữa người chơi

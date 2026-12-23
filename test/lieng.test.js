@@ -135,21 +135,23 @@ test('unlimited BOT matches a large all-in without touching another wallet or th
   assert.deepEqual(seats(s), []);
   assert.equal(g.stake(t), cfg.ante);
 });
-test('a solo fold keeps the BOT and waits indefinitely for an explicit rematch, including after a reload', async () => {
+test('a solo fold keeps the BOT, shows the result for six seconds and redeals after a reload', async () => {
   const s = fixture([1000]);
   sit(s, 1, 'bot');
   start(s);
   act(s, 1, 'fold');
   const saved = JSON.parse(JSON.stringify(s));
-  assert.equal(g.tick(saved, 86400000), false);
+  assert.equal(g.deadline(saved.lieng), 6002);
+  assert.equal(g.tick(saved, 6001), false);
   assert.equal(saved.users[1].balance, 900);
   assert.deepEqual(seats(saved), ['1', 'b0']);
   const pub = await view.board(saved);
   assert.doesNotMatch(pub.content, /Hết chờ/);
-  assert.match(pub.content, /Chơi tiếp/);
+  assert.match(pub.content, /Tự chia ván mới/);
   assert.ok(pub.components[0].toJSON().components.some((c) => c.label === 'Chơi tiếp' && !c.disabled));
-  assert.throws(() => sit(saved, 2, 'start'), /tham gia/);
-  start(saved);
+  assert.throws(() => sit(saved, 2, 'start'), /chủ bàn/);
+  g.tick(saved, 6002);
+  assert.equal(g.tick(saved, 6002), false);
   assert.equal(saved.users[1].balance, 800);
   assert.equal(saved.lieng.seq, 2);
   assert.deepEqual(saved.lieng.hand.players.map((p) => p.bet), [100, 100]);
@@ -184,10 +186,10 @@ test('five BOTs stay through all-ins, no BOT-only raising loop, practice never d
     }
   }
 });
-test('queued players opt into the rematch, a new host keeps the BOT until the last human leaves', () => {
+test('queued players enter automatically, a new host keeps the BOT until the last human leaves', () => {
   const s = fixture([5000, 5000]);
   sit(s, 1, 'bot');
-  assert.throws(() => sit(s, 1, 'ante', 1000), /người khác/);
+  assert.throws(() => sit(s, 2, 'ante', 1000), /chủ bàn/);
   start(s);
   sit(s, 3, 'join');
   sit(s, 4, 'join');
@@ -197,12 +199,11 @@ test('queued players opt into the rematch, a new host keeps the BOT until the la
   act(s, 2, 'fold');
   assert.deepEqual(seats(s), ['2', '3', 'b0']);
   assert.equal(g.owner(s.lieng), '2');
-  sit(s, 2, 'start');
-  assert.throws(() => sit(s, 2, 'start'), /đã xác nhận/);
+  assert.throws(() => sit(s, 2, 'start'), /tự chia/);
   assert.equal(s.lieng.hand, null);
   assert.equal(s.users[2].balance, 4900);
   assert.equal(s.users[3], undefined);
-  sit(s, 3, 'start');
+  g.tick(s, g.deadline(s.lieng));
   assert.ok(s.lieng.hand);
   assert.equal(s.users[2].balance, 4800);
   assert.equal(s.users[3].balance, 4900);
@@ -212,19 +213,17 @@ test('queued players opt into the rematch, a new host keeps the BOT until the la
   sit(s, 3, 'leave');
   assert.deepEqual(seats(s), []);
 });
-test('a rematch cannot spend more than the human balance or charge anyone who did not confirm', () => {
+test('a broke host leaves at the next deal and other players continue at the same stake', () => {
   const s = fixture([150, 5000]);
   sit(s, 1, 'bot');
   start(s);
   act(s, 1, 'fold');
   act(s, 2, 'fold');
-  assert.throws(() => start(s), /không đủ/);
-  sit(s, 2, 'start');
   assert.equal(s.users[2].balance, 4900);
-  sit(s, 1, 'leave');
-  assert.deepEqual(s.lieng.ready, []);
   assert.equal(s.lieng.hand, null);
-  sit(s, 2, 'start');
+  g.tick(s, g.deadline(s.lieng));
+  assert.deepEqual(seats(s), ['2', 'b0']);
+  assert.equal(s.users[1].balance, 50);
   assert.equal(s.users[2].balance, 4800);
 });
 test('a legacy in-flight BOT settles exactly once and the following hand ignores the stored bank', () => {
@@ -233,7 +232,7 @@ test('a legacy in-flight BOT settles exactly once and the following hand ignores
   start(s);
   s.lieng.bank = 0;
   s.lieng.hand.players[1].stack = 400;
-  g.tick(s, 90000);
+  g.tick(s, 90002);
   assert.equal(g.tick(s, 190000), false);
   assert.equal(s.lieng.bank, 500);
   assert.equal(s.users[1].balance, 1000);
@@ -244,19 +243,32 @@ test('a legacy in-flight BOT settles exactly once and the following hand ignores
   assert.equal(s.lieng.bank, 500);
   assert.equal(s.users[1].balance, 1100);
 });
-test('human-only tables still advance the queue and expire like before', () => {
+test('human-only tables keep playing with the queue until all humans exit', () => {
   const s = fixture([1000, 1000]);
   start(s);
   sit(s, 3, 'join');
   act(s, 1, 'fold');
-  assert.deepEqual(seats(s), ['3']);
-  g.tick(s, 120003);
+  assert.deepEqual(seats(s), ['1', '2', '3']);
+  g.tick(s, 6002);
+  assert.equal(s.lieng.seq, 2);
+  assert.equal(s.users[3].balance, 4900);
+  sit(s, 1, 'leave');
+  sit(s, 2, 'leave');
+  sit(s, 3, 'leave');
+  act(s, 2, 'fold');
+  act(s, 3, 'fold');
   assert.deepEqual(seats(s), []);
+  assert.equal(g.deadline(s.lieng), 0);
+  assert.equal(g.tick(s, 600000), false);
 });
 test('human timeout checks or folds, prolonged interruption refunds all players exactly once', () => {
   const s = fixture([1000, 2000]);
   start(s);
-  g.tick(s, 20001);
+  assert.equal(g.deadline(s.lieng), 30001);
+  assert.equal(g.tick(s, 20001), false);
+  assert.equal(g.tick(s, 30000), false);
+  assert.equal(g.current(s.lieng).id, '1');
+  g.tick(s, 30001);
   assert.equal(g.current(s.lieng).id, '2');
   act(s, 2, 'raise', 400);
   g.tick(s, s.lieng.hand.until);
@@ -265,7 +277,7 @@ test('human timeout checks or folds, prolonged interruption refunds all players 
   const x = fixture([1000]);
   g.lobby(x, person(1), { type: 'bot' }, 0);
   start(x);
-  g.tick(x, 90000);
+  g.tick(x, 90002);
   assert.equal(g.tick(x, 91000), false);
   assert.deepEqual(seats(x), ['1', 'b0']);
   assert.equal(x.users[1].balance, 1000);
@@ -309,7 +321,7 @@ function channelFixture(test) {
   test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
   const db = createStore(tmp, { isMongo: () => false }),
     messages = new Map();
-  const guild = { id: '11', client: { user: { id: 'bot' } }, members: { me: {} }, channels: { cache: new Map() } };
+  const guild = { id: '11', client: { user: { id: 'bot' } }, members: { me: {}, fetch: async id => ({id, user: person(id)}) }, channels: { cache: new Map() } };
   let seq = 0;
   const ch = {
     id: '99',
@@ -391,7 +403,7 @@ test('stale click, wrong channel, queued writes, restart recovery and move durin
   assert.equal(x.lieng.history[0].cancel, true);
 });
 
-test('two simultaneous rematch confirmations deal once, reject repeats, and preserve seats after restart', async (t) => {
+test('simultaneous timers deal only once, reject old buttons and refund after a long interruption', async (t) => {
   const { db, guild, service, render } = channelFixture(t);
   await service.configure(guild, cfg);
   const run = (id, type, rev) => service.perform(guild, '99', person(id), { type }, rev, '1');
@@ -402,9 +414,12 @@ test('two simultaneous rematch confirmations deal once, reject repeats, and pres
   await run(1, 'fold', 5);
   const before = await run(2, 'fold', 6);
   const rev = before.lieng.revision;
-  const [one, both] = await Promise.all([run(1, 'start', rev), run(2, 'start', rev)]);
-  assert.equal(one.lieng.hand, null);
-  assert.equal(one.users[1].balance, 4900);
+  assert.equal(before.lieng.hand, null);
+  assert.equal(before.users[1].balance, 4900);
+  t.mock.method(require('../src/utils/commandPolicy'), 'readPolicy', async () => ({}));
+  const timer = createService(db, () => before.lieng.nextAt, render);
+  await Promise.all([timer.sync(guild), timer.sync(guild)]);
+  const both = await db.read('11');
   assert.equal(both.lieng.seq, 2);
   assert.equal(both.users[1].balance, 4800);
   assert.equal(both.users[2].balance, 4800);
@@ -749,7 +764,7 @@ test('mobile web controls select seats, hide the hand and show the same AI remat
       const body = JSON.parse(opts.body);
       payloads.push(body);
       assert.equal(body.ref.revision, s.lieng.revision);
-      if (body.type === 'fold') act(s, 1, 'fold');
+      if (body.type === 'fold') g.act(s, '1', body, Date.now());
       else g.lobby(s, person(1), body, Date.now());
     }
     return Response.json({ ...model(s, '1'), guild: 'Example', channel: 'table' });
@@ -765,15 +780,277 @@ test('mobile web controls select seats, hide the hand and show the same AI remat
   assert.equal(payloads[0].smart, true);
   assert.equal(el('players').querySelectorAll('.seat').length, 1);
   el('start').click();
-  el('confirm').click();
+  assert.equal(el('dialog').open, false);
   await flush();
+  assert.equal(el('seconds').textContent, '30');
   assert.equal(el('hand').querySelectorAll('.card').length, 3);
   el('eye').click();
   assert.equal(el('hand').querySelectorAll('.card').length, 0);
   el('fold').click();
   await flush();
+  assert.match(el('status').textContent, /Tự chia/);
+  assert.equal(el('seconds').textContent, '6');
   assert.match(el('start').textContent, /Chơi tiếp/);
   assert.match(el('players').textContent, /Luna/);
   assert.equal(el('players').querySelectorAll('.card').length, 0);
-  assert.deepEqual(payloads.map(p=>p.type), ['setup','start','fold']);
+  el('ante').click();
+  assert.equal(el('value').min, '1');
+  el('value').value = '25';
+  el('value').dispatchEvent(new window.Event('input'));
+  assert.equal(el('confirm').disabled, false);
+  el('confirm').click();
+  await flush();
+  assert.match(el('start').textContent, /25 Xu/);
+  el('start').click();
+  assert.equal(el('dialog').open, false);
+  await flush();
+  assert.deepEqual(payloads.map(p=>p.type), ['setup','start','fold','ante','start']);
+  assert.equal(s.lieng.seq, 2);
+  assert.deepEqual(s.lieng.hand.players.map(p => p.bet), [25,25]);
+  assert.equal(s.users[1].balance, 4875);
+});
+
+test('a table host can select a positive stake below the server suggestion even on a small balance', () => {
+  const s = fixture();
+  s.lieng.config.ante = 1000000;
+  s.users[1] = { balance: 50 };
+  s.users[2] = { balance: 60 };
+  sit(s, 1, 'join');
+  assert.equal(g.owner(s.lieng), '1');
+  for (const n of [0, -1, 1.5, '12', NaN, Infinity, 51]) {
+    assert.throws(() => sit(s, 1, 'ante', n), /Mức cược/);
+  }
+  assert.throws(() => sit(s, 2, 'join'), /không đủ/);
+  sit(s, 1, 'ante', 1);
+  assert.equal(g.stake(s.lieng), 1);
+  assert.equal(s.lieng.config.ante, 1000000);
+  sit(s, 2, 'join');
+  start(s);
+  assert.deepEqual(s.lieng.hand.players.map(p => p.bet), [1, 1]);
+  assert.equal(s.users[1].balance, 49);
+  assert.throws(() => sit(s, 1, 'ante', 20), /chủ bàn/);
+  g.finish(s, 5, true);
+  assert.equal(g.stake(s.lieng), 1000000);
+});
+
+test('changing a stake with seated guests never reuses their old decision or debits them early', async () => {
+  const { model } = require('../src/dashboard/liengTable');
+  const s = fixture([1000, 1000]);
+  sit(s, 1, 'bot');
+  sit(s, 1, 'ante', 25);
+  assert.equal(model(s, '2').rematch, false);
+  assert.equal(model(s, '2').readyCount, 0);
+  const board = await view.board(s);
+  assert.match(board.content, /Đã đổi mức cược/);
+  assert.match(board.content, /Bắt đầu/);
+  sit(s, 2, 'start');
+  assert.equal(model(s, '2').ready, true);
+  assert.equal(total(s), 2000);
+  sit(s, 1, 'ante', 200);
+  assert.equal(model(s, '2').ready, false);
+  start(s);
+  assert.equal(s.lieng.hand, null);
+  assert.equal(total(s), 2000);
+  sit(s, 2, 'start');
+  assert.deepEqual(s.lieng.hand.players.map(p => p.bet), [200, 200, 200]);
+  assert.equal(s.lieng.firstReady, undefined);
+  g.finish(s, 10, true);
+  assert.equal(model(s, '2').rematch, true);
+  sit(s, 2, 'start');
+  sit(s, 1, 'ante', 200);
+  assert.equal(model(s, '2').ready, true);
+  sit(s, 1, 'ante', 90);
+  assert.equal(model(s, '2').ready, false);
+  start(s);
+  assert.equal(total(s), 2000);
+  sit(s, 2, 'start');
+  assert.equal(s.lieng.seq, 2);
+  assert.equal(total(s), 1820);
+  assert.equal(g.stake(s.lieng), 90);
+});
+
+test('Discord allows a non-admin host to set the opening stake and rejects outdated submissions', async t => {
+  const { db, guild, service } = channelFixture(t);
+  const handle = require('../src/lieng/interactions').handle;
+  const local = require('../src/lieng/service').service;
+  t.mock.method(local, 'perform', service.perform);
+  t.mock.method(store, 'read', db.read);
+  await service.configure(guild, { ...cfg, ante: 10000 });
+  const run = (uid, customId, amount) => handle({
+    guildId: guild.id, channelId: '99', guild, customId, message: {id: '1'},
+    user: { ...person(uid), displayAvatarURL: () => '' },
+    member: {displayName: 'P' + uid, permissions: {has: () => false}},
+    fields: {getTextInputValue: () => amount},
+    async deferReply() { this.deferred = true; },
+    editReply: o => o, reply: o => o, showModal: m => m.toJSON(),
+  });
+  await run(1, 'lg:join:1');
+  const form = await run(1, 'lg:ante:2');
+  assert.equal(form.custom_id, 'lg:set:2');
+  assert.match((await run(2, 'lg:ante:2')).content, /chủ bàn/);
+  await run(1, form.custom_id, '25');
+  assert.equal(g.stake((await db.read('11')).lieng), 25);
+  assert.match((await run(1, form.custom_id, '3000')).content, /thay đổi/);
+  await run(1, 'lg:bot:3');
+  await run(1, 'lg:start:4');
+  await run(1, 'lg:fold:5');
+  const before = await db.read('11');
+  assert.equal(before.users[1].balance, 4975);
+  const key = 'lg:start:' + before.lieng.revision;
+  await Promise.all([run(1, key), run(1, key)]);
+  const after = await db.read('11');
+  assert.equal(after.lieng.seq, 2);
+  assert.equal(after.users[1].balance, 4950);
+  assert.deepEqual(seats(after), ['1','b0']);
+  await service.perform(guild, '99', person('b0'), {type:'fold'}, after.lieng.revision, '1');
+});
+
+test('last player gets a BOT at deal time, and stopping during results cancels the next debit', () => {
+  const s = fixture([5000, 5000]);
+  start(s);
+  sit(s, 1, 'leave');
+  act(s, 1, 'fold');
+  assert.deepEqual(seats(s), ['2']);
+  const before = total(s);
+  g.tick(s, g.deadline(s.lieng));
+  assert.deepEqual(seats(s), ['2', 'b0']);
+  assert.equal(total(s), before - 100);
+  act(s, 'b0', 'fold');
+  const when = g.deadline(s.lieng), end = total(s);
+  sit(s, 2, 'leave');
+  assert.equal(g.tick(s, when), false);
+  assert.equal(total(s), end);
+  assert.deepEqual(seats(s), []);
+  assert.equal(s.lieng.seq, 2);
+});
+
+test('auto play stops when the last wallet cannot cover the ante, even after a transfer', () => {
+  const s = fixture([1000]);
+  sit(s, 1, 'bot');
+  start(s);
+  act(s, 1, 'fold');
+  s.users[1].balance = 99;
+  g.tick(s, 6002);
+  assert.equal(g.deadline(s.lieng), 0);
+  assert.deepEqual(seats(s), []);
+  assert.equal(s.users[1].balance, 99);
+  assert.equal(s.lieng.seq, 1);
+  assert.equal(s.lieng.history.length, 1);
+});
+
+test('a change of stake cancels the automatic timer for guests until the new stake is accepted', async () => {
+  const { model } = require('../src/dashboard/liengTable');
+  const s = fixture([5000, 5000]);
+  start(s);
+  act(s, 1, 'fold');
+  const old = model(s, '1', 2);
+  assert.equal(old.auto, true);
+  assert.equal(old.timerMs, 6000);
+  const buttons = (await view.board(s)).components[0].toJSON().components;
+  assert.ok(!buttons.some(b => b.label === 'Chơi tiếp'));
+  assert.ok(buttons.some(b => b.label === 'Rời bàn'));
+  sit(s, 1, 'ante', 5);
+  assert.equal(model(s, '2').auto, false);
+  assert.equal(g.tick(s, old.until), false);
+  sit(s, 1, 'start');
+  assert.equal(total(s), 10000);
+  sit(s, 2, 'start');
+  assert.equal(total(s), 9990);
+  act(s, 2, 'fold');
+  g.tick(s, g.deadline(s.lieng));
+  assert.equal(total(s), 9990);
+  assert.equal(s.lieng.seq, 3);
+  assert.equal(g.stake(s.lieng), 5);
+});
+
+test('play continues across many hands without another click, timer drift or practice wallet writes', () => {
+  const s = fixture();
+  sit(s, 1, 'train');
+  for (let n = 1; n <= 35; n++) {
+    const h = s.lieng.hand;
+    assert.equal(s.lieng.seq, n);
+    assert.equal(h.players.length, 4);
+    if (g.current(s.lieng).bot) assert.ok(h.until - h.started <= 3000);
+    else assert.equal(h.until - h.started, 30000);
+    g.finish(s, h.started + 1000, false);
+    assert.equal(g.deadline(s.lieng), h.started + 7000);
+    g.tick(s, g.deadline(s.lieng));
+  }
+  assert.equal(s.lieng.history.length, 15);
+  assert.deepEqual(s.users, {});
+  assert.deepEqual(seats(s), ['1', 'b0', 'b1', 'b2']);
+});
+
+test('legacy hands and long outages never start unattended wallet charges', () => {
+  for (const legacy of [true, false]) {
+    const s = fixture([1000]);
+    sit(s, 1, 'bot');
+    start(s);
+    if (legacy) delete s.lieng.hand.continuous;
+    act(s, 1, 'fold');
+    if (!legacy) g.tick(s, 66003);
+    assert.equal(g.deadline(s.lieng), 0);
+    assert.deepEqual(s.lieng.ready, []);
+    assert.equal(s.users[1].balance, 900);
+    assert.equal(s.lieng.seq, 1);
+  }
+});
+
+test('auto deal rechecks membership, policy, channel and safe amounts before debiting', async t => {
+  let settings;
+  t.mock.method(require('../src/utils/commandPolicy'), 'readPolicy', async () => settings);
+  for (const reason of ['left', 'permission', 'disabled', 'channel', 'precision']) {
+    const { db, guild, ch, render } = channelFixture(t);
+    const service = createService(db, () => 6002, render);
+    settings = reason === 'disabled' ? {disabledCommands: ['lieng']} : {};
+    if (reason === 'left') guild.members.fetch = async () => { throw Object.assign(new Error('unknown'), {code: 10007}); };
+    if (reason === 'channel' || reason === 'permission')
+      ch.permissionsFor = member => ({has: () => reason !== 'channel' && member === guild.members.me});
+    const value = reason === 'precision' ? Number.MAX_SAFE_INTEGER : 900;
+    await db.update('11', s => {
+      Object.assign(s, fixture([1000]));
+      s.lieng.messageId = '1';
+      sit(s, 1, 'bot');
+      start(s);
+      act(s, 1, 'fold');
+      s.users[1].balance = value;
+    });
+    if (reason === 'channel' || reason === 'precision') await assert.rejects(service.sync(guild), /Bot cần quyền|độ chính xác/);
+    else await service.sync(guild);
+    const saved = await db.read('11');
+    assert.equal(saved.lieng.seq, 1);
+    assert.equal(saved.lieng.hand, null);
+    assert.equal(g.deadline(saved.lieng), 0);
+    assert.equal(saved.users[1].balance, value);
+    if (reason === 'left' || reason === 'permission') assert.deepEqual(seats(saved), []);
+  }
+});
+
+test('quick play and automatic deal racing at the deadline debit just once in either order', async t => {
+  t.mock.method(require('../src/utils/commandPolicy'), 'readPolicy', async () => ({}));
+  for (const manualFirst of [true, false]) {
+    const { db, guild, render } = channelFixture(t);
+    let at = 6001;
+    const service = createService(db, () => at, render);
+    const table = await service.configure(guild, cfg);
+    const before = await db.update(guild.id, s => {
+      Object.assign(s, fixture([1000]));
+      s.lieng.messageId = table.lieng.messageId;
+      sit(s, 1, 'bot');
+      start(s);
+      act(s, 1, 'fold');
+    });
+    const quick = () => service.perform(guild, '99', person(1), {type: 'start'}, before.lieng.revision, '1');
+    if (manualFirst) await quick();
+    at = 6002;
+    await service.sync(guild);
+    if (!manualFirst) await assert.rejects(quick(), /thay đổi/);
+    const after = await db.read(guild.id);
+    assert.equal(after.lieng.seq, 2);
+    assert.equal(after.users[1].balance, 800);
+    assert.equal(after.lieng.history.length, 1);
+    await service.perform(guild, '99', person(1), {type:'leave'}, after.lieng.revision, '1');
+    await service.perform(guild, '99', person('b0'), {type:'fold'}, after.lieng.revision, '1');
+    assert.equal(g.deadline((await db.read(guild.id)).lieng), 0);
+  }
 });

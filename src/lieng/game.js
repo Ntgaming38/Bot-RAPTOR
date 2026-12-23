@@ -1,6 +1,8 @@
 const { randomInt } = require('node:crypto');
 const { check, startingBalance, wallet, periods } = require('../casino/game');
 const { deal, face, score, split, bots, decide, strategy } = require('./cards');
+const TURN_MS = 30000;
+const RESULT_MS = 6000;
 
 const defaults = {
   enabled: false,
@@ -26,6 +28,11 @@ const current = (t) => t.hand?.players[t.hand.turn];
 const practice = (t) => t.training || t.config.mode === 'practice';
 const label = (s) => (practice(s.lieng) ? 'điểm tập' : s.config.currency);
 const stake = (t) => t.ante ?? t.config.ante;
+// Chỉ hỏi lại khi đổi cược với khách đang ngồi, bàn cũ hoặc ván bị gián đoạn.
+const readyPlayers = (t) => t.ready ?? t.firstReady;
+const rematch = (t) => !!(t.nextAt || t.ready);
+const solo = (t) => t.seats.filter(p => !p.bot).length === 1;
+const botSeat = (i) => ({ id: 'b' + i, name: bots[i], bot: true });
 const balance = (s, id) => s.users[id]?.balance ?? startingBalance;
 // Chỉ tính vô hạn khi so mức cược. Không ghi Infinity vào dữ liệu bàn.
 // Ghế BOT đang chơi từ 1.0.65 vẫn dùng hết ván với số tiền đã đặt trước.
@@ -33,7 +40,7 @@ const chips = (s, p) => (p.bot ? (p.stack ?? Infinity) : practice(s.lieng) ? p.s
 const hasBots = (t) => t.seats.some((p) => p.bot);
 // Ván đã chia ở bản cũ giữ thuật toán cũ đến khi quyết toán.
 const smart = (t) => t.hand ? t.hand.smart === true : t.smart !== false;
-const deadline = (t) => (t.hand ? t.hand.until : hasBots(t) ? 0 : t.expires);
+const deadline = (t) => t.hand?.until ?? t.nextAt ?? (hasBots(t) ? 0 : t.expires);
 const due = (h) => Math.max(...h.players.map((p) => p.bet)) - h.players[h.turn].bet;
 const live = (p) => !p.fold && !p.all;
 const canRaise = (h) => h.players.filter(live).length > 1;
@@ -62,6 +69,8 @@ function resetTable(t) {
   delete t.ante;
   delete t.training;
   delete t.ready;
+  delete t.firstReady;
+  delete t.nextAt;
   delete t.smart;
   t.expires = 0;
   t.revision++;
@@ -72,14 +81,22 @@ function promote(t) {
   t.seats.splice(firstBot < 0 ? t.seats.length : firstBot, 0, ...t.queue.splice(0, 6 - t.seats.length));
 }
 
-function afterHand(t, now) {
+function pause(t) {
+  delete t.nextAt;
+  t.ready = [];
+  t.expires = 0;
+  t.revision++;
+}
+
+function afterHand(t, now, auto) {
   t.hand = null;
   t.seats = t.seats.filter((p) => !p.leaving);
-  if (hasBots(t)) promote(t);
-  if (hasBots(t) && t.seats.some((p) => !p.bot)) {
-    // Chỉ giữ ghế, không mang bài hay lệnh cược sang ván sau.
-    t.ready = [];
-    t.expires = 0;
+  if (auto || hasBots(t)) {
+    promote(t);
+    if (!t.seats.some(p => !p.bot)) return resetTable(t);
+    if (!auto) return pause(t);
+    // Lưu mốc chia cùng kết quả, chưa thu tiền ván tiếp theo.
+    t.nextAt = now + RESULT_MS;
     t.revision++;
   } else {
     const waiting = t.queue;
@@ -98,20 +115,22 @@ function lobby(s, user, action, now) {
   if (action.type === 'train') {
     check(!t.hand && (!t.seats.length || (t.seats.length === 1 && owner(t) === id)), 'Bàn đã có người chơi.');
     t.training = true;
-    t.ante = 100;
+    t.ante ??= 100;
     t.seats = [
       { id, name: user.name, avatar: user.avatar },
-      ...bots.slice(0, 3).map((name, i) => ({ id: 'b' + i, name, bot: true })),
+      ...[0, 1, 2].map(botSeat),
     ];
     return start(s, now);
   }
   if (action.type === 'join') {
     check(!queued && !seat, 'Bạn đã có ghế.');
     check(t.seats.length + t.queue.length < 6, 'Bàn đã đủ 6 ghế.');
-    const newTable = t.hand && !hasBots(t);
+    const newTable = t.hand && !t.hand.continuous && !hasBots(t);
+    // Chủ bàn có thể chọn mức thấp hơn gợi ý của server trước khi chia.
+    const first = !t.seats.length || (newTable && !t.queue.length);
     check(
       (newTable ? t.config.mode === 'practice' : practice(t)) ||
-        balance(s, id) >= (newTable ? t.config.ante : stake(t)),
+        balance(s, id) >= (first ? 1 : newTable ? t.config.ante : stake(t)),
       'Ví không đủ tiền cược đầu ván.',
     );
     t.queue.push({ id, name: user.name, avatar: user.avatar });
@@ -123,31 +142,33 @@ function lobby(s, user, action, now) {
     }
     check(seat && !seat.bot, 'Bạn chưa tham gia bàn.');
     if (t.hand) {
-      check(hasBots(t), 'Hãy chọn Bỏ bài khi đến lượt. Bàn này tự kết thúc sau ván.');
       seat.leaving = true;
       return;
     }
     t.seats = t.seats.filter((p) => p.id !== id);
-    if (!t.seats.some((p) => !p.bot)) return afterHand(t, now);
+    if (!t.seats.some((p) => !p.bot)) return resetTable(t);
     promote(t);
-  } else if (action.type === 'start' && t.ready) {
-    check(!t.hand && seat && !seat.bot, 'Hãy tham gia bàn trước khi chơi tiếp.');
-    check(!t.ready.includes(id), 'Bạn đã xác nhận chơi tiếp.');
+  } else if (action.type === 'start' && readyPlayers(t)) {
+    const ready = readyPlayers(t);
+    check(!t.hand && seat && !seat.bot, 'Hãy tham gia bàn trước khi chia bài.');
+    check(!ready.includes(id), 'Bạn đã xác nhận mức cược này.');
     check(practice(t) || balance(s, id) >= stake(t), 'Ví không đủ tiền cược đầu ván.');
-    if (t.seats.every((p) => p.bot || p.id === id || t.ready.includes(p.id))) return start(s, now);
+    if (t.seats.every((p) => p.bot || p.id === id || ready.includes(p.id))) return start(s, now);
     // Giữ phiên bản nút cho những người xác nhận cùng lúc. Chia bài sẽ đổi phiên bản.
-    t.ready.push(id);
+    ready.push(id);
     return;
   } else {
     check(!t.hand && owner(t) === id, 'Chỉ chủ bàn đang chờ mới có thể thao tác. Nhấn Tham gia trước.');
     if (action.type === 'ante') {
-      check(t.seats.filter((p) => !p.bot).length === 1, 'Chỉ đổi mức cược trước khi người khác tham gia.');
-      check(
-        positive(action.amount) &&
-          action.amount >= t.config.ante &&
-          (practice(t) || action.amount <= balance(s, id)),
-        'Nhập mức cược từ mức tối thiểu đến số dư của bạn.',
-      );
+      check(positive(action.amount), 'Mức cược phải là số nguyên từ 1 trở lên.');
+      check(practice(t) || action.amount <= balance(s, id), 'Mức cược vượt quá số dư của bạn.');
+      check(positive(action.amount * Math.max(2, t.seats.length)), 'Tổng cược vượt độ chính xác lưu trữ.');
+      if (action.amount === stake(t)) return;
+      // Khách đang ngồi mới chỉ đồng ý với mức cũ. Không trừ ví khi đổi cược.
+      if (t.nextAt) {
+        if (solo(t)) t.nextAt = now + RESULT_MS;
+        else pause(t);
+      } else if (!t.ready && !solo(t)) t.firstReady = [];
       t.ante = action.amount;
     } else if (action.type === 'bot' || action.type === 'setup') {
       const count = t.seats.filter((p) => p.bot).length;
@@ -158,14 +179,20 @@ function lobby(s, user, action, now) {
         check(typeof action.smart === 'boolean', 'Chọn kiểu đối thủ.');
         t.smart = action.smart;
       }
-      for (let i = count; i < target; i++) t.seats.push({ id: 'b' + i, name: bots[i], bot: true });
-    } else if (action.type === 'start') return start(s, now);
-    else check(false, 'Thao tác không hợp lệ.');
+      for (let i = count; i < target; i++) t.seats.push(botSeat(i));
+    } else if (action.type === 'start') {
+      check(!t.nextAt || solo(t), 'Bàn sẽ tự chia sau khi hiển thị kết quả.');
+      return start(s, now);
+    } else check(false, 'Thao tác không hợp lệ.');
   }
   if (!t.hand) {
     t.revision++;
     if (t.ready) t.ready = [];
-    t.expires = hasBots(t) ? 0 : now + 120000;
+    if (t.firstReady) {
+      if (t.seats.some(p => !p.bot && p.id !== owner(t))) t.firstReady = [];
+      else delete t.firstReady;
+    }
+    t.expires = hasBots(t) || t.nextAt ? 0 : now + 120000;
   }
 }
 
@@ -194,8 +221,10 @@ function start(s, now) {
   });
   for (const p of players) pay(s, p, ante, now);
   delete t.ready;
+  delete t.firstReady;
+  delete t.nextAt;
   t.expires = 0;
-  t.hand = { players, turn: (t.seq % n) - 1, raises: 0, started: now, smart: smart(t) };
+  t.hand = { players, turn: (t.seq % n) - 1, raises: 0, started: now, smart: smart(t), continuous: true };
   t.seq++;
   next(s, now);
 }
@@ -215,7 +244,7 @@ function next(s, now) {
         p = players[i];
       if (!live(p) || (p.bet === high && (p.acted || !many))) continue;
       h.turn = i;
-      h.until = now + (p.bot ? randomInt(1000, 3001) : 20000);
+      h.until = now + (p.bot ? randomInt(1000, 3001) : TURN_MS);
       return;
     }
   }
@@ -254,10 +283,18 @@ function act(s, id, action, now) {
   next(s, now);
 }
 
-function tick(s, now) {
+function tick(s, now, excluded = new Set()) {
   const t = s.lieng;
   if (!t.hand) {
     if (!deadline(t) || now < deadline(t)) return false;
+    if (t.nextAt) {
+      if (now - t.nextAt > 60000) return pause(t);
+      t.seats = t.seats.filter(p => p.bot ||
+        (!excluded.has(p.id) && (practice(t) || balance(s, p.id) >= stake(t))));
+      if (!t.seats.some(p => !p.bot)) return resetTable(t);
+      if (t.seats.length === 1) t.seats.push(botSeat(0));
+      return start(s, now);
+    }
     resetTable(t);
     return;
   }
@@ -307,7 +344,7 @@ function finish(s, now, cancel) {
   });
   t.history.unshift({ number: t.seq, at: now, label: label(s), total: sum(players), rows, pots, cancel });
   t.history.length = Math.min(15, t.history.length);
-  afterHand(t, now);
+  afterHand(t, now, !cancel && t.hand.continuous === true);
 }
 
 // Bảo đảm luôn có thể trả cả quỹ và khoản Tài Xỉu chờ quyết toán.
@@ -335,6 +372,10 @@ function checkFunds(s) {
 }
 
 module.exports = {
+  TURN_MS,
+  RESULT_MS,
+  rematch,
+  pause,
   config,
   defaults,
   fresh,
@@ -351,6 +392,7 @@ module.exports = {
   current,
   owner,
   stake,
+  readyPlayers,
   practice,
   label,
   chips,

@@ -20,13 +20,14 @@ function modal(i, t, ante) {
     .setRequired(true)
     .setMaxLength(16)
     .setPlaceholder('Nhập số nguyên, ví dụ 5000000');
+  if (ante) field.setValue(String(game.stake(t)));
   return i.showModal(
     new ModalBuilder()
       .setCustomId('lg:' + (ante ? 'set' : 'bet') + ':' + t.revision)
       .setTitle(ante ? 'Cược đầu ván' : 'Tố thêm')
       .addLabelComponents(
         new LabelBuilder()
-          .setLabel(ante ? 'Mức cược mỗi người' : 'Tổng tiền bỏ thêm, gồm phần theo')
+          .setLabel(ante ? 'Mức cược mỗi người (từ 1)' : 'Tổng tiền bỏ thêm, gồm phần theo')
           .setTextInputComponent(field),
       ),
   );
@@ -72,7 +73,7 @@ async function handle(i, open = false) {
     if (key === 'ante' || key === 'custom') {
       check(
         key === 'ante' ? !t.hand && game.owner(t) === i.user.id : game.current(t)?.id === i.user.id,
-        key === 'ante' ? 'Chủ bàn cần Tham gia trước.' : 'Chưa đến lượt bạn.',
+        key === 'ante' ? 'Chỉ chủ bàn được đổi mức cược trước khi chia bài.' : 'Chưa đến lượt bạn.',
       );
       return await modal(i, t, key === 'ante');
     }
@@ -117,7 +118,9 @@ async function handle(i, open = false) {
     const msg =
       {
         train: 'Đấu tập với 3 BOT, không trừ ví. Nhấn Xem bài để chơi.',
-        join: t.hand ? 'Đã xếp hàng cho ván sau.' : t.ready ? 'Đã vào bàn. Nhấn Chơi tiếp khi sẵn sàng.' : 'Đã vào bàn. Chủ bàn có thể thêm BOT.',
+        join: t.hand || t.nextAt ? 'Bạn sẽ tham gia từ ván sau. Bàn tự chia và thu cược mỗi ván đến khi bạn rời bàn hoặc không đủ cược.' : t.ready ? 'Đã vào bàn. Nhấn Chơi tiếp khi sẵn sàng.' :
+          game.owner(after) === user.id ? 'Bạn là chủ bàn. Nhấn Mức cược để chọn số tiền đầu ván hoặc Thêm BOT để chơi một mình.' :
+          after.firstReady ? 'Đã vào bàn. Nhấn Bắt đầu khi sẵn sàng.' : 'Đã vào bàn. Đang chờ chủ bàn chia bài.',
         leave: t.queue.some((p) => p.id === user.id)
           ? 'Đã rời hàng chờ.'
           : t.hand ? 'Bạn sẽ rời bàn sau khi tính kết quả ván này.' : 'Đã rời bàn.',
@@ -125,7 +128,7 @@ async function handle(i, open = false) {
         setup: game.smart(after) ? 'Đã bật AI chiến thuật.' : 'Đã chọn BOT thường.',
         ante: 'Đã đổi cược đầu ván thành ' + coins(game.stake(after), game.label(state)) + '.',
         start: after.hand
-          ? 'Đã chia bài. Nhấn Xem bài trên bàn để chơi.'
+          ? 'Đã chia bài. Bạn có 30 giây mỗi lượt. Bàn tự chia tiếp sau 6 giây xem kết quả. Chọn Rời sau ván để dừng.'
           : after.seq === t.seq ? 'Bạn đã sẵn sàng. Đang chờ người chơi khác xác nhận.' : 'Đã so bài và thanh toán. Xem kết quả trên bàn.',
       }[action.type] || 'Đã ghi nhận lượt của bạn.';
     return i.editReply({ content: msg + ' [Về bàn](' + url(i.guildId, after) + ')' });

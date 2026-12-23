@@ -87,7 +87,8 @@ async function board(s) {
   const sprite = await portraits;
   const photos = await Promise.all(players.map(p => avatar(p.avatar)));
   c.drawImage(await background, 0, 0, 1200, 740);
-  const last = t.ready && t.history[0];
+  const last = game.rematch(t) && t.history[0];
+  const ready = game.readyPlayers(t);
   const ai = game.smart(t);
   const label = h ? 'TỔNG CƯỢC' : last ? last.cancel ? 'ĐÃ HOÀN CƯỢC' : 'TỔNG CƯỢC CUỐI VÁN' : 'CƯỢC ĐẦU VÁN';
   if (!players.length) {
@@ -135,8 +136,8 @@ async function board(s) {
       box(c, x - 158, y + 4, 316, 98, active ? '#07362c' : '#1c1017fa', accent, 22);
       const tag = p.bot ? ai ? 'AI · ' : 'BOT · ' : '';
       text(c, tag + p.name, x, y + 32, 32, 283);
-      const waiting = t.ready && !p.bot && !t.ready.includes(p.id);
-      const status = waiting ? 'Chờ xác nhận' : i || t.ready ? 'Sẵn sàng' : 'Chủ bàn';
+      const waiting = ready && !p.bot && !ready.includes(p.id);
+      const status = waiting ? 'Chưa sẵn sàng' : i || ready ? 'Sẵn sàng' : 'Chủ bàn';
       const line = h ? (active ? 'Đến lượt' : p.action) + ' · ' + p.bet.toLocaleString('vi-VN') :
         prev ? (prev.fold ? 'Bỏ bài' : prev.hand || 'Thắng') + ' · ' + (prev.award > prev.bet ? '+' : '') +
           (prev.award - prev.bet).toLocaleString('vi-VN') : status;
