@@ -2,12 +2,12 @@
 
 Bot hoàn chỉnh, chạy 24/24, lệnh slash `/`, dễ thêm chức năng mới.
 
-## RAPTOR 1.0.65 · Liêng RAPTOR VIP
+## RAPTOR 1.0.66 · Liêng RAPTOR VIP
 
 1. Vào **Dashboard → Liêng**, bật bàn, chọn một kênh văn bản khác kênh Tài Xỉu và lưu. Bàn mặc định tắt. RAPTOR cần quyền xem kênh, đọc lịch sử, gửi tin, nhúng liên kết và đính kèm tệp.
 2. Chọn **Bám cuối kênh** để đưa bảng xuống dưới khi có tin mới, tối đa một lần mỗi 30 giây. **Ghim tin nhắn** cần thêm quyền ghim. **Giữ nguyên vị trí** chỉ sửa tin hiện có. `/lieng` và nút Liêng ở mục Giải trí của `/help` dẫn đến cùng một bàn.
-3. Bấm **Tập với 3 BOT** để chơi thử ngay, không cần quỹ và không trừ ví. Để chơi theo chế độ server, bấm **Tham gia**. Chủ bàn có thể đặt **Mức cược** trước khi người khác vào, **Thêm BOT** từng ghế rồi **Bắt đầu**. Mỗi lần tham gia chỉ áp dụng cho một ván.
-4. Trong chế độ ví chung, chủ server hoặc Administrator có thể chuyển tiền ảo từ ví cá nhân vào **Quỹ BOT** trên Dashboard. Quỹ khởi điểm bằng 0, dùng chung cho các BOT và nhận lại số dư cùng tiền thắng của BOT sau ván. Đấu tập dùng điểm riêng.
+3. Bấm **Tập với 3 BOT** để thử ngay bằng điểm tập. Để chơi theo chế độ server, bấm **Tham gia**. Chủ bàn có thể đặt **Mức cược** trước khi người khác vào, **Thêm BOT** từng ghế rồi **Bắt đầu**. BOT có tiền cược ảo không giới hạn. Người chơi chỉ cược trong phạm vi số dư của mình.
+4. Bàn có BOT giữ ghế, mức cược và chế độ chơi giữa các ván. Chọn **Chơi tiếp** để xác nhận ván mới. Khi có nhiều người, chỉ chia bài và tính cược khi tất cả đã xác nhận. Đổi người hoặc thêm BOT thì cần xác nhận lại. **Bỏ bài** vẫn giữ ghế. Nhấn **Rời sau ván** khi đang chơi hoặc **Rời bàn** khi đang chờ. BOT rời cùng người cuối cùng. Bàn chỉ có người thật tiếp tục dùng hàng chờ từng ván.
 5. Nhấn **Xem bài** ở mỗi lượt. Sau 20 giây, tự nhường nếu chưa cần theo, nếu có thì bỏ bài. Tố là tổng tiền bỏ thêm, bao gồm tiền theo. Chọn 25%, 50%, 75%, 100% hoặc nhập số nguyên. Không có trần cược riêng ngoài số dư và phạm vi số nguyên an toàn của ví. Không thu phí.
 6. Sáp > Liêng > Ảnh > Điểm. A23 thấp nhất và QKA cao nhất trong Liêng. Đồng hạng và giá trị chia đều từng quỹ, phần lẻ theo thứ tự ghế. Khi có người tất tay, chia quỹ phụ theo tiền đã góp và hoàn phần không ai theo. Lịch sử giữ 15 ván gần nhất, không lật bài đã bỏ. Không gửi DM.
 

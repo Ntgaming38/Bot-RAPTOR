@@ -102,9 +102,11 @@ async function board(s) {
       box(c, x - 152, y + 20, 304, 97, active ? '#072f2b' : '#151320f7', accent);
       text(c, (p.bot ? 'BOT ' : '') + p.name, x, y + 46, 32, 281, active ? accent : undefined);
       const action = active ? 'Lượt' : p.action;
+      const waiting = t.ready && !p.bot && !t.ready.includes(p.id);
+      const status = waiting ? 'Chờ xác nhận' : i || t.ready ? 'Sẵn sàng' : 'Chủ bàn';
       text(
         c,
-        h ? action + ' · ' + p.bet.toLocaleString('vi-VN') : i ? 'Sẵn sàng' : 'Chủ bàn',
+        h ? action + ' · ' + p.bet.toLocaleString('vi-VN') : status,
         x,
         y + 90,
         29,

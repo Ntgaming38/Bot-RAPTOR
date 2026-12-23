@@ -13,10 +13,11 @@ function button(t, key, title, style = Style.Secondary, disabled = false) {
     .setDisabled(disabled);
 }
 const name = (p) => (p.bot ? '🤖 ' : '') + escapeMarkdown(p.name);
-const note = '🤖 Bạn có thể chơi một mình! Nhấn Tham gia → Thêm BOT → Bắt đầu. BOT nhường ghế vào ván sau.';
+const note = '🤖 Bạn có thể chơi một mình! Nhấn Tham gia → Thêm BOT → Bắt đầu. BOT ở lại đến khi người chơi cuối cùng rời bàn.';
 const rules =
   '**Liêng · RAPTOR VIP**\n' +
   note +
+  '\nBOT có tiền cược ảo không giới hạn. Sau mỗi ván có BOT, tất cả người chơi nhấn **Chơi tiếp** để chia bài. **Bỏ bài** vẫn giữ ghế. Chọn **Rời bàn** để kết thúc hoặc **Rời sau ván** để rời khi đã tính kết quả.' +
   '\nChủ bàn chọn cược trước khi người khác vào. Mỗi ghế đóng mức này lúc chia bài. Mỗi lượt 20 giây, quá giờ tự nhường nếu không cần theo, nếu có thì bỏ bài.' +
   '\n**Tố** là tổng số bỏ thêm trong lượt, gồm cả tiền theo. Không giới hạn số lần tố. Tất tay theo số dư, chỉ tranh phần quỹ đã góp. Không thu phí.' +
   '\n**Sáp > Liêng > Ảnh > Điểm.** Sáp A cao nhất. A23 thấp nhất, QKA cao nhất. Ảnh gồm ba lá J/Q/K. A tính 1, 10/J/Q/K tính 0. Lấy hàng đơn vị. Ngang hạng và giá trị thì chia đều, phần lẻ theo thứ tự ghế.' +
@@ -58,7 +59,7 @@ async function board(s) {
   const format = (n) => coins(n, game.label(s));
   const info = [
     '**Liêng · RAPTOR VIP**　' +
-      (h ? 'Ván #' + t.seq : 'Chờ người chơi') +
+      (h ? 'Ván #' + t.seq : t.ready ? 'Chờ chơi tiếp' : 'Chờ người chơi') +
       '　👤 ' +
       human +
       ' · 🤖 ' +
@@ -84,19 +85,25 @@ async function board(s) {
     actions.push(
       row(
         button(t, 'view', 'Xem bài', Style.Primary),
-        button(t, 'join', 'Chờ ván sau'),
-        button(t, 'leave', 'Rời hàng chờ'),
+        button(t, 'join', 'Chờ ván sau', Style.Secondary, t.seats.length + t.queue.length >= 6),
+        button(t, 'leave', game.hasBots(t) ? 'Rời sau ván' : 'Rời hàng chờ'),
       ),
     );
   } else {
     if (t.history.length) info.push(result(t.history[0], true));
-    if (t.seats.length)
-      info.push('Chủ bàn **' + name(t.seats[0]) + '** · Hết chờ <t:' + Math.ceil(t.expires / 1000) + ':R>');
+    if (t.seats.length) {
+      const until = game.deadline(t);
+      info.push('Chủ bàn **' + name(t.seats[0]) + '**' + (until ? ' · Hết chờ <t:' + Math.ceil(until / 1000) + ':R>' : ''));
+    }
+    if (t.ready)
+      info.push(human === 1
+        ? '🤖 BOT đang chờ bạn. Nhấn **Chơi tiếp** để chia ván mới hoặc **Rời bàn** để kết thúc.'
+        : '**Chơi tiếp** · ' + t.ready.length + '/' + human + ' người sẵn sàng. Chia bài khi tất cả đã xác nhận.');
     actions.push(
       row(
-        button(t, 'join', 'Tham gia', Style.Success),
+        button(t, 'join', 'Tham gia', Style.Success, t.seats.length >= 6),
         button(t, 'bot', 'Thêm BOT', Style.Primary, t.seats.length >= 6),
-        button(t, 'start', 'Bắt đầu', Style.Success, t.seats.length < 2),
+        button(t, 'start', t.ready ? 'Chơi tiếp' : 'Bắt đầu', Style.Success, t.seats.length < 2),
         button(t, 'leave', 'Rời bàn'),
       ),
     );

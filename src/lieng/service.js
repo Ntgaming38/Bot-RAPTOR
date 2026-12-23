@@ -49,7 +49,7 @@ function createService(store = defaultStore, now = Date.now, render = view.board
       placement: t.config.placement,
       last: old?.id === t.messageId ? old.last : now(),
     });
-    let when = t.hand?.until || t.expires;
+    let when = game.deadline(t);
     if (retry) when = now() + 5000;
     if (!when) return;
     const timer = setTimeout(() => sync(guild).catch(warn), Math.max(10, when - now()));
@@ -69,11 +69,7 @@ function createService(store = defaultStore, now = Date.now, render = view.board
     if (reset) {
       check(!t.hand, 'Hãy chờ ván Liêng kết thúc trước khi đổi cài đặt.');
       t.config = cfg;
-      t.seats = [];
-      t.queue = [];
-      t.expires = 0;
-      delete t.ante;
-      t.revision++;
+      game.resetTable(t);
     }
     let msg, saved;
     try {
@@ -91,15 +87,11 @@ function createService(store = defaultStore, now = Date.now, render = view.board
           'Bàn đã thay đổi. Vui lòng thử lại.',
         );
         if (cfg.enabled) validate(guild, cfg, state);
-        // Giữ nguyên các giao dịch nạp quỹ và hàng chờ trong khi Discord đang gửi.
+        // Giữ nguyên bàn và hàng chờ khi chỉ thay tin trên Discord.
         const live = (state.lieng ??= game.fresh());
         if (reset) {
           live.config = cfg;
-          live.seats = [];
-          live.queue = [];
-          live.expires = 0;
-          delete live.ante;
-          live.revision = t.revision;
+          game.resetTable(live);
         }
         live.messageId = msg?.id || '';
       });
@@ -137,7 +129,7 @@ function createService(store = defaultStore, now = Date.now, render = view.board
         state = await store.read(guild.id);
         const t = state.lieng;
         if (!t?.config.enabled) return schedule(guild, t);
-        const expired = (t.hand?.until || t.expires || Infinity) <= now();
+        const expired = (game.deadline(t) || Infinity) <= now();
         if (expired && t.hand) validate(guild, t.config, state);
         if (expired) {
           // Không xử thua nếu bot vừa ngừng hoặc lệnh đang bảo trì.
@@ -195,7 +187,7 @@ function createService(store = defaultStore, now = Date.now, render = view.board
           'Bàn đã thay đổi. Hãy bấm lại trên bảng mới.',
         );
         const at = now();
-        check(at < (t.hand?.until || t.expires || Infinity), 'Lượt đã hết hạn.');
+        check(at < (game.deadline(t) || Infinity), 'Lượt đã hết hạn.');
         if (['call', 'raise', 'fold', 'all'].includes(action.type)) game.act(s, user.id, action, at);
         else game.lobby(s, user, action, at);
       });
@@ -236,10 +228,7 @@ function createService(store = defaultStore, now = Date.now, render = view.board
         t.config.enabled = false;
         t.config.channelId = '';
         t.messageId = '';
-        t.seats = [];
-        t.queue = [];
-        t.expires = 0;
-        t.revision++;
+        game.resetTable(t);
       });
       schedule(guild, state.lieng);
     }).catch(warn);

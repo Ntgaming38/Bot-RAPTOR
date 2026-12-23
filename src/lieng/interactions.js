@@ -109,13 +109,15 @@ async function handle(i, open = false) {
     const msg =
       {
         train: 'Đấu tập với 3 BOT, không trừ ví. Nhấn Xem bài để chơi.',
-        join: t.hand ? 'Đã xếp hàng cho ván sau.' : 'Đã vào bàn. Bạn có thể thêm BOT để chơi một mình.',
-        leave: 'Đã rời hàng chờ.',
+        join: t.hand ? 'Đã xếp hàng cho ván sau.' : t.ready ? 'Đã vào bàn. Nhấn Chơi tiếp khi sẵn sàng.' : 'Đã vào bàn. Chủ bàn có thể thêm BOT.',
+        leave: t.queue.some((p) => p.id === user.id)
+          ? 'Đã rời hàng chờ.'
+          : t.hand ? 'Bạn sẽ rời bàn sau khi tính kết quả ván này.' : 'Đã rời bàn.',
         bot: 'Đã thêm BOT.',
         ante: 'Đã đổi cược đầu ván thành ' + coins(game.stake(after), game.label(state)) + '.',
         start: after.hand
           ? 'Đã chia bài. Nhấn Xem bài trên bàn để chơi.'
-          : 'Đã so bài và thanh toán. Xem kết quả trên bàn.',
+          : after.seq === t.seq ? 'Bạn đã sẵn sàng. Đang chờ người chơi khác xác nhận.' : 'Đã so bài và thanh toán. Xem kết quả trên bàn.',
       }[action.type] || 'Đã ghi nhận lượt của bạn.';
     return i.editReply({ content: msg + ' [Về bàn](' + url(i.guildId, after) + ')' });
   } catch (e) {

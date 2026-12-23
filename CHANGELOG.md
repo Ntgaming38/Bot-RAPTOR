@@ -6,6 +6,13 @@ ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
 [Lịch sử đầy đủ đến bản 1.0.64](docs/CHANGELOG-1.0.64.md)
 
+## 1.0.66 — 2026-12-23 · Liêng giữ BOT qua nhiều ván
+
+- Bản cũ yêu cầu quản trị viên nạp quỹ để thêm BOT và dọn toàn bộ ghế khi kết thúc ván. BOT giờ dùng tiền cược ảo không giới hạn. Đã bỏ nút nạp và API chuyển tiền từ ví quản trị viên.
+- Ván đang dùng quỹ cũ được quyết toán một lần theo cơ chế cũ. Giữ lại số dư quỹ đã lưu, không tự chuyển sang ví nào. Ván mới chỉ ghi số tiền BOT thực sự cược, ví người chơi nhận phần thắng theo quỹ chính và quỹ phụ.
+- Bàn có BOT giữ ghế, mức cược và chế độ đấu tập đến khi người cuối cùng rời bàn. Chơi tiếp cần từng người xác nhận. Rời sau ván vẫn tính kết quả ván đang chơi. Không tự thu cược trong lúc chờ.
+- Kiểm chứng bằng `npm test` với tất tay 50 triệu, 5 BOT, xác nhận đồng thời, chuyển chủ bàn, rời bàn giữa ván, đấu tập, phục hồi sau khởi động lại, quỹ cũ và Dashboard.
+
 ## 1.0.65 — 2026-12-17 · Liêng RAPTOR VIP (L4)
 
 - Thêm /lieng và nút Liêng trong Giải trí của /help. Bàn có 2–6 ghế, hướng dẫn chơi một mình với BOT, bài riêng ngay trong kênh và lịch sử kết quả. Không gửi DM.

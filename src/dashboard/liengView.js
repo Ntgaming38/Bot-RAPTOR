@@ -15,17 +15,13 @@ const html = `<section id="p-lieng" class="card" style="display:none">
 <p>2–6 ghế · 20 giây mỗi lượt · Không giới hạn cược và tố ngoài số dư · Không thu phí.</p>
 <button type="button" id="lg-save">Lưu cài đặt</button> <a id="lg-jump" target="_blank" rel="noopener" hidden>Mở bàn trên Discord ↗</a>
 </fieldset>
-<h3>Quỹ BOT</h3><p id="lg-bank" class="mut"></p>
-<div id="lg-admin" hidden><label for="lg-amount">Chuyển từ ví của bạn vào quỹ BOT</label>
-<input id="lg-amount" type="number" inputmode="numeric" min="1" step="1" placeholder="Số tiền">
-<button id="lg-fund" type="button">Nạp quỹ BOT</button></div>
-<p class="mut">BOT chia đều quỹ để tham gia mỗi ván. Chỉ chủ server và Administrator được nạp. Nếu chưa có quỹ, chọn Đấu tập để chơi với BOT ngay.</p>
+<h3>Chơi cùng BOT</h3>
+<p class="mut">BOT có tiền cược ảo không giới hạn và không dùng ví quản trị viên. Sau mỗi ván, bấm <strong>Chơi tiếp</strong> để xác nhận cược ván mới. BOT giữ ghế đến khi người chơi cuối cùng rời bàn.</p>
 </section>`;
 
 function mount() {
   const base = '/dashboard/api/guilds/' + G + '/casino/lieng';
   const el = (k) => document.getElementById('lg-' + k);
-  let revision, currency;
   function note() {
     el('note').textContent =
       {
@@ -36,12 +32,9 @@ function mount() {
   }
   async function load() {
     el('controls').disabled = true;
-    el('admin').hidden = true;
     el('status').textContent = 'Đang tải…';
     try {
       const d = await api('GET', base);
-      currency = d.currency;
-      revision = d.fundingVersion;
       el('channelId').replaceChildren(
         new Option('Chọn kênh', ''),
         ...d.channels.map((c) => new Option('#' + c.name, c.id)),
@@ -51,14 +44,11 @@ function mount() {
       el('status').textContent =
         (d.config.enabled ? 'Đang bật' : 'Đang tắt') +
         ' · ' +
-        currency +
+        (d.config.mode === 'practice' ? 'Điểm tập' : d.currency) +
         ' · ' +
         (d.playing ? 'Chờ ván hiện tại kết thúc để thay đổi.' : 'Chọn kênh khác với Tài Xỉu.');
-      el('bank').textContent =
-        (d.playing ? 'Quỹ chưa vào ván · ' : 'Số dư · ') + d.bank.toLocaleString('vi-VN') + ' ' + currency;
       el('jump').hidden = !d.link;
       if (d.link) el('jump').href = d.link;
-      el('admin').hidden = !d.admin || d.playing;
       el('controls').disabled = d.playing;
       note();
     } catch (e) {
@@ -76,7 +66,7 @@ function mount() {
       difficulty: el('difficulty').value,
     };
     if (cfg.enabled && !cfg.channelId) return toast('Chọn kênh riêng cho Liêng.');
-    if (!confirm(cfg.enabled ? 'Đăng bàn Liêng và thay bảng cũ, xóa hàng chờ hiện tại?' : 'Tắt Liêng và gỡ bảng?'))
+    if (!confirm(cfg.enabled ? 'Tạo lại bàn Liêng và xóa các ghế cùng hàng chờ hiện tại?' : 'Tắt Liêng và gỡ bảng?'))
       return;
     el('controls').disabled = true;
     try {
@@ -86,23 +76,6 @@ function mount() {
     } catch (e) {
       toast(e.message);
       el('controls').disabled = false;
-    }
-  };
-  el('fund').onclick = async () => {
-    const amount = Number(el('amount').value);
-    if (!Number.isSafeInteger(amount) || amount <= 0) return toast('Nhập số nguyên dương.');
-    if (!confirm('Chuyển ' + amount.toLocaleString('vi-VN') + ' ' + currency + ' từ ví của bạn vào quỹ BOT?'))
-      return;
-    el('fund').disabled = true;
-    try {
-      await api('POST', base + '/fund', { amount, version: revision });
-      el('amount').value = '';
-      toast('Đã nạp quỹ BOT.');
-      await load();
-    } catch (e) {
-      toast(e.message);
-    } finally {
-      el('fund').disabled = false;
     }
   };
   return { load };

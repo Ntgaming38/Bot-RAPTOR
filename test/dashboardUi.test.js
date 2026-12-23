@@ -14,7 +14,7 @@ async function dashboard(t,options={}) {
     aichat:options.aichat||{},
     meta:{guild,viewer:'Minh',channels:[{type:0,id:channelId,name:'welcome'}],
       roles:[{id:'22',name:'DJ'},{id:'23',name:'VIP'}],categories:[],voice:[]},
-    'casino/lieng':{config:require('../src/lieng/game').defaults,channels:[{id:'98',name:'ban-lieng'}],bank:500,currency:'Xu',admin:true,fundingVersion:3},
+    'casino/lieng':{config:require('../src/lieng/game').defaults,channels:[{id:'98',name:'ban-lieng'}],currency:'Xu'},
     casino:{config:require('../src/casino/game').defaults,channels:[{id:'99',name:'gaming'}],admin:true,activity:[]},
     settings:{musicTheme:'tokyo',ticketLook:{footer:'Hỗ trợ 24/7'},musicLook:{logo}},
     logs:{types:[['join','Vào server']],toggles:{}},
@@ -519,11 +519,14 @@ test('Only an eligible owner can see tested AI models and switching requires a c
   check();
 });
 
-test('Liêng has its own channel, placement, mode and guarded fund transfer',async t=>{
+test('Liêng has its own channel, placement, mode and unlimited BOTs without fund transfers',async t=>{
   const {doc,$,click,input,writes,check}=await dashboard(t);
   await click('t-lieng');
   assert.equal($('p-lieng').style.display,'block');
-  assert.match($('lg-bank').textContent,/500 Xu/);
+  assert.match($('lg-status').textContent,/Xu/);
+  assert.match($('p-lieng').textContent,/tiền cược ảo không giới hạn/);
+  assert.match($('p-lieng').textContent,/Chơi tiếp/);
+  assert.equal(doc.querySelector('#lg-bank, #lg-amount, #lg-fund'),null);
   assert.match($('lg-note').textContent,/30 giây/);
   await input('lg-channelId','98');
   await input('lg-enabled','true');
@@ -534,9 +537,7 @@ test('Liêng has its own channel, placement, mode and guarded fund transfer',asy
   doc.defaultView.confirm=()=>true;
   await click('lg-save');
   assert.deepEqual(writes[0],{key:'casino/lieng',body:{...require('../src/lieng/game').defaults,enabled:true,channelId:'98',placement:'pin'}});
-  await input('lg-amount','2000');
-  await click('lg-fund');
-  assert.deepEqual(writes[1],{key:'casino/lieng/fund',body:{amount:2000,version:3}});
+  assert.equal(writes.length,1);
   await click('t-casino');
   assert.equal($('p-lieng').style.display,'none');
   check();

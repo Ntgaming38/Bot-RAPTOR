@@ -25,7 +25,7 @@ function fixture(balances = [], mode = 'wallet') {
 }
 const start = (s) => g.lobby(s, person(1), { type: 'start' }, 1);
 const act = (s, id, type, amount) => g.act(s, String(id), { type, amount }, 2);
-const total = (s) => Object.values(s.users).reduce((n, u) => n + u.balance, s.lieng.bank);
+const total = (s) => Object.values(s.users).reduce((n, u) => n + u.balance, 0);
 test('52 distinct cards, low/high straights, pictures and score order', () => {
   const deck = deal(17).flat();
   assert.equal(new Set(deck).size, 51);
@@ -95,38 +95,163 @@ test('no table cap, many raises, all-in and uncalled refund with one shared wall
   assert.equal(s.lieng.history[0].pots[1].refund, true);
   assert.ok(s.lieng.history[0].rows.every((r) => !r.cards.length));
 });
-test('ante locked before others join, no double deposit, bank counts only once', () => {
-  const s = fixture([30000000]);
-  g.lobby(s, person(1), { type: 'ante', amount: 5000000 }, 0);
-  assert.throws(() => g.lobby(s, person(1), { type: 'bot' }, 0), /Quỹ/);
-  g.fund(s, '1', 15000000, 0, 0);
-  assert.throws(() => g.fund(s, '1', 100, 0, 0), /đã thay đổi/);
-  for (let j = 0; j < 3; j++) g.lobby(s, person(1), { type: 'bot' }, 0);
+const sit = (s, id, type, amount) => g.lobby(s, person(id), { type, amount }, 5);
+const seats = (s) => s.lieng.seats.map((p) => p.id);
+test('unlimited BOT matches a large all-in without touching another wallet or the old bank', () => {
+  const s = fixture([50000000]);
+  const t = s.lieng;
+  t.bank = 37;
+  s.users[9] = { balance: 1000 };
+  sit(s, 1, 'bot');
+  sit(s, 1, 'ante', 5000000);
+  assert.deepEqual(seats(s), ['1', 'b0']);
   start(s);
-  assert.equal(s.lieng.hand, null);
-  assert.equal(s.lieng.history[0].total, 20000000);
-  assert.equal(total(s), 30000000);
+  const [human, bot] = t.hand.players;
+  human.cards = [0, 1, 2];
+  bot.cards = [12, 13, 14];
+  assert.equal(g.chips(s, bot), Infinity);
+  assert.equal(Object.hasOwn(bot, 'stack'), false);
+  const saved = JSON.parse(JSON.stringify(s));
+  assert.equal(g.chips(saved, saved.lieng.hand.players[1]), Infinity);
+  act(s, 1, 'all');
+  assert.equal(s.users[1].balance, 0);
+  act(s, 'b0', 'call');
+  assert.equal(t.history[0].total, 100000000);
+  assert.equal(s.users[1].balance, 100000000);
+  assert.deepEqual(s.users[9], { balance: 1000 });
+  assert.equal(t.bank, 37);
+  assert.equal(s.users.b0, undefined);
+  assert.equal(g.stake(t), 5000000);
+  assert.ok(t.seats.every((p) => !p.cards && !p.bet));
+  start(s);
+  assert.equal(g.current(t).id, 'b0');
+  act(s, 'b0', 'raise', 80000000);
+  act(s, 1, 'fold');
+  assert.equal(s.users[1].balance, 95000000);
+  assert.equal(t.bank, 37);
+  assert.equal(t.history[0].pots[1].refund, true);
+  assert.deepEqual(seats(s), ['1', 'b0']);
+  sit(s, 1, 'leave');
+  assert.deepEqual(seats(s), []);
+  assert.equal(g.stake(t), cfg.ante);
 });
-test('BOT play is bounded by its stack, practice never debits wallets, new users take the next seats', () => {
+test('a solo fold keeps the BOT and waits indefinitely for an explicit rematch, including after a reload', async () => {
+  const s = fixture([1000]);
+  sit(s, 1, 'bot');
+  start(s);
+  act(s, 1, 'fold');
+  const saved = JSON.parse(JSON.stringify(s));
+  assert.equal(g.tick(saved, 86400000), false);
+  assert.equal(saved.users[1].balance, 900);
+  assert.deepEqual(seats(saved), ['1', 'b0']);
+  const pub = await view.board(saved);
+  assert.doesNotMatch(pub.content, /Hết chờ/);
+  assert.match(pub.content, /Chơi tiếp/);
+  assert.ok(pub.components[0].toJSON().components.some((c) => c.label === 'Chơi tiếp' && !c.disabled));
+  assert.throws(() => sit(saved, 2, 'start'), /tham gia/);
+  start(saved);
+  assert.equal(saved.users[1].balance, 800);
+  assert.equal(saved.lieng.seq, 2);
+  assert.deepEqual(saved.lieng.hand.players.map((p) => p.bet), [100, 100]);
+  sit(saved, 1, 'leave');
+  assert.equal(saved.users[1].balance, 800);
+  act(saved, 'b0', 'fold');
+  assert.equal(saved.users[1].balance, 1000);
+  assert.deepEqual(seats(saved), []);
+  assert.equal(saved.lieng.ready, undefined);
+});
+test('five BOTs stay through all-ins, no BOT-only raising loop, practice never debits a wallet', () => {
   for (const mode of ['practice', 'wallet']) {
     for (let n = 0; n < 75; n++) {
       const s = fixture([10000], mode);
-      if (mode === 'wallet') g.fund(s, '1', 5000, 0, 0);
-      for (let j = 0; j < 5; j++) g.lobby(s, person(1), { type: 'bot' }, 0);
+      for (let j = 0; j < 5; j++) sit(s, 1, 'bot');
+      assert.throws(() => sit(s, 1, 'bot'), /6 ghế/);
+      assert.throws(() => sit(s, 2, 'join'), /6 ghế/);
       start(s);
-      g.lobby(s, person(2), { type: 'join' }, 2);
+      assert.throws(() => sit(s, 2, 'join'), /6 ghế/);
       act(s, 1, 'all');
       let moves = 0;
       while (s.lieng.hand) {
-        assert.ok(++moves < 200);
+        assert.ok(++moves <= 5);
         g.tick(s, s.lieng.hand.until);
       }
-      assert.equal(total(s), 10000);
-      assert.equal(g.owner(s.lieng), '2');
-      assert.equal(s.lieng.seats.length, 1);
+      const row = s.lieng.history[0].rows[0];
+      assert.equal(total(s), mode === 'wallet' ? row.award : 10000);
+      assert.deepEqual(seats(s), ['1', 'b0', 'b1', 'b2', 'b3', 'b4']);
       if (mode === 'practice') assert.deepEqual(s.users, { 1: { balance: 10000 } });
+      sit(s, 1, 'leave');
+      assert.deepEqual(seats(s), []);
     }
   }
+});
+test('queued players opt into the rematch, a new host keeps the BOT until the last human leaves', () => {
+  const s = fixture([5000, 5000]);
+  sit(s, 1, 'bot');
+  assert.throws(() => sit(s, 1, 'ante', 1000), /người khác/);
+  start(s);
+  sit(s, 3, 'join');
+  sit(s, 4, 'join');
+  sit(s, 4, 'leave');
+  sit(s, 1, 'leave');
+  act(s, 1, 'fold');
+  act(s, 2, 'fold');
+  assert.deepEqual(seats(s), ['2', '3', 'b0']);
+  assert.equal(g.owner(s.lieng), '2');
+  sit(s, 2, 'start');
+  assert.throws(() => sit(s, 2, 'start'), /đã xác nhận/);
+  assert.equal(s.lieng.hand, null);
+  assert.equal(s.users[2].balance, 4900);
+  assert.equal(s.users[3], undefined);
+  sit(s, 3, 'start');
+  assert.ok(s.lieng.hand);
+  assert.equal(s.users[2].balance, 4800);
+  assert.equal(s.users[3].balance, 4900);
+  g.finish(s, 8, true);
+  sit(s, 2, 'leave');
+  assert.deepEqual(seats(s), ['3', 'b0']);
+  sit(s, 3, 'leave');
+  assert.deepEqual(seats(s), []);
+});
+test('a rematch cannot spend more than the human balance or charge anyone who did not confirm', () => {
+  const s = fixture([150, 5000]);
+  sit(s, 1, 'bot');
+  start(s);
+  act(s, 1, 'fold');
+  act(s, 2, 'fold');
+  assert.throws(() => start(s), /không đủ/);
+  sit(s, 2, 'start');
+  assert.equal(s.users[2].balance, 4900);
+  sit(s, 1, 'leave');
+  assert.deepEqual(s.lieng.ready, []);
+  assert.equal(s.lieng.hand, null);
+  sit(s, 2, 'start');
+  assert.equal(s.users[2].balance, 4800);
+});
+test('a legacy in-flight BOT settles exactly once and the following hand ignores the stored bank', () => {
+  const s = fixture([1000]);
+  sit(s, 1, 'bot');
+  start(s);
+  s.lieng.bank = 0;
+  s.lieng.hand.players[1].stack = 400;
+  g.tick(s, 90000);
+  assert.equal(g.tick(s, 190000), false);
+  assert.equal(s.lieng.bank, 500);
+  assert.equal(s.users[1].balance, 1000);
+  start(s);
+  assert.equal(s.lieng.bank, 500);
+  assert.equal(g.chips(s, g.current(s.lieng)), Infinity);
+  act(s, 'b0', 'fold');
+  assert.equal(s.lieng.bank, 500);
+  assert.equal(s.users[1].balance, 1100);
+});
+test('human-only tables still advance the queue and expire like before', () => {
+  const s = fixture([1000, 1000]);
+  start(s);
+  sit(s, 3, 'join');
+  act(s, 1, 'fold');
+  assert.deepEqual(seats(s), ['3']);
+  g.tick(s, 120003);
+  assert.deepEqual(seats(s), []);
 });
 test('human timeout checks or folds, prolonged interruption refunds all players exactly once', () => {
   const s = fixture([1000, 2000]);
@@ -138,13 +263,12 @@ test('human timeout checks or folds, prolonged interruption refunds all players 
   assert.equal(s.users[1].balance, 900);
   assert.equal(s.users[2].balance, 2100);
   const x = fixture([1000]);
-  g.fund(x, '1', 500, 0, 0);
   g.lobby(x, person(1), { type: 'bot' }, 0);
   start(x);
   g.tick(x, 90000);
   assert.equal(g.tick(x, 91000), false);
-  assert.equal(x.lieng.bank, 500);
-  assert.equal(x.users[1].balance, 500);
+  assert.deepEqual(seats(x), ['1', 'b0']);
+  assert.equal(x.users[1].balance, 1000);
   assert.equal(x.lieng.history[0].cancel, true);
 });
 test('only the owner sees cards through ephemeral interactions, static channel link elsewhere', async (t) => {
@@ -266,15 +390,93 @@ test('stale click, wrong channel, queued writes, restart recovery and move durin
   assert.equal(x.lieng.history[0].cancel, true);
 });
 
-test('quick solo training needs no funds, then switches back to the server wallet', () => {
+test('two simultaneous rematch confirmations deal once, reject repeats, and preserve seats after restart', async (t) => {
+  const { db, guild, service, render } = channelFixture(t);
+  await service.configure(guild, cfg);
+  const run = (id, type, rev) => service.perform(guild, '99', person(id), { type }, rev, '1');
+  await run(1, 'join', 1);
+  await run(2, 'join', 2);
+  await run(1, 'bot', 3);
+  await run(1, 'start', 4);
+  await run(1, 'fold', 5);
+  const before = await run(2, 'fold', 6);
+  const rev = before.lieng.revision;
+  const [one, both] = await Promise.all([run(1, 'start', rev), run(2, 'start', rev)]);
+  assert.equal(one.lieng.hand, null);
+  assert.equal(one.users[1].balance, 4900);
+  assert.equal(both.lieng.seq, 2);
+  assert.equal(both.users[1].balance, 4800);
+  assert.equal(both.users[2].balance, 4800);
+  await assert.rejects(run(2, 'start', rev), /thay đổi/);
+  const restarted = createService(db, () => 100000, render);
+  await restarted.sync(guild, null, true);
+  await restarted.sync(guild, null, true);
+  const after = await db.read('11');
+  assert.equal(after.users[1].balance, 4900);
+  assert.equal(after.users[2].balance, 4900);
+  assert.equal(after.lieng.history.length, 2);
+  assert.deepEqual(seats(after), ['1', '2', 'b0']);
+  assert.deepEqual(after.lieng.ready, []);
+  assert.equal(g.deadline(after.lieng), 0);
+});
+test('waiting players keep practice mode when the host leaves, resetting the channel clears training', async (t) => {
+  const { db, guild, service } = channelFixture(t);
+  await service.configure(guild, cfg);
+  await db.update(guild.id, (s) => {
+    sit(s, 1, 'train');
+    sit(s, 2, 'join');
+    sit(s, 1, 'leave');
+    g.finish(s, 7, true);
+  });
+  const after = await db.read(guild.id);
+  assert.deepEqual(seats(after), ['2', 'b0', 'b1', 'b2']);
+  assert.equal(g.label(after), 'điểm tập');
+  assert.deepEqual(after.users, {});
+  await service.configure(guild, cfg);
+  const reset = await db.read(guild.id);
+  assert.equal(g.label(reset), reset.config.currency);
+  assert.deepEqual(seats(reset), []);
+  assert.equal(reset.lieng.ready, undefined);
+});
+test('a failed deal or a conflicting wallet update cannot corrupt existing balances', async (t) => {
+  const { db, guild, service } = channelFixture(t);
+  await service.configure(guild, cfg);
+  await db.update(guild.id, (s) => {
+    sit(s, 1, 'join');
+    sit(s, 1, 'bot');
+    s.users[1] = { balance: Number.MAX_SAFE_INTEGER };
+  });
+  await assert.rejects(db.update(guild.id, start), /độ chính xác/);
+  const before = await db.read(guild.id);
+  assert.equal(before.lieng.hand, null);
+  assert.equal(before.users[1].balance, Number.MAX_SAFE_INTEGER);
+  await db.update(guild.id, (s) => {
+    s.users[1].balance = 1000;
+    start(s);
+  });
+  await assert.rejects(db.update(guild.id, (s) => {
+    s.users[1].balance = Number.MAX_SAFE_INTEGER;
+  }), /độ chính xác/);
+  const after = await db.read(guild.id);
+  assert.equal(after.users[1].balance, 900);
+  assert.equal(after.lieng.hand.players[1].bet, 100);
+});
+
+test('quick solo training stays free through rematches and returns to wallet mode on exit', () => {
   const s = fixture();
   g.lobby(s, person(1), { type: 'train' }, 0);
   assert.equal(g.label(s), 'điểm tập');
   assert.equal(s.lieng.hand.players.length, 4);
   g.finish(s, 1, true);
+  assert.deepEqual(seats(s), ['1', 'b0', 'b1', 'b2']);
+  assert.equal(g.label(s), 'điểm tập');
+  start(s);
+  g.finish(s, 5, false);
+  assert.equal(g.label(s), 'điểm tập');
+  sit(s, 1, 'leave');
   assert.equal(g.label(s), 'Xu');
   assert.deepEqual(s.users, {});
-  assert.equal(s.lieng.bank, 0);
+  assert.deepEqual(seats(s), []);
 });
 
 test('raises use exact percentages and stale wallet amounts cannot authorize all-in', async () => {
@@ -291,7 +493,7 @@ test('raises use exact percentages and stale wallet amounts cannot authorize all
   assert.equal(s.users[2].balance, 1901);
 });
 
-test('server managers cannot fund BOTs, only Administrator or owner can, API hides all hands', async (t) => {
+test('dashboard has no fund transfer endpoint or bank fields and hides private hands', async (t) => {
   const s = fixture([2000, 2000]);
   start(s);
   const routes = {},
@@ -320,11 +522,6 @@ test('server managers cannot fund BOTs, only Administrator or owner can, API hid
     },
   };
   t.mock.method(store, 'read', async () => s);
-  t.mock.method(store, 'update', async (gid, fn) => {
-    fn(s);
-    return s;
-  });
-  t.mock.method(require('../src/utils/activity'), 'record', async () => {});
   require('../src/dashboard/casino').mount(
     app,
     () => {},
@@ -333,21 +530,10 @@ test('server managers cannot fund BOTs, only Administrator or owner can, API hid
   await reads['/dashboard/api/guilds/:gid/casino/lieng'](request, response);
   assert.equal(response.data.playing, true);
   assert.doesNotMatch(JSON.stringify(response.data), /players|cards|history|seats/);
-  const fund = routes['/dashboard/api/guilds/:gid/casino/lieng/fund'];
-  await fund(request, response);
-  assert.equal(response.code, 403);
-  assert.equal(s.lieng.bank, 0);
-  g.finish(s, 3, true);
-  granted.add(P.Administrator);
-  await fund(request, response);
-  assert.equal(response.data.ok, true);
-  assert.equal(s.lieng.bank, 100);
+  assert.equal(routes['/dashboard/api/guilds/:gid/casino/lieng/fund'], undefined);
+  assert.equal(g.fund, undefined);
+  assert.doesNotMatch(JSON.stringify(response.data), /bank|fundingVersion/);
   assert.equal(s.users[1].balance, 1900);
-  granted.delete(P.Administrator);
-  guild.ownerId = '1';
-  request.body.version = 1;
-  await fund(request, response);
-  assert.equal(s.lieng.bank, 200);
 });
 
 test('loss of channel permissions refunds the whole hand without sending to a fallback channel', async (t) => {

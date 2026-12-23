@@ -63,7 +63,6 @@ function mount(app,guard,getClient) {
       ch.permissionsFor(member)?.has([P.ViewChannel,P.SendMessages,P.ReadMessageHistory])).map(({id,name})=>({id,name}));
     const visible=channels.some(c=>c.id===t.config.channelId);
     res.json({channels,config:{...t.config,channelId:visible?t.config.channelId:''},currency:s.config.currency,
-      bank:t.bank,fundingVersion:t.fundingVersion||0,admin:prizes.canGrant(guild,member.id,member.permissions),
       playing:!!t.hand,link:visible && t.messageId?tables.url(guild.id,t):null});
   }));
   app.post(path+'/lieng',guard,protect,route(async(req,res,guild)=>{
@@ -71,14 +70,6 @@ function mount(app,guard,getClient) {
     if(cfg.enabled) check(guild.channels.cache.get(cfg.channelId)?.permissionsFor(member)?.has([P.ViewChannel,P.SendMessages,P.ReadMessageHistory]),
       'Chọn kênh bạn có thể xem và gửi tin.');
     await tables.service.configure(guild,cfg);
-    res.json({ok:true});
-  }));
-  app.post(path+'/lieng/fund',guard,protect,route(async(req,res,guild)=>{
-    const member=await manager(req,guild);
-    if(!prizes.canGrant(guild,member.id,member.permissions)) return res.status(403).json({error:'Chỉ chủ server hoặc Administrator được nạp quỹ.'});
-    const {amount,version}=req.body;
-    await store.update(guild.id,s=>lg.fund(s,member.id,amount,version,Date.now()));
-    require('../utils/activity').record(guild.id,'lieng',member.id+' nạp quỹ BOT Liêng '+amount).catch(()=>{});
     res.json({ok:true});
   }));
   app.get(path,guard,route(async(req,res,guild)=>{

@@ -14,7 +14,6 @@ const fresh = () => ({
   config: { ...defaults },
   revision: 0,
   seq: 0,
-  bank: 0,
   history: [],
   seats: [],
   queue: [],
@@ -28,7 +27,11 @@ const practice = (t) => t.training || t.config.mode === 'practice';
 const label = (s) => (practice(s.lieng) ? 'điểm tập' : s.config.currency);
 const stake = (t) => t.ante ?? t.config.ante;
 const balance = (s, id) => s.users[id]?.balance ?? startingBalance;
-const chips = (s, p) => (p.bot || practice(s.lieng) ? p.stack : balance(s, p.id));
+// Chỉ tính vô hạn khi so mức cược. Không ghi Infinity vào dữ liệu bàn.
+// Ghế BOT đang chơi từ 1.0.65 vẫn dùng hết ván với số tiền đã đặt trước.
+const chips = (s, p) => (p.bot ? (p.stack ?? Infinity) : practice(s.lieng) ? p.stack : balance(s, p.id));
+const hasBots = (t) => t.seats.some((p) => p.bot);
+const deadline = (t) => (t.hand ? t.hand.until : hasBots(t) ? 0 : t.expires);
 const due = (h) => Math.max(...h.players.map((p) => p.bet)) - h.players[h.turn].bet;
 const live = (p) => !p.fold && !p.all;
 const canRaise = (h) => h.players.filter(live).length > 1;
@@ -50,34 +53,45 @@ function config(input) {
   return { enabled, channelId, placement, ante, mode, difficulty };
 }
 
-// Quỹ BOT chỉ nhận từ ví quản trị viên. Phiên bản quỹ ngăn gửi lặp.
-function fund(s, id, amount, version, now) {
-  const t = (s.lieng ??= fresh());
-  check((t.fundingVersion ?? 0) === version, 'Quỹ đã thay đổi, hãy tải lại trang.');
-  check(!t.hand && positive(amount) && positive(t.bank + amount), 'Kiểm tra số tiền hoặc chờ kết thúc ván.');
-  const user = wallet(s, id, periods(now).day);
-  check(user.balance >= amount, 'Ví của bạn không đủ tiền nạp quỹ.');
-  user.balance -= amount;
-  t.bank += amount;
-  t.fundingVersion = version + 1;
-}
-
-function clear(t, now) {
-  t.seats = t.queue;
+function resetTable(t) {
+  t.seats = [];
   t.queue = [];
   t.hand = null;
   delete t.ante;
   delete t.training;
-  t.expires = t.seats.length ? now + 120000 : 0;
+  delete t.ready;
+  t.expires = 0;
   t.revision++;
+}
+
+function promote(t) {
+  const firstBot = t.seats.findIndex((p) => p.bot);
+  t.seats.splice(firstBot < 0 ? t.seats.length : firstBot, 0, ...t.queue.splice(0, 6 - t.seats.length));
+}
+
+function afterHand(t, now) {
+  t.hand = null;
+  t.seats = t.seats.filter((p) => !p.leaving);
+  if (hasBots(t)) promote(t);
+  if (hasBots(t) && t.seats.some((p) => !p.bot)) {
+    // Chỉ giữ ghế, không mang bài hay lệnh cược sang ván sau.
+    t.ready = [];
+    t.expires = 0;
+    t.revision++;
+  } else {
+    const waiting = t.queue;
+    resetTable(t);
+    t.seats = waiting;
+    if (waiting.length) t.expires = now + 120000;
+  }
 }
 
 function lobby(s, user, action, now) {
   const t = s.lieng,
     id = user.id;
   check(t.config.enabled, 'Liêng đang tắt.');
-  const list = t.hand ? t.queue : t.seats;
-  const joined = list.some((p) => p.id === id);
+  const seat = t.seats.find((p) => p.id === id);
+  const queued = t.queue.some((p) => p.id === id);
   if (action.type === 'train') {
     check(!t.hand && (!t.seats.length || (t.seats.length === 1 && owner(t) === id)), 'Bàn đã có người chơi.');
     t.training = true;
@@ -89,24 +103,38 @@ function lobby(s, user, action, now) {
     return start(s, now);
   }
   if (action.type === 'join') {
-    check(!joined && !t.seats.some((p) => p.id === id), 'Bạn đã có ghế.');
-    const humans = t.seats.filter((p) => !p.bot).length + t.queue.length;
-    check(humans < 6, 'Bàn đã đủ 6 người.');
+    check(!queued && !seat, 'Bạn đã có ghế.');
+    check(t.seats.length + t.queue.length < 6, 'Bàn đã đủ 6 ghế.');
+    const newTable = t.hand && !hasBots(t);
     check(
-      (t.hand ? t.config.mode === 'practice' : practice(t)) ||
-        balance(s, id) >= (t.hand ? t.config.ante : stake(t)),
+      (newTable ? t.config.mode === 'practice' : practice(t)) ||
+        balance(s, id) >= (newTable ? t.config.ante : stake(t)),
       'Ví không đủ tiền cược đầu ván.',
     );
-    if (!t.hand && t.seats.length === 6) t.seats.pop();
-    const i = list.findIndex((p) => p.bot);
-    list.splice(i < 0 ? list.length : i, 0, { id, name: user.name, avatar: user.avatar });
+    t.queue.push({ id, name: user.name, avatar: user.avatar });
+    if (!t.hand) promote(t);
   } else if (action.type === 'leave') {
-    check(joined, 'Bạn không ở hàng chờ. Trong ván hãy chọn Bỏ bài khi đến lượt.');
-    list.splice(
-      list.findIndex((p) => p.id === id),
-      1,
-    );
-    if (!t.hand && !t.seats.some((p) => !p.bot)) return clear(t, now);
+    if (queued) {
+      t.queue = t.queue.filter((p) => p.id !== id);
+      return;
+    }
+    check(seat && !seat.bot, 'Bạn chưa tham gia bàn.');
+    if (t.hand) {
+      check(hasBots(t), 'Hãy chọn Bỏ bài khi đến lượt. Bàn này tự kết thúc sau ván.');
+      seat.leaving = true;
+      return;
+    }
+    t.seats = t.seats.filter((p) => p.id !== id);
+    if (!t.seats.some((p) => !p.bot)) return afterHand(t, now);
+    promote(t);
+  } else if (action.type === 'start' && t.ready) {
+    check(!t.hand && seat && !seat.bot, 'Hãy tham gia bàn trước khi chơi tiếp.');
+    check(!t.ready.includes(id), 'Bạn đã xác nhận chơi tiếp.');
+    check(practice(t) || balance(s, id) >= stake(t), 'Ví không đủ tiền cược đầu ván.');
+    if (t.seats.every((p) => p.bot || p.id === id || t.ready.includes(p.id))) return start(s, now);
+    // Giữ phiên bản nút cho những người xác nhận cùng lúc. Chia bài sẽ đổi phiên bản.
+    t.ready.push(id);
+    return;
   } else {
     check(!t.hand && owner(t) === id, 'Chỉ chủ bàn đang chờ mới có thể thao tác. Nhấn Tham gia trước.');
     if (action.type === 'ante') {
@@ -118,27 +146,25 @@ function lobby(s, user, action, now) {
         'Nhập mức cược từ mức tối thiểu đến số dư của bạn.',
       );
       t.ante = action.amount;
-      t.seats = t.seats.filter((p) => !p.bot);
     } else if (action.type === 'bot') {
       const count = t.seats.filter((p) => p.bot).length;
       check(t.seats.length < 6, 'Bàn đã đủ 6 ghế.');
-      const available = practice(t) ? 5 : Math.floor(t.bank / stake(t));
-      check(available > count, 'Quỹ BOT chưa đủ. Nhờ admin nạp quỹ hoặc chọn Đấu tập trên Dashboard.');
       t.seats.push({ id: 'b' + count, name: bots[count], bot: true });
     } else if (action.type === 'start') return start(s, now);
     else check(false, 'Thao tác không hợp lệ.');
   }
   if (!t.hand) {
     t.revision++;
-    t.expires = now + 120000;
+    if (t.ready) t.ready = [];
+    t.expires = hasBots(t) ? 0 : now + 120000;
   }
 }
 
 function pay(s, p, amount, now) {
   const left = chips(s, p);
   check(positive(amount) && amount <= left, 'Số tiền vượt quá số dư hiện tại.');
-  if (p.bot || practice(s.lieng)) p.stack -= amount;
-  else wallet(s, p.id, periods(now).day).balance -= amount;
+  if (p.stack != null && (p.bot || practice(s.lieng))) p.stack -= amount;
+  else if (!p.bot) wallet(s, p.id, periods(now).day).balance -= amount;
   p.bet += amount;
   p.all = left === amount;
 }
@@ -148,17 +174,18 @@ function start(s, now) {
     n = t.seats.length,
     ante = stake(t);
   check(n >= 2, 'Thêm BOT hoặc chờ ít nhất một người khác.');
-  const count = t.seats.filter((p) => p.bot).length;
-  const botStack = count ? Math.floor(t.bank / count) : 0;
+  check(t.seats.some((p) => !p.bot), 'Cần ít nhất một người chơi.');
+  check(positive(ante * n), 'Tổng cược vượt độ chính xác lưu trữ.');
   const hands = deal(n);
   const players = t.seats.map((seat, i) => {
-    const stack = practice(t) ? Math.max(100000, ante) : seat.bot ? botStack : 0;
-    const p = { ...seat, stack, cards: hands[i], bet: 0, action: 'Cược', acted: false };
+    const p = { ...seat, cards: hands[i], bet: 0, action: 'Cược', acted: false };
+    if (!seat.bot && practice(t)) p.stack = Math.max(100000, ante);
     check(chips(s, p) >= ante, seat.name + ' không đủ tiền. Hãy rời bàn hoặc bổ sung số dư.');
-    if (seat.bot && !practice(t)) t.bank -= stack;
-    pay(s, p, ante, now);
     return p;
   });
+  for (const p of players) pay(s, p, ante, now);
+  delete t.ready;
+  t.expires = 0;
   t.hand = { players, turn: (t.seq % n) - 1, raises: 0, started: now };
   t.seq++;
   next(s, now);
@@ -221,8 +248,8 @@ function act(s, id, action, now) {
 function tick(s, now) {
   const t = s.lieng;
   if (!t.hand) {
-    if (!t.expires || now < t.expires) return false;
-    clear(t, now);
+    if (!deadline(t) || now < deadline(t)) return false;
+    resetTable(t);
     return;
   }
   const h = t.hand,
@@ -234,11 +261,11 @@ function tick(s, now) {
     ? decide({
         id: p.id,
         cards: p.cards,
-        left: p.stack,
+        left: chips(s, p),
         due: need,
         ante: stake(t),
         raises: h.raises,
-        canRaise: canRaise(h),
+        canRaise: canRaise(h) && h.players.some((seat) => !seat.bot && live(seat)),
         difficulty: t.config.difficulty,
       })
     : { type: need ? 'fold' : 'call' };
@@ -252,8 +279,8 @@ function finish(s, now, cancel) {
   const reveal = !cancel && players.filter((p) => !p.fold).length > 1;
   const rows = players.map((p, i) => {
     if (!practice(t)) {
-      if (p.bot) t.bank += p.stack + awards[i];
-      else wallet(s, p.id, periods(now).day).balance += awards[i];
+      if (!p.bot) wallet(s, p.id, periods(now).day).balance += awards[i];
+      else if (p.stack != null) t.bank += p.stack + awards[i]; // Ván đã trích quỹ ở 1.0.65.
     }
     const show = reveal && !p.fold;
     return {
@@ -268,7 +295,7 @@ function finish(s, now, cancel) {
   });
   t.history.unshift({ number: t.seq, at: now, label: label(s), total: sum(players), rows, pots, cancel });
   t.history.length = Math.min(15, t.history.length);
-  clear(t, now);
+  afterHand(t, now);
 }
 
 // Bảo đảm luôn có thể trả cả quỹ và khoản Tài Xỉu chờ quyết toán.
@@ -278,9 +305,9 @@ function checkFunds(s) {
   if (!t?.hand || practice(t)) return;
   const players = t.hand.players,
     total = sum(players);
-  let maxBank = t.bank;
+  let legacy = 0;
   for (const p of players) {
-    if (p.bot) maxBank += p.stack;
+    if (p.bot) legacy += p.stack ?? 0;
     else {
       const pending = s.round?.phase === 'result' ? 0 : (s.round?.bets?.[p.id]?.amount ?? 0);
       check(
@@ -290,7 +317,7 @@ function checkFunds(s) {
     }
   }
   check(
-    !players.some((p) => p.bot) || Number.isSafeInteger(maxBank + total),
+    !players.some((p) => p.bot && p.stack != null) || Number.isSafeInteger(t.bank + legacy + total),
     'Quỹ BOT vượt độ chính xác lưu trữ.',
   );
 }
@@ -299,7 +326,9 @@ module.exports = {
   config,
   defaults,
   fresh,
-  fund,
+  resetTable,
+  deadline,
+  hasBots,
   lobby,
   act,
   tick,

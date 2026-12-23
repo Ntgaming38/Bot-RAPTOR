@@ -54,7 +54,9 @@ function decide({ id, cards, left, due, ante, canRaise, raises, difficulty }, ra
   const v = score(cards).value;
   const mood = [-18, 12, 20, random(51) - 25, 0][Number(id.slice(1))];
   const strength = v >= 200 ? 100 : v >= 100 ? 83 : v * 8;
-  const pressure = Math.min(55, Math.round((35 * due) / Math.max(1, left)) + raises * 4);
+  // BOT vô hạn vẫn cân nhắc độ lớn của cú tố so với tiền cược đầu ván.
+  const reference = Number.isFinite(left) ? left : 10 * ante;
+  const pressure = Math.min(55, Math.round((35 * due) / Math.max(1, reference)) + raises * 4);
   const chance =
     difficulty === 'easy' ? random(80) : strength + mood - (difficulty === 'hard' ? pressure : pressure / 2);
   if (due && chance < random(45) && random(100) > 15) return { type: 'fold' };
