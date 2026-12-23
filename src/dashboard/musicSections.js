@@ -61,7 +61,7 @@ const find = `<div class="tool"><h3>Tìm bài hát</h3>
 <small>Vào voice bằng tài khoản đang đăng nhập. Nhập tên, thêm “sc ” trước tên để tìm SoundCloud hoặc dán link YouTube và SoundCloud. Bấm Thêm bài để bắt đầu nếu phòng đang trống.</small>
 <form class="line" id="mx-search"><input aria-label="Tên bài hoặc liên kết" id="mx-query" maxlength="500" placeholder="Tên bài hoặc liên kết" required><button class="accent">Tìm bài</button></form>
 <div id="mx-results" class="x-list"></div></div>
-<div class="tool"><h3>AI DJ</h3><small>Chọn tâm trạng để xem gợi ý. Bấm Tìm để chọn bản thu. Khi Gemini chưa sẵn sàng, bot dùng gợi ý có sẵn.</small>
+<div class="tool"><h3>AI DJ</h3><small>Chọn tâm trạng để xem gợi ý. Bấm Tìm để chọn bản thu. Khi VPS AI chưa sẵn sàng, bot dùng gợi ý có sẵn.</small>
 <div class="line"><select id="mx-mood" aria-label="Tâm trạng">${options(Object.entries(moods).map(([v,[label]])=>[v,label]))}</select><button id="mx-suggest">Gợi ý bài</button></div>
 <small id="mx-source"></small><div id="mx-picks" class="x-list"></div></div>
 <div class="tool"><h3>Radio</h3><small>Phát nhạc SoundCloud theo thể loại sau khi hết hàng chờ. Bật radio sẽ tắt lặp. Tắt radio vẫn giữ bài đang nghe.</small>

@@ -19,7 +19,7 @@ module.exports = {
     console.log('[casino-clock] RAPTOR '+require('../../package.json').version+' · Bật đếm giây Discord');
     require('../casino/service').service.start(client).catch(e => console.warn('[casino]', e.message));
     require('../lieng/service').service.start(client).catch(e => console.warn('[lieng]',e.message));
-    require('../utils/aiLocal').start().catch(e => console.warn('[ai-local]', e.code || e.name));
+    require('../migrations/retireAiCache').retire().catch(e => console.warn('[ai-cache]', e.code || e.name));
     // Chụp link mời (role theo link mời) + bật quét nhắc việc / bình chọn
     try { await require('../utils/inviteRoles').primeAll(client); } catch (e) { console.warn('[invite-prime]', e?.message); }
     try { require('../utils/reminders').startScanner(client); } catch {}

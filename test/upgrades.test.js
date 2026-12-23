@@ -179,40 +179,21 @@ test('lyrics follow timestamps, including centiseconds, pauses, seeking and song
   t.mock.timers.tick(3000);
   assert.equal(edits.length, 2);
 });
-function allowRemoteForTest(t){
-  const old=process.env.AI_ALLOW_EXTERNAL;
-  process.env.AI_ALLOW_EXTERNAL='true';
-  t.after(()=>{if(old===undefined)delete process.env.AI_ALLOW_EXTERNAL;else process.env.AI_ALLOW_EXTERNAL=old;});
-}
 test('AI DJ respects opt-in, strips links and falls back without sending user context', async t => {
-  allowRemoteForTest(t);
-  const ai = require('../src/utils/aiChat');
+  const ai = require('../src/utils/aiVps');
   const dj = require('../src/commands/music/aidj');
-  t.mock.method(ai, 'keyConfigured', () => true);
-  const call = t.mock.method(ai, 'callModel', async (_cfg, turns) => {
+  t.mock.method(ai, 'configured', () => true);
+  const call = t.mock.method(ai, 'chat', async (_cfg, turns) => {
     assert.deepEqual(turns,[{ role:'user', content:'Thư giãn' }]);
     return 'Tên bài - Nghệ sĩ\n@everyone - test\nhttps://bad.com - test';
   });
   await dj.suggestions({}, 'chill', '1');
   assert.equal(call.mock.callCount(),0);
-  const st = { aiChatCfg: { enabled: true, provider:'gemini' } };
+  const st = { aiChatCfg: { enabled: true, provider:'vps' } };
   assert.deepEqual((await dj.suggestions(st,'chill','1')).list, ['Tên bài - Nghệ sĩ']);
   call.mock.mockImplementation(async () => { throw Error('offline'); });
   assert.match((await dj.suggestions(st,'night','1')).source, /có sẵn/);
 });
-test('AI retry omits unsupported reasoning parameter without relying on Discord message scope', async t => {
-  allowRemoteForTest(t);
-  const ai = require('../src/utils/aiChat');
-  const bodies = [];
-  t.mock.method(global, 'fetch', async (_, opts) => {
-    bodies.push(JSON.parse(opts.body));
-    if (bodies.length === 1) return new Response('unsupported reasoning', { status: 400 });
-    return Response.json({ choices: [{ message: { content: 'OK' } }] });
-  });
-  assert.equal(await ai.callModel({ model: 'sample', persona: 'test' }, []), 'OK');
-  assert.equal(bodies[1].reasoning_effort, undefined);
-});
-
 const dashboard = require('../src/dashboard/music');
 test('music web routes enforce guild access, reject stale moves and save the updated queue', async t => {
   const express = require('express');

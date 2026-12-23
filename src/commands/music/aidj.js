@@ -12,14 +12,14 @@ async function suggestions(st, mood, gid) {
   const [label, ...local] = moods[mood];
   const cfg = ai.cfgOf(st);
   const fallback = { list: local, source: 'Gợi ý có sẵn' };
-  if (!cfg.enabled || cfg.provider !== 'gemini' || !ai.keyConfigured() || st.maintenanceGroups?.includes('ai') ||
+  if (!cfg.enabled || st.maintenanceGroups?.includes('ai') ||
       st.disabledCommands?.includes('ai')) return fallback;
   const key = gid + ':' + mood;
   const hit = cache.get(key);
   if (hit?.until > Date.now()) return hit.job;
   const job = (async () => {
     try {
-      const raw = await ai.callModel({ ...cfg, persona: 'Gợi ý đúng 5 bài hát Việt có thật. Mỗi dòng chỉ ghi tên bài - nghệ sĩ. Không gửi liên kết.' },
+      const raw = await require('../../utils/aiVps').chat({ ...cfg, persona: 'Gợi ý đúng 5 bài hát Việt có thật. Mỗi dòng chỉ ghi tên bài - nghệ sĩ. Không gửi liên kết.' },
         [{ role: 'user', content: label }]);
       const list = [...new Set(raw.split('\n').map(x => x.replace(/^[-*\d.)\s]+/, '').trim())
         .filter(x => x.length >= 4 && x.length <= 95 && !/[:<>@/\\]|www\.|\.(com|be|vn)\b/i.test(x) && x.includes(' - ')))].slice(0, 5);

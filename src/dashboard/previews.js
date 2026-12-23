@@ -140,7 +140,7 @@ module.exports = function previews($, ctx, templates, describe, ordinal) {
     'sf-save':()=>({target:ch('sf-ch'),body:'🎬 **Video mới trên TikTok!**\n[Tiêu đề video]\n[Liên kết đến video mới]',
       tip:yes('sf-on')?'Mẫu thông báo khi có video mới. Bot kiểm tra nguồn mỗi 10 phút.':'Thông báo video đang tắt.'}),
     'ai-save':()=>({target:val('ai-channel')?ch('ai-channel'):'Khi thành viên nhắc đến bot',body:({friendly:'Chào bạn! Hôm nay bạn thế nào?',playful:'RAPTOR có mặt! Hôm nay tám chuyện hay bật nhạc nào?',formal:'Xin chào. Tôi có thể giúp bạn tìm thông tin server hoặc điều khiển nhạc.'})[val('ai-tone')],
-      tip:yes('ai-on')?'Minh họa vị trí phản hồi bằng '+selected('ai-provider')+'. Xem trước không gọi AI.':'Trò chuyện AI đang tắt.'}),
+      tip:yes('ai-on')?'Minh họa phản hồi từ VPS riêng. Xem trước không gọi AI.':'Trò chuyện AI đang tắt.'}),
     'x-save':()=>({target:val('x-channel')?ch('x-channel'):'Chưa chọn kênh',body:'🎉 @'+viewer()+' đã lên **level 2**!',
       tip:val('x-on')!=='1'?'Hệ thống cấp độ đang tắt.':(val('x-msg')!=='1'?'Thông báo lên cấp đang tắt. ':val('x-channel')?'Chỉ gửi vào kênh đã chọn. ':'Chưa chọn kênh nên bot không gửi tin. ')+
         val('x-min')+'–'+val('x-max')+' XP mỗi '+val('x-cd')+' giây. '+(val('x-vc-on')==='1'?val('x-vc-xp')+' XP mỗi phút thoại.':'')}),

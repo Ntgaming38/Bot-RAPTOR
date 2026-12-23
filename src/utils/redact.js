@@ -11,6 +11,7 @@ const util = require('util');
 const SECRET_KEYS = [
   'DISCORD_TOKEN',
   'MONGODB_URI',
+  'AI_VPS_KEY',
   'AI_API_KEY',
   'AI_BRIDGE_SECRET',
   'TELEGRAM_BOT_TOKEN',

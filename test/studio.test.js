@@ -115,7 +115,6 @@ test('Role panel updates one existing message and does not repost on failed read
 // Dùng schema MongoDB và discord.js thật, thay kết nối ra ngoài bằng dữ liệu trong bộ nhớ.
 test('Dashboard routes persist styles separately, validate links and send only on explicit tests',async t=>{
   t.mock.method(db,'isMongo',()=>true);
-  t.mock.method(db.AiBridgeItem,'countDocuments',async()=>0);
   for(const model of [db.WelcomeSettings,db.GoodbyeSettings,db.GuildSettings,db.LogSettings,db.AnnounceSettings,
     db.StatsSettings,db.LeaderboardSettings]){
     let doc={guildId:guild.id};

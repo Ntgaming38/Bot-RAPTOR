@@ -6,6 +6,13 @@ ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
 [Lịch sử đầy đủ đến bản 1.0.64](docs/CHANGELOG-1.0.64.md)
 
+## 1.0.71 — 2026-12-24 · Tách AI sang VPS riêng
+
+- Máy chạy Discord không còn tải, cài hoặc chạy mô hình AI. Gỡ các nút cài, đổi, thử và khởi động lại mô hình cùng các kết nối cũ. BOT Liêng vẫn tự tính nước đi.
+- AI Chat mặc định tắt trên mọi server. Chủ bot cấu hình VPS AI qua HTTPS trong môi trường của dịch vụ rồi quản trị viên bật bằng `/ai on`. Nếu máy AI mất kết nối, bot không chuyển tin nhắn sang dịch vụ khác.
+- Trên máy Bot_RAPTOR, sau khi trình cập nhật xác nhận Discord, bot dọn bộ nhớ đệm do RAPTOR cài. Chỉ xóa mô hình và gói chạy khớp SHA-256. Giữ tệp lạ, dữ liệu người chơi và cấu hình server.
+- Kiểm tra bằng `npm test` và `/health`. Khi chưa kết nối, `ai.status` là `off` và `ai.local` là `false`. Kiểm tra `ai.cleanup.phase` để xác nhận dọn xong.
+
 ## 1.0.70 — 2026-12-23 · Liêng tự chia ván và tăng thời gian mỗi lượt
 
 - Bản trước phải bấm chơi tiếp sau mỗi ván có BOT và bàn toàn người thật mất ghế sau khi so bài. Giờ bấm **Bắt đầu** một lần, xem kết quả 6 giây rồi bàn tự chia. Chơi một mình với BOT có thể bấm **Chơi tiếp** để bỏ qua thời gian chờ. Nếu chỉ còn một người thiếu đối thủ, RAPTOR thêm một BOT.

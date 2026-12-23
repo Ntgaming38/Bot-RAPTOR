@@ -65,15 +65,30 @@ Bộ hẹn giờ chạy ngay lần đầu và kiểm tra lại khoảng 2 phút 
 
 Nếu đang cập nhật, hãy chờ lượt đó kết thúc trước khi sửa mã trên VPS. Bộ cập nhật chạy từ bản cài riêng trong `.git` để vẫn khôi phục được khi bản mới lỗi. Khi cần nâng cấp chính bộ cập nhật hoặc đổi đường dẫn Node.js, chạy lại dòng cài đặt.
 
-## RAPTOR 1.0.54 · Trò chuyện và điều khiển bot bằng tiếng Việt
+## RAPTOR 1.0.71 · AI Chat qua VPS riêng
 
-**AI Chat không trừ Coin.** Sau khi cập nhật, bot mặc định dùng chế độ trên VPS kể cả khi đã lưu khóa Gemini hoặc từng chọn Muse. Lệnh, tra cứu server và trả lời cơ bản chạy ngay khi quản trị viên bật AI Chat. Hỏi đáp tự do cần một mô hình cài trên VPS. Tài nguyên máy chủ vẫn do chủ bot quản lý.
+**AI Chat mặc định tắt và không trừ Coin.** RAPTOR không cài mô hình trên máy Discord. Chỉ bật khi đã có máy AI riêng. BOT Liêng vẫn hoạt động độc lập.
+
+### Kết nối máy AI
+
+1. Trên VPS AI, chạy máy chủ có API tương thích OpenAI. Giới hạn truy cập qua mạng riêng như Tailscale. Dùng HTTPS và khóa riêng cho API. Máy AI không cần token Discord hay thông tin MongoDB.
+2. Đặt các biến sau trong `.env` của RAPTOR. Thay các giá trị minh họa bằng URL gốc của API, khóa truy cập và mã mô hình thật do máy AI công bố. Bot tự nối thêm `/chat/completions`.
+
+```dotenv
+AI_VPS_ENABLED=true
+AI_VPS_URL=https://ai.example.invalid/v1
+AI_VPS_KEY=replace-with-private-key
+AI_VPS_MODEL=replace-with-model-id
+```
+
+3. Khởi động lại dịch vụ RAPTOR. `/health` hiển thị `ai.status=configured` khi đã có cấu hình hợp lệ. Để kiểm tra kết nối thực, bật trong một server thử rồi gửi câu hỏi. Nếu VPS AI mất kết nối, RAPTOR không chuyển tiếp sang nhà cung cấp khác.
+4. Muốn ngắt kết nối trên toàn bot, đặt `AI_VPS_ENABLED=false` và khởi động lại dịch vụ. Các biến cũ dành cho AI cục bộ, Gemini hoặc Muse không có hiệu lực.
 
 ### Bật trên Discord
 
 1. Vào **Dashboard → Trò chuyện AI**, bật AI Chat và chọn kênh. Nếu bỏ trống, RAPTOR chỉ trả lời khi được tag. Nên chọn kênh riêng với kênh nhận yêu cầu bài hát. Khi đặt trùng kênh, AI Chat được ưu tiên.
 2. Chọn **Thân thiện**, **Hài hước** hoặc **Chuyên nghiệp**. Hai tùy chọn ghi nhớ và điều khiển bằng tin nhắn có thể bật tắt riêng. Bấm **Lưu AI Chat**.
-3. Dùng `/ai status` để xem trạng thái mô hình và kênh. Các lệnh `/ai on`, `/ai off`, `/ai channel`, `/ai persona` và `/ai reset` dành cho người quản lý server.
+3. Dùng `/ai status` để xem cấu hình VPS AI và kênh. Các lệnh `/ai on`, `/ai off`, `/ai channel`, `/ai persona` và `/ai reset` dành cho người quản lý server.
 
 | Thử nhắn trong kênh đã chọn | RAPTOR xử lý |
 |---|---|
@@ -88,46 +103,12 @@ Nếu đang cập nhật, hãy chờ lượt đó kết thúc trước khi sửa
 | Ai đang đứng đầu bảng xếp hạng? | Chọn xem thứ hạng Coin hoặc cấp độ, không công khai số dư |
 | Mở bảng quản trị, mở thư viện nhạc, RAPTOR làm được gì? | Mở bảng chức năng cá nhân để tiếp tục theo quyền Discord |
 
-Mô hình chỉ tạo văn bản. Bot chỉ thực hiện thao tác nhận diện trực tiếp từ lời người dùng, không thực thi chỉ dẫn sinh ra bởi mô hình. Tránh gửi thông tin nhạy cảm trong kênh chat chung. Bộ nhớ hội thoại tách theo server, kênh và người, lưu trong RAM tối đa 20 tin, dùng tối đa 10 tin gần nhất (Qwen3 4B Instruct dùng câu mới và tối đa 4 cặp hỏi đáp gần nhất trong cửa sổ 4.096 token, các bản Qwen3 nhỏ dùng 3 tin), hết hạn sau 30 phút không tương tác hoặc khi bot khởi động lại. `/ai reset` xóa bộ nhớ của cả kênh. Việc xóa bộ nhớ không xóa tin trên Discord.
+Máy AI chỉ trả lời bằng văn bản. Chỉ tin nhắn của người dùng mới được xử lý như yêu cầu chạy lệnh. Khi bật chat, VPS AI có thể nhận câu hỏi, hướng dẫn của server, dữ liệu công khai liên quan và tối đa 4 cặp hỏi đáp gần nhất nếu bật ghi nhớ. Ngữ cảnh tách theo server, kênh và người dùng, hết hạn sau 30 phút không tương tác hoặc khi khởi động lại. `/ai reset` xóa bộ nhớ của kênh và giữ tin nhắn Discord.
 
-### Hỏi đáp tự do trên VPS
+### Theo dõi hoạt động
 
-Bạn có thể yêu cầu RAPTOR so sánh theo tiêu chí, hướng dẫn từng bước hoặc nêu số ví dụ cụ thể. Khi cần câu trả lời nhanh, thêm “trả lời ngắn gọn”. Bot tiếp nhận tối đa 2.000 ký tự mỗi tin. Với câu dài hơn, bot nhắc bạn chia tin để tránh bỏ sót ý cuối. Câu trả lời chi tiết có thể mất hơn một phút trên VPS ít CPU. Khi hỏi phần thưởng và thời gian chờ điểm danh, RAPTOR đọc cấu hình thật của server mà không tự nhận thưởng.
-
-
-**Qwen3 trên Linux x64**. Trong **Dashboard → Trò chuyện AI**, chọn **Trên VPS** rồi **Cài Qwen trên VPS**. Chỉ chủ ứng dụng Discord hoặc tài khoản được đặt làm `BOT_OWNER_ID` mới có nút cài cho toàn máy. Chờ báo sẵn sàng, bật AI Chat cho server và lưu. Có thể dùng `/ai status` để xem trạng thái và kênh. Mô hình nhỏ có thể trả lời sai, phù hợp hơn với các câu ngắn.
-
-- Cần `curl`, `tar`, môi trường chạy được bản Linux x64 của llama.cpp và khoảng 1 GB RAM khả dụng. Bản khởi đầu 0.6B tải một lần khoảng 547 MB từ bản phát hành llama.cpp b13372 và kho mô hình Ollama. Kiểm tra SHA-256 trước khi giải nén hoặc dùng lại. Không cần chạy dịch vụ Ollama hay mở cổng Internet.
-- Tiến trình riêng chỉ nghe trên loopback, dùng khóa tạm, một luồng cho 0.6B và tối đa hai luồng cho 1.7B hoặc 4B Instruct, tối đa 320 token cho câu thường, 768 token cho yêu cầu chi tiết trên 4B Instruct hoặc 480 token trên hai bản nhỏ và 128 token khi bạn yêu cầu ngắn gọn, nhả mô hình khi rảnh 120 giây. Nếu bot chạy bằng root, Qwen chạy bằng UID/GID 65534 và dùng bộ nhớ đệm `/var/cache/bot-raptor-ai`. Tài khoản thường dùng `data/ai-local`.
-- Thay cho nút cài, chạy `node scripts/setup-ai.cjs && systemctl restart bot-raptor.service` trong thư mục dự án bằng tài khoản chạy bot. Đặt `AI_LOCAL_AUTO=true` nếu muốn tự cài khi Discord đăng nhập và thiếu mô hình Ollama mặc định. Đặt `AI_LOCAL_AUTO=false` để chặn Qwen đi kèm. Lệnh tắt `AI_LOCAL_MODEL=off` luôn được ưu tiên.
-- `/health` chỉ cung cấp trạng thái chung. Với Qwen đi kèm, `ai.status=ready` xác nhận mô hình đã tạo được văn bản khi khởi động. `basic` là chỉ dùng tính năng cơ bản. Khi khởi động lỗi, kiểm tra nhật ký `journalctl -u bot-raptor.service -g ai-local -n 15 --no-pager`. Mỗi server vẫn tự bật hoặc tắt AI và chọn kênh.
-
-#### Theo dõi hoạt động
-
-- **Dashboard → Vận hành RAPTOR** xuất hiện cho chủ bot tại trang chọn server và trong mục **Trò chuyện AI**. Bảng làm mới mỗi 15 giây khi trang đang mở. Nút **Khởi động lại AI** chỉ chạy lại llama.cpp tích hợp nếu hàng đợi trống và AI đang rảnh. Bot Discord vẫn hoạt động.
-- Bảng hiển thị CPU toàn VPS, RAM khả dụng theo Ubuntu, đĩa trống và thời gian tạo câu trả lời của tối đa 20 lượt AI cục bộ thành công gần nhất. Cảnh báo khi RAM khả dụng dưới 10% hoặc 512 MiB, ổ đĩa trống dưới 10% hoặc 1 GiB.
-- Phiên bản GitHub lấy từ lần tải nhánh main gần nhất. Chủ bot có thể xem tối đa 6 lần triển khai hoặc lỗi gần đây trong 2.200 dòng nhật ký dịch vụ. Nếu VPS chặn một bản lỗi, cảnh báo vẫn hiện khi các lượt kiểm tra tiếp theo bỏ qua bản đó. Thông báo trên Dashboard chỉ xem được khi bot và web đang chạy. Không gửi tin nhắn riêng.
-- Với chế độ chỉ giữ 4B, sau lỗi thiếu RAM khả dụng lúc khởi động, RAPTOR tự thử lại sau 1, 2, 4 rồi 5 phút mỗi lần. Nếu tổng RAM thấp hơn yêu cầu, cần nâng RAM trước khi khởi động lại AI.
-- Khi chờ AI cục bộ quá 1,5 giây, người hỏi thấy vị trí trong hàng. RAPTOR cập nhật chính tin này khi có câu trả lời. Nội dung dài được chia thành các tin tối đa 1.900 ký tự. Giới hạn sinh văn bản của mô hình vẫn áp dụng.
-
-#### Chọn mô hình dùng chung
-
-- Trên VPS `bot-raptor` đã bật Qwen và trình tự cập nhật, bản 1.0.57 ưu tiên riêng Qwen3 4B Instruct. Khi 4B trả lời đúng câu thử và lưu lựa chọn thành công, bot xóa hai tệp 0.6B và 1.7B đã xác minh SHA-256 trong thư mục riêng. Chế độ này tắt so sánh và chuyển mô hình trên Dashboard, kể cả sau khi khởi động lại. Cấu hình ghim bản nhỏ hoặc `AI_LOCAL_PRESET=compare` được ưu tiên nếu chủ máy chủ động đặt lại.
-- Trong `/health`, `ai.storage.phase=clean` cho biết hai tệp cũ đã vắng mặt. `removedBytes` đếm dung lượng tệp đã xóa trong lần khởi động này. Trạng thái `incomplete` có nghĩa là còn tệp chưa thể dọn an toàn. Nếu kiểm tra 4B hoặc lưu lựa chọn thất bại, bot giữ nguyên các tệp cũ.
-
-
-- Trên các VPS khác, Qwen tích hợp và trình tự cập nhật RAPTOR sẽ thử hai bản lớn hơn nếu chưa ghim mô hình. Khi Ollama không hoạt động, tên cũ trong `AI_LOCAL_MODEL` không ghim bản llama.cpp. Cần ít nhất 2.350 MiB RAM khả dụng cho 1.7B và 4.050 MiB cho 4B khi thử từng bản. Máy khác có thể dùng nút **Thử 1.7B và 4B** trong **Trò chuyện AI**. Dự trù 3,86 GB tải thêm và giữ ít nhất 640 MiB trống sau mỗi lần tải. Bot kiểm tra RAM khả dụng trước và sau khi tải. Nếu thiếu RAM khả dụng lúc khởi động, sau 150 giây bot thử lại một lần khi rảnh. Trạng thái `memory_capacity` nghĩa là tổng RAM Ubuntu nhận được thấp hơn mức cần cho bản đó. Đối chiếu `free -h` với cấu hình VPS.
-- `qwen3:1.7b` được ưu tiên để thay 0.6B khi trả lời đúng câu kiểm tra. `qwen3:4b-instruct` là bản Instruct 2507, phù hợp để thử các câu phức tạp nếu chấp nhận độ trễ cao hơn. Hai mô hình được thử lần lượt. Khi chuyển, bản hiện tại tiếp tục phục vụ đến lúc bản mới sẵn sàng và hoàn tất các lượt đang xử lý. Sau đó chỉ còn một mô hình chạy.
-- Chỉ chủ ứng dụng hoặc `BOT_OWNER_ID` được đổi giữa các mô hình đã kiểm tra bằng nút **Đổi mô hình**. Thay đổi áp dụng cho toàn bộ server dùng AI trên VPS. Server vẫn tự bật AI Chat và chọn kênh riêng. Kiểm tra mô hình và số luồng bằng `/ai status`. Mục `ai.checks` trong `/health` cho biết kết quả và thời gian trả lời câu thử ngắn, không phải thời gian trả lời người dùng.
-- Đặt `AI_LOCAL_PRESET=qwen3:0.6b`, `qwen3:1.7b` hoặc `qwen3:4b-instruct` để ghim mô hình khi Qwen tích hợp đã bật. Dùng `AI_LOCAL_PRESET=compare` để thử cả hai khi có đủ tài nguyên. Giữ lựa chọn cũ trên đĩa nếu bản mới không tải được. `AI_LOCAL_AUTO=false` chặn các bản tích hợp. `AI_LOCAL_MODEL=off` tắt toàn bộ mô hình cục bộ.
-- Dữ liệu mô hình và lựa chọn lưu trong thư mục bộ nhớ đệm riêng. Nhật ký và trang trạng thái chỉ ghi kết quả kiểm tra kỹ thuật, không ghi nội dung câu trả lời.
-
-**Dùng Ollama có sẵn**
-
-- Cài [Ollama cho Linux](https://docs.ollama.com/linux) trên cùng máy với RAPTOR nếu VPS đủ tài nguyên. Để chỉ dùng mô hình cục bộ, đặt `OLLAMA_NO_CLOUD=1` trong môi trường **dịch vụ Ollama** theo [hướng dẫn chính thức](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features). Giữ cổng 11434 chỉ nghe trên máy.
-- Tải mô hình một lần bằng `ollama pull qwen3:1.7b`. Kiểm tra bằng `ollama list` và `/ai status` sau khoảng 30 giây. Không cần thêm khóa API. RAPTOR ưu tiên mô hình Ollama có sẵn trên máy.
-- Để chọn mô hình khác đã có trên máy, đặt `AI_LOCAL_MODEL` trong môi trường RAPTOR rồi khởi động lại bot. Đặt `AI_LOCAL_MODEL=off` để chỉ dùng chế độ cơ bản. Khi mô hình không khả dụng hoặc trả lời quá chậm, bot vẫn nhận lệnh và trò chuyện đơn giản.
-- Giữ `AI_ALLOW_EXTERNAL=false` để khóa API bên ngoài. Chỉ khi chủ VPS chủ động đặt `AI_ALLOW_EXTERNAL=true` thì Gemini và Muse mới có thể hoạt động theo cấu hình server, kể cả cài đặt đã lưu trước 1.0.49. Các dịch vụ ngoài có thể thu phí và nhận nội dung chat. Không gửi khóa trong Discord.
+- Chủ bot xem CPU, RAM, ổ đĩa, hàng chờ và lịch sử cập nhật trong **Dashboard → Vận hành RAPTOR**. Bảng tự làm mới mỗi 15 giây.
+- Trên máy `bot-raptor` được quản lý bằng trình tự cập nhật, bản 1.0.71 dọn bộ nhớ đệm cũ trong `/var/cache/bot-raptor-ai` sau khi xác nhận Discord. Kiểm tra `ai.cleanup.phase` trong `/health`. Giá trị `clean` xác nhận đã dọn xong, `kept` hoặc `incomplete` báo cần kiểm tra thủ công, `skipped` nghĩa là ngoài phạm vi dọn. `removedBytes` chỉ tính tệp mô hình và gói cài đặt xóa trong lần chạy này.
 
 ## RAPTOR 1.0.48 · Danh sách server, cấp độ và ví Coin
 
@@ -262,7 +243,7 @@ Quản trị viên chọn `/theme` → **05 · Tokyo Arcade**, hoặc vào **Das
 | `/voteskip` | Cần quá nửa số người thật trong cùng phòng. `/skip` và nút Tiếp chuyển sang bỏ phiếu với người thường khi có vai trò DJ hoặc `vote:true`. |
 | `/sleep minutes:30` | Dừng nhạc và rời voice sau 30 phút. Cho phép 1–720 phút, 0 để hủy. Bỏ trống để xem giờ hẹn. `/musicsettings stay:true` giữ bot trong phòng khi hết bài hoặc vắng người, cho đến khi ngắt hoặc hết hẹn. Mặc định tắt. |
 | `/previous` và `/lyrics` | Phát lại bài trước hoặc xem lời theo tiến trình (mỗi 3 giây, tối đa 13 phút). Nếu LRCLIB thiếu mốc đồng bộ, bot thử lời tĩnh từ lyrics.ovh. |
-| `/aidj` | Chọn tâm trạng rồi chọn một gợi ý để tìm. Gọi AI khi server bật Gemini, có khóa và cho phép dùng AI. Chỉ gửi tâm trạng đã chọn. Có danh sách dự phòng khi AI tắt hoặc gặp lỗi. |
+| `/aidj` | Chọn tâm trạng rồi chọn một gợi ý để tìm. Gọi VPS AI riêng khi chủ bot đã cấu hình và server bật chat. Chỉ gửi tâm trạng đã chọn. Có danh sách dự phòng khi AI tắt hoặc gặp lỗi. |
 | `/shared` và `/pin` | Mỗi server có một playlist chung và một danh sách ghim, tối đa 25 bài mỗi loại. `add` lưu bài hiện tại, `list` chọn phát, `remove` gỡ bài của mình. DJ hoặc quản trị có thể gỡ bài của người khác. Nếu đặt DJ thì chỉ DJ và quản trị được ghim. `/shared play` thêm cả danh sách theo giới hạn hàng chờ. |
 | `/musicrank` và `/wrapped` | Huy hiệu theo tổng giờ nghe và tổng kết server theo tháng. Ví dụ `/wrapped month:2026-12`. Dữ liệu tháng bắt đầu từ 1.0.19, giữ ba tháng hoạt động gần nhất theo múi giờ server. |
 
@@ -293,7 +274,7 @@ Các tính năng khác vẫn mở bằng lệnh, ví dụ `/nowplaying`, `/favor
 | Hệ thống | `/botstatus` hiển thị CPU tiến trình theo một lõi, RAM, ping, thời gian chạy và kho dữ liệu. `/changelog` xem năm bản gần nhất. |
 | Quản lý máy chủ | `/diagnose` kiểm tra thêm tác vụ nền và cấu hình AI. `/errorlog` hiện lỗi hệ thống trong phiên và lỗi nhạc gần đây của server, chỉ hiển thị nhóm lỗi. |
 | Bảo trì | `/maintenance` xem trạng thái hoặc bật/tắt một nhóm lệnh trong server. AI bảo trì sẽ ngừng nhận câu hỏi mới và bỏ qua câu trả lời đang chờ. `/disconnect` và `/musiccheck` vẫn dùng được nếu được bật trên Dashboard. |
-| AI Chat | `/ai status` xem nhà cung cấp. `/ai reset` xóa ngữ cảnh hội thoại trong bộ nhớ của kênh hiện tại, giữ tin nhắn Discord và các kênh khác. |
+| AI Chat | `/ai status` xem trạng thái cấu hình VPS AI. `/ai reset` xóa ngữ cảnh hội thoại trong bộ nhớ của kênh hiện tại, giữ tin nhắn Discord và các kênh khác. |
 
 Tủ nhạc và thống kê lưu trong MongoDB khi bot đã chọn Mongo lúc khởi động,
 hoặc `data/music-library.json` với chế độ JSON. Không cần thêm khóa API.

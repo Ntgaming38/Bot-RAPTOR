@@ -1560,57 +1560,11 @@ function mount(app) {
     catch{res.status(503).json({error:'Chưa đọc được trạng thái VPS.'});}
   });
 
-  // Chỉ chủ ứng dụng Discord hoặc BOT_OWNER_ID được bật mô hình dùng chung cho máy.
-  app.put('/dashboard/api/owner/ai', async (req, res) => {
-    const user=req.session?.user;
-    if(!user) return res.status(401).json({error:'login'});
-    if(!await canListBotGuilds(user)) return res.status(403).json({error:'Chỉ chủ bot mới được cài Qwen.'});
-    if(req.is('application/json') && req.body?.confirm==='restart-ai'){
-      const work=require('../utils/aiChat').workload();
-      if(work.active || work.waiting || !require('../utils/aiLocal').restart())
-        return res.status(409).json({error:'AI đang bận hoặc chưa hỗ trợ khởi động lại.'});
-      return res.status(202).json({ok:true});
-    }
-    if(req.is('application/json') && req.body?.confirm==='compare-1.7b-4b'){
-      const ai=require('../utils/aiLocal');
-      if(!ai.compareModels())return res.status(409).json({error:'Không thể thử lúc này. Hãy tải lại trang để xem trạng thái.'});
-      return res.status(202).json({local:await ai.status()});
-    }
-    if(req.is('application/json') && req.body?.select){
-      const ai=require('../utils/aiLocal');
-      if(!ai.selectModel(req.body.select))return res.status(409).json({error:'Mô hình chưa sẵn sàng hoặc đang chuyển. Hãy tải lại trang.'});
-      return res.status(202).json({local:await ai.status()});
-    }
-    if(!req.is('application/json') || req.body?.confirm!=='qwen3:0.6b')
-      return res.status(400).json({error:'Cần xác nhận cài Qwen3 0.6B.'});
-    const ai=require('../utils/aiLocal');
-    if(!ai.canInstall()) return res.status(409).json({error:'Không thể bắt đầu cài đặt. Hãy tải lại trang để xem trạng thái.'});
-    res.status(202).json({local:await ai.enable()});
-  });
-
-  // AI Chat chỉ dùng API ngoài khi chủ VPS cho phép.
+  // Cấu hình máy AI nằm trên VPS chạy bot, không nhận URL hay khóa từ Dashboard.
   app.get('/dashboard/api/guilds/:gid/aichat', guard, async (req, res) => {
-    const aiChat = require('../utils/aiChat');
     const st = await require('../utils/guildSettings').getGuildSettings(req.params.gid);
-    const cfg = aiChat.cfgOf(st);
-    let bridge = null;
-    try {
-      const aiBridge = require('../utils/aiBridge');
-      bridge = {
-        secretSet: aiBridge.secretConfigured(),
-        pending: await aiBridge.countPending(req.params.gid),
-        fallback24h: await aiBridge.countFallback24h(req.params.gid),
-      };
-    } catch {}
-    const aiLocal=require('../utils/aiLocal');
-    const local={...await aiLocal.status()};
-    const owner=await canListBotGuilds(req.session.user);
-    local.canMonitor=owner;
-    local.canInstall=!local.ready && aiLocal.canInstall() && owner;
-    const canChange=owner && aiLocal.canChangeModels();
-    local.canSelect=!!(canChange && local.choices?.length>1);
-    local.canCompare=!!(canChange && local.ready && local.choices?.length<3);
-    res.json({ ...cfg, keySet:aiChat.keyConfigured(), bridge,local,external:aiChat.externalAllowed() });
+    const cfg = require('../utils/aiChat').cfgOf(st);
+    res.json({ ...cfg, canMonitor:await canListBotGuilds(req.session.user) });
   });
 
   app.put('/dashboard/api/guilds/:gid/aichat', guard, messageStyle.validate, async (req, res) => {
@@ -1618,9 +1572,12 @@ function mount(app) {
     const ai=require('../utils/aiChat'), gs=require('../utils/guildSettings');
     const gid=req.params.gid;
     const old=(await gs.getGuildSettings(gid,{strict:true})).aiChatCfg || {};
-    const provider=b.provider??ai.cfgOf({aiChatCfg:old}).provider;
-    if(!['local','bridge','gemini'].includes(provider))return res.status(400).json({error:'Nguồn AI không hợp lệ.'});
-    if(provider!=='local' && !ai.externalAllowed())return res.status(403).json({error:'Chủ bot đã khóa dịch vụ AI bên ngoài.'});
+    const current=ai.cfgOf({aiChatCfg:old});
+    if((b.provider !== undefined && b.provider !== 'vps') ||
+       ['url','baseUrl','key','apiKey','model'].some(k=>Object.hasOwn(b,k)))
+      return res.status(400).json({error:'Nguồn AI do chủ bot cấu hình trên VPS.'});
+    if(b.enabled===true && !current.configured)
+      return res.status(409).json({error:'Chủ bot chưa cấu hình VPS AI riêng.'});
     const channelId=b.channelId===undefined?old.channelId||null:b.channelId||null;
     if(channelId && channelId!==old.channelId && !levelChannel(client?.guilds.cache.get(gid),channelId))
       return res.status(400).json({error:'Chọn kênh văn bản mà bot có quyền xem và gửi tin.'});
@@ -1628,20 +1585,15 @@ function mount(app) {
       return res.status(400).json({error:'Hãy chọn bật hoặc tắt.'});
     const cfg={
       look:b.look===undefined?old.look:b.look,
-      enabled:b.enabled??(old.enabled===true),channelId,provider,
+      enabled:b.enabled??current.enabled,channelId,provider:'vps',
       memory:b.memory??(old.memory!==false),actions:b.actions??(old.actions!==false),
-      tone:Object.hasOwn(require('../utils/aiLocal').styles,b.tone)?b.tone:old.tone||'friendly',
+      tone:Object.hasOwn(require('../utils/aiConversation').styles,b.tone)?b.tone:old.tone||'friendly',
       persona:String(b.persona===undefined?old.persona||'':b.persona||'').trim().slice(0,1000)||null,
-      model:String(b.model===undefined?old.model||'':b.model||'').trim().slice(0,60)||null,
     };
     await gs.saveGuildSettings(gid,{aiChatCfg:cfg});
-    if(!cfg.enabled || !cfg.memory || old.channelId!==channelId || old.provider!==provider)ai.clearGuild(gid);
+    if(!cfg.enabled || !cfg.memory || old.channelId!==channelId || old.provider!==cfg.provider)ai.clearGuild(gid);
     res.json({ ok: true, ...cfg });
   });
-
-  // Cầu nối AI cho nick 2 (endpoint /ai-bridge/* — xác thực bằng
-  // AI_BRIDGE_SECRET, không dùng session dashboard; xem utils/aiBridge.js)
-  try { require('../utils/aiBridge').registerRoutes(app, { getClient: () => client }); } catch (e) { console.warn('[aiBridge] không gắn được endpoint:', e?.message); }
 
   // ===== Khởi động lại bot (từ dashboard) =====
   app.post('/dashboard/api/guilds/:gid/bot/restart', guard, async (req, res) => {

@@ -40,14 +40,9 @@ module.exports = {
       return interaction.editReply({ content: 'Đã xóa bộ nhớ AI của kênh này. Tin nhắn Discord vẫn được giữ.' });
     }
     if (sub === 'status') {
-      const local=cfg.provider==='local' ? await require('../../utils/aiLocal').status() : null;
-      const source=local ? (local.ready?local.engine+' · '+local.model+(local.threads?' · '+local.threads+' luồng':'')+' · Sẵn sàng trên VPS':local.note)
-        : cfg.provider==='bridge'?'Muse qua cầu nối · Gemini dự phòng':'Gemini · '+cfg.model;
       return interaction.editReply({content:[
         '**AI Chat** · '+(cfg.enabled?'🟢 Đang bật':'⚪ Đang tắt')+' · 0 Coin',
-        'Nguồn trả lời · '+source,
-        ...(local?.pending?['Đang thử '+local.pending.model+' trên VPS.']:[]),
-        'API bên ngoài · '+(aiChat.externalAllowed()?'Chủ bot cho phép':'Đã khóa'),
+        'VPS AI riêng · '+(cfg.configured?'Đã cấu hình':'Chưa kết nối. Chủ bot cần cấu hình VPS AI.'),
         'Kênh · '+(cfg.channelId?'<#'+cfg.channelId+'>':'Khi được tag @RAPTOR'),
         'Ghi nhớ theo người · '+(cfg.memory?'30 phút':'Tắt'),
         'Điều khiển bằng tin nhắn · '+(cfg.actions?'Bật':'Tắt'),
@@ -55,7 +50,9 @@ module.exports = {
       ].join('\n'),allowedMentions:{parse:[]}});
     }
     if (sub === 'on' || sub === 'off') {
-      await gs.saveGuildSettings(interaction.guildId, { aiChatCfg: { ...st.aiChatCfg, enabled:sub==='on' } });
+      if(sub==='on' && !cfg.configured)
+        return interaction.editReply({content:'AI Chat đang tắt. Chủ bot cần cấu hình VPS AI riêng trước.'});
+      await gs.saveGuildSettings(interaction.guildId, { aiChatCfg: { ...st.aiChatCfg, provider:'vps', enabled:sub==='on' } });
       if(sub==='off')aiChat.clearGuild(interaction.guildId);
       const tip=cfg.channelId?'Chỉ trò chuyện trong <#'+cfg.channelId+'>.':'Tag @RAPTOR hoặc chọn kênh bằng /ai channel.';
       return interaction.editReply({embeds:[successEmbed(sub==='on'?'Đã bật AI Chat · 0 Coin. '+tip:'Đã tắt AI Chat.')]});

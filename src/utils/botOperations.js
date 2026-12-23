@@ -133,14 +133,9 @@ function warnings({ram,disk},update){
   return warnings;
 }
 async function snapshot(){
-  const local=require('./aiLocal');
   const [system,update]=await Promise.all([resources(),readUpdates()]);
   const work=require('./aiChat').workload();
-  const ai=local.health();
-  const state=await local.status();
-  return {system,update,warnings:warnings(system,update),work,ai:{
-    model:state.model,phase:state.phase||ai.status,ready:state.ready,retryAt:state.retryAt||null,
-    canRestart:local.canRestart() && !work.active && !work.waiting
-  }};
+  const ai=require('./aiVps').health();
+  return {system,update,warnings:warnings(system,update),work,ai};
 }
 module.exports={snapshot,parseJournal,updateState,warnings};

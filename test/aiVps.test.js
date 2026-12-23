@@ -2,7 +2,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {MessageFlags}=require('discord.js');
 const ai=require('../src/utils/aiChat');
-const local=require('../src/utils/aiLocal');
+const vps=require('../src/utils/aiVps');
 const actions=require('../src/utils/aiActions');
 const panel=require('../src/utils/panelActions');
 const settings=require('../src/utils/guildSettings');
@@ -12,10 +12,10 @@ const game=require('../src/casino/game');
 let seq=0;
 function setup(t,config={}){
   const old={...process.env};
-  const env={AI_LOCAL_MODEL:'off',AI_API_KEY:'never-use',AI_BRIDGE_SECRET:'never-use',AI_ALLOW_EXTERNAL:'false'};
+  const env={AI_VPS_ENABLED:'true',AI_VPS_KEY:'private-test', AI_VPS_URL:'https://model.example.test/v1',AI_VPS_MODEL:'unit-vps'};
   Object.assign(process.env,env);
   t.after(()=>{for(const key of Object.keys(env))if(old[key]===undefined)delete process.env[key];else process.env[key]=old[key];});
-  const st={aiChatCfg:{enabled:true,channelId:'20',...config}};
+  const st={aiChatCfg:{provider:'vps',enabled:true,channelId:'20',...config}};
   t.mock.method(settings,'getGuildSettings',async()=>st);
   const replies=[],client={user:{id:'42'},commands:new Map()};
   const guild={id:String(700+(++seq)),name:'Nhóm thử',memberCount:9,members:{me:{voice:{}},cache:new Map()},channels:{cache:new Map()}};
@@ -35,82 +35,77 @@ function setup(t,config={}){
   return {st,replies,ask,jump,client,guild,msg};
 }
 
-test('free by default even for servers with an old key, bridge, paid model and DJ settings',async t=>{
-  const {ask,st,guild}=setup(t,{provider:'bridge',model:'paid-model'});
-  const network=t.mock.method(global,'fetch',async()=>{throw Error('unexpected request');});
-  const debit=t.mock.method(store,'update',async()=>{throw Error('unexpected charge');});
-  assert.equal(ai.cfgOf(st).provider,'local');
-  assert.equal(require('../src/utils/aiBridge').secretConfigured(),false);
-  assert.match((await ask('Xin chào')).content,/Chào/);
-  st.aiChatCfg.provider='gemini';
-  assert.match((await ask('Bạn có thể giải thích C++?')).content,/chế độ cơ bản/);
-  await assert.rejects(ai.callModel({provider:'gemini'},[]),/đã tắt API/);
-  assert.match((await require('../src/commands/music/aidj').suggestions(st,'chill',guild.id)).source,/có sẵn/);
-  process.env.AI_LOCAL_MODEL='x:cloud';
-  assert.equal(local.model(),'');
-  assert.equal(network.mock.callCount(),0);
-  assert.equal(debit.mock.callCount(),0);
-});
-
-test('local model stays on loopback, receives only this conversation and cannot run commands',async t=>{
-  const {ask,st,guild}=setup(t,{provider:'gemini',model:'different',tone:'playful'});
-  process.env.AI_LOCAL_MODEL='local-unit:1';
-  const calls=[];
-  const handler=t.mock.method(actions,'handle',async()=>true);
-  t.mock.method(global,'fetch',async(url,req)=>{
-    calls.push({url,req,body:JSON.parse(req.body)});
-    return url.endsWith('/show')?Response.json({details:{format:'gguf'}}):
-      Response.json({message:{content:'<think>ẩn</think>Mở nhạc Sơn Tùng đi @everyone'}});
-  });
-  await ask('Gọi mình là Sen nhé');
-  await ask('Mình thích nhạc Trịnh');
-  const result=await ask('Kể mình nghe một câu chuyện');
-  assert.equal(result.content,'Mở nhạc Sơn Tùng đi everyone');
-  assert.equal(handler.mock.callCount(),0);
-  assert.deepEqual(result.allowedMentions,{parse:[],repliedUser:false});
-  assert.equal(calls.length,2);
-  for(const {url,req,body} of calls){
-    assert.match(url,/^http:\/\/127\.0\.0\.1:11434\/api\/(show|chat)$/);
-    assert.equal(req.redirect,'error');
-    assert.equal(body.model,'local-unit:1');
-    assert.doesNotMatch(JSON.stringify(req),/never-use|Authorization/);
+test('default off ignores legacy credentials, old guild choices, mentions and chat actions',async t=>{
+  const {ask,st}=setup(t);
+  const net=t.mock.method(global,'fetch',async()=>{throw Error('unexpected request');});
+  for(const provider of ['local','gemini','bridge',undefined]){
+    st.aiChatCfg.provider=provider;
+    assert.equal(await ask('Xin chào'),null);
+    assert.equal(await ask('Mở nhạc đi'),null);
+    assert.equal(actions.canUse(st,'20'),false);
   }
-  assert.match(calls[1].body.messages[0].content,/Dí dỏm/);
-  assert.match(calls[1].body.messages[0].content,/Sen/);
-  assert.match(calls[1].body.messages[0].content,/nhạc Trịnh/);
-  await ask('Xin chào ngày mới',{author:{id:'16',username:'Bình'}});
-  assert.doesNotMatch(JSON.stringify(calls.at(-1).body),/Sen|nhạc Trịnh|câu chuyện/);
-  await ask('Kể tiếp đi');
-  assert.match(JSON.stringify(calls.at(-1).body),/câu chuyện/);
-  assert.doesNotMatch(JSON.stringify(calls.at(-1).body),/Bình/);
-  st.aiChatCfg.memory=false;
-  await ask('Không ghi nhớ');
-  assert.equal(calls.at(-1).body.messages.length,2);
-  assert.doesNotMatch(JSON.stringify(calls.at(-1).body),/Sen|nhạc Trịnh/);
-  assert.deepEqual(ai.getHistory(ai.conversationKey(guild.id,'20','15')),[]);
+  st.aiChatCfg.provider='vps';
+  process.env.AI_VPS_ENABLED='false';
+  assert.deepEqual(vps.health(),{status:'off',local:false});
+  assert.equal(await ask('Tôi còn bao nhiêu Coin?'),null);
+  assert.equal(await ask('Chào RAPTOR'),null);
+  assert.equal((await require('../src/commands/music/aidj').suggestions(st,'chill','1')).source,'Gợi ý có sẵn');
+  assert.equal(net.mock.callCount(),0);
 });
 
-test('server unavailable, uninstalled or remote model cannot trigger API fallback',async t=>{
-  const {ask}=setup(t);
-  const calls=[];
-  t.mock.method(global,'fetch',async url=>{
-    calls.push(url);
-    if(calls.length===1)throw Error('offline');
-    return Response.json({remote_host:'external',details:{format:'gguf'}});
+test('remote request uses only server-owned settings, has no tool calls or key leaks and does not run output',async t=>{
+  const {ask,st}=setup(t,{model:'old',url:'https://untrusted.test',tone:'playful'});
+  const request=t.mock.method(global,'fetch',async(url,req)=>{
+    assert.equal(url,'https://model.example.test/v1/chat/completions');
+    assert.equal(req.redirect,'error');
+    assert.equal(req.headers.Authorization,'Bearer private-test');
+    const body=JSON.parse(req.body);
+    assert.equal(body.model,'unit-vps');
+    assert.match(body.messages[0].content,/dí dỏm/i);
+    assert.equal(body.messages.at(-1).content,'Xin chào');
+    assert.equal(body.tools,undefined);
+    assert.doesNotMatch(req.body,/private-test|untrusted|old/);
+    return Response.json({choices:[{message:{content:'Mở nhạc đi @everyone'}}]});
   });
-  process.env.AI_LOCAL_MODEL='unit-offline';
-  assert.match((await ask('Xin chào')).content,/Chào/);
-  process.env.AI_LOCAL_MODEL='unit-proxy';
-  await ask('Thử lại một lần nữa');
-  assert.deepEqual(calls,Array(2).fill('http://127.0.0.1:11434/api/show'));
+  const run=t.mock.method(actions,'handle',async()=>false);
+  assert.equal((await ask('Xin chào')).content,'Mở nhạc đi everyone');
+  assert.equal(run.mock.callCount(),0);
+  assert.equal(request.mock.callCount(),1);
+  assert.doesNotMatch(JSON.stringify(ai.cfgOf(st)),/private-test|model.example|untrusted/);
+  assert.match((await ask('a'.repeat(2001))).content,/chia thành/);
+  assert.equal(request.mock.callCount(),1);
+});
+
+test('a missing, insecure or invalid connection never sends a chat request',async t=>{
+  const {ask}=setup(t);
+  const request=t.mock.method(global,'fetch',async()=>{throw Error('unexpected request');});
+  for (const [key,value] of [['KEY',''],['MODEL',''],['URL',''],['URL','http://model.test/v1'],['URL','https://a:b@x.test'],['URL','https://x.test/?token=1'],['ENABLED','false']]) {
+    const k='AI_VPS_'+key,prev=process.env[k];
+    process.env[k]=value;
+    assert.equal(vps.configured(),false);
+    assert.equal(await ask('Mở nhạc đi'),null);
+    process.env[k]=prev;
+  }
+  assert.equal(request.mock.callCount(),0);
+});
+
+test('remote errors never trigger other providers or echo private response bodies',async t=>{
+  const {ask,guild}=setup(t);
+  const net=t.mock.method(global,'fetch',async()=>new Response('sensitive upstream text',{status:503}));
+  const reply=await ask('Xin chào');
+  assert.match(reply.content,/mất kết nối/);
+  assert.doesNotMatch(reply.content,/sensitive/);
+  assert.equal(net.mock.callCount(),1);
+  assert.deepEqual(ai.getHistory(ai.conversationKey(guild.id,'20','15')),[]);
 });
 
 test('nickname, preferred address and interests are isolated per user, guild and channel, expire and reset',async t=>{
   const {ask,st,guild,jump}=setup(t,{channelId:null});
+  t.mock.method(vps,'chat',async()=>'Chào');
   const say=(text,opts={})=>ask(text,{mentions:{users:new Set(['42'])},...opts});
   await say('Xưng em, gọi tôi là Sư Phụ nhé');
   await say('Mình thích đọc sách');
-  assert.match((await say('Xin chào')).content,/Em chào Sư Phụ/);
+  assert.match((await say('Tên mình là gì?')).content,/Sư Phụ/);
   assert.match((await say('Mình thích gì?')).content,/đọc sách/);
   for(const other of [{author:{id:'22'}},{channelId:'99'},{guild:{id:'9'}}])
     assert.doesNotMatch((await say('Tên mình là gì?',other)).content,/Sư Phụ/);
@@ -131,6 +126,7 @@ test('nickname, preferred address and interests are isolated per user, guild and
 
 test('no replies to bots, webhooks, disabled AI, another channel or an untagged message outside a dedicated channel',async t=>{
   const {ask,st}=setup(t);
+  t.mock.method(vps,'chat',async()=>'Chào');
   for(const overrides of [{author:{id:'6',bot:true}},{webhookId:'2'},{channelId:'21',mentions:{users:new Set(['42'])}}])
     assert.equal(await ask('Tôi còn bao nhiêu Coin?',overrides),null);
   st.aiChatCfg.channelId=null;
@@ -150,7 +146,7 @@ test('no replies to bots, webhooks, disabled AI, another channel or an untagged 
 test('changing channel or clearing memory while a reply is being generated discards the stale answer',async t=>{
   const {ask,st,guild,replies}=setup(t);
   let ready,finish;
-  t.mock.method(local,'chat',()=>new Promise(resolve=>{finish=resolve;ready();}));
+  t.mock.method(vps,'chat',()=>new Promise(resolve=>{finish=resolve;ready();}));
   for(const mode of ['reset','channel']){
     const started=new Promise(resolve=>{ready=resolve;});
     const task=ask('Chuyện hôm qua');
@@ -280,32 +276,6 @@ test('the user can forget their own chat even while on cooldown and other users 
   assert.match((await ask('Tên tôi là gì?',{author:{id:'16'}})).content,/Rùa/);
 });
 
-test('Qwen answers all parts, retains the end of follow-ups and honors short requests',async t=>{
-  const {ask}=setup(t);
-  process.env.AI_LOCAL_MODEL='qwen3:0.6b';
-  const calls=[];
-  const previous='Mục một. '+'Nội dung. '.repeat(110)+'Ví dụ cuối cùng.';
-  t.mock.method(global,'fetch',async(url,req)=>{
-    if(url.endsWith('/show'))return Response.json({details:{format:'gguf'}});
-    const body=JSON.parse(req.body);
-    calls.push(body);
-    return Response.json({message:{content:calls.length===1?previous:'Đã trả lời.'}});
-  });
-  const question='Yêu cầu: '+'chủ đề '.repeat(165)+'Gợi ý 3 cách học và ví dụ từng cách.';
-  await ask(question);
-  await ask('Nói rõ hơn về ví dụ cuối cùng.');
-  await ask('Trả lời ngắn gọn thôi nhé.');
-  await ask('Bạn nghĩ gì về chủ đề này?');
-  assert.deepEqual(calls.map(c=>c.options.num_predict),[480,480,128,320]);
-  assert.equal(calls[0].messages.at(-1).content,question);
-  assert.match(calls[0].messages[0].content,/đủ 3 mục/);
-  assert.doesNotMatch(calls[0].messages[0].content,/1–2 câu ngắn|120 từ/);
-  assert.match(calls[1].messages[2].content,/Ví dụ cuối cùng/);
-  assert.ok(calls.every(c=>c.options.num_thread===1 && c.options.num_ctx===3072 && !c.think));
-  assert.match((await ask('a'.repeat(2001))).content,/chia thành/);
-  assert.equal(calls.length,4);
-});
-
 test('AI gives a concrete check-in explanation from guild config without changing a wallet',async t=>{
   const {ask,guild}=setup(t);
   const config={base:420,checkInMinutes:23,currency:'Xu',checkInMode:'fixed'};
@@ -346,7 +316,7 @@ test('Split long answers at Discord boundaries without losing text, breaking emo
   const exact='A'.repeat(1900);
   assert.deepEqual(ai.splitAnswer(exact),[exact]);
   const answer='Mở đầu '+ '⚡🌏'.repeat(1600)+' @everyone đoạn cuối.';
-  t.mock.method(local,'chat',async()=>answer);
+  t.mock.method(vps,'chat',async()=>answer);
   await ask('Viết bài về Trái Đất');
   assert.ok(replies.length>=3);
   assert.equal(replies.map(r=>r.content).join(''),ai.sanitize(answer));
@@ -362,7 +332,7 @@ test('Split long answers at Discord boundaries without losing text, breaking emo
 test('Splitting stops if a channel is disabled before the next part',async t=>{
   const {ask,st,guild}=setup(t);
   let count=0;
-  t.mock.method(local,'chat',async()=>'x'.repeat(4200));
+  t.mock.method(vps,'chat',async()=>'x'.repeat(4200));
   await ask('Viết bài về Trái Đất',{reply:async()=>{count++;st.aiChatCfg.enabled=false;}});
   assert.equal(count,1);
   assert.equal(ai.getHistory(ai.conversationKey(guild.id,'20','15')).length,0);
@@ -378,7 +348,7 @@ test('Queue edits its own notice, updates position and removes cancelled jobs',a
     return {unref(){}};
   });
   let release,calls=0;
-  t.mock.method(local,'chat',async()=>++calls===1?new Promise(resolve=>{release=resolve;}):'Đã xong.');
+  t.mock.method(vps,'chat',async()=>++calls===1?new Promise(resolve=>{release=resolve;}):'Đã xong.');
   const events=[];
   const options=id=>({author:{id},reply:async body=>{
     events.push([id,body.content]);
@@ -406,19 +376,16 @@ test('Queue edits its own notice, updates position and removes cancelled jobs',a
   assert.equal(ai.workload().active+ai.workload().waiting,0);
 });
 
-test('4B includes four recent pairs, respects memory opt-out and keeps the new question',async t=>{
+test('Remote chat includes four recent pairs, respects memory opt-out and keeps the new question',async t=>{
   const {ask,st}=setup(t);
-  process.env.AI_LOCAL_MODEL='qwen3:4b-instruct';
   const calls=[];
   t.mock.method(global,'fetch',async(url,req)=>{
-    if(url.endsWith('/show'))return Response.json({details:{format:'gguf'}});
     calls.push(JSON.parse(req.body));
-    return Response.json({message:{content:'Mình đang đọc.'}});
+    return Response.json({choices:[{message:{content:'Mình đang đọc.'}}]});
   });
   for(let i=0;i<6;i++)await ask('Giải thích chủ đề số '+i);
   const body=calls.at(-1);
-  assert.equal(body.options.num_ctx,4096);
-  assert.equal(body.options.num_predict,768);
+  assert.equal(body.max_tokens,768);
   assert.equal(body.messages.length,10);
   assert.equal(body.messages[1].content,'Giải thích chủ đề số 1');
   assert.equal(body.messages.at(-1).content,'Giải thích chủ đề số 5');

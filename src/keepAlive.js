@@ -18,7 +18,7 @@ function startKeepAlive(getClient = () => null) {
       webConfigured: !!require('./lieng/view').tableLink('1'),
       boardConfirmed: require('./lieng/service').service.hasLargeBoard(),
     },
-    ai: require('./utils/aiLocal').health(),
+    ai: { ...require('./utils/aiVps').health(), cleanup: require('./migrations/retireAiCache').status() },
   }));
 
   try {

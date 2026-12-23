@@ -142,89 +142,47 @@ test('disabled levels also pause scheduled leaderboards and prevent public rank 
   assert.equal(require('../src/utils/telegramControl')._test.togglePatch('leveling',{},true),null);
 });
 
-test('AI server settings require a manager, cannot enable external services and preserve existing customizations',async t=>{
-  const {client}=discord(), old=process.env.AI_ALLOW_EXTERNAL;
-  t.after(()=>{if(old===undefined) delete process.env.AI_ALLOW_EXTERNAL;else process.env.AI_ALLOW_EXTERNAL=old;});
-  delete process.env.AI_ALLOW_EXTERNAL;
+test('Only managers opt in to a configured VPS. Old settings and endpoints cannot re-enable AI',async t=>{
+  const {client}=discord();
+  const configured=t.mock.method(require('../src/utils/aiVps'),'configured',()=>false);
   let st={aiChatCfg:{provider:'gemini',enabled:true,persona:'Tự nhiên',model:'custom'}};
   t.mock.method(settings,'getGuildSettings',async()=>st);
   t.mock.method(settings,'saveGuildSettings',async(gid,patch)=>{assert.equal(gid,'80');st={...st,...patch};});
-  t.mock.method(require('../src/utils/aiLocal'),'status',async()=>({model:'local',ready:true}));
   const request=await mount(t,client), save=body=>request('20','guilds/80/aichat',body);
   assert.equal((await request('10','guilds/80/aichat',{enabled:true})).status,403);
-  assert.equal((await (await save()).json()).provider,'local');
-  for(const provider of ['gemini','bridge'])assert.equal((await save({provider})).status,403);
+  const initial=await (await save()).json();
+  assert.equal(initial.enabled,false);
+  assert.equal(initial.configured,false);
+  assert.equal(initial.provider,'vps');
+  assert.equal(initial.model,undefined);
+  assert.equal((await save({enabled:true})).status,409);
+  configured.mock.mockImplementation(()=>true);
+  assert.equal((await (await save()).json()).enabled,false);
+  for(const provider of ['local','gemini','bridge'])assert.equal((await save({provider})).status,400);
+  for(const k of ['baseUrl','apiKey','model','url','key'])assert.equal((await save({[k]:'override'})).status,400);
   assert.equal((await save({channelId:'1'})).status,400);
   assert.equal((await save({actions:'false'})).status,400);
-  assert.equal((await save({channelId:'81',actions:false,memory:false,tone:'formal'})).status,200);
+  assert.equal((await save({enabled:true,channelId:'81',actions:false,memory:false,tone:'formal'})).status,200);
   const cfg=await (await save()).json();
-  assert.equal(cfg.enabled,true);assert.equal(cfg.external,false);
+  assert.equal(cfg.enabled,true);assert.equal(cfg.configured,true);
   assert.equal(cfg.actions,false);assert.equal(cfg.memory,false);
   assert.equal(cfg.channelId,'81');assert.equal(cfg.tone,'formal');
   assert.equal(cfg.persona,'Tự nhiên');
-  assert.equal(cfg.local.ready,true);
+  assert.equal(cfg.local,undefined);
+  for (const body of [{confirm:'qwen3:0.6b'},{select:'qwen3:4b-instruct'},{confirm:'compare-1.7b-4b'},{confirm:'restart-ai'}])
+    assert.equal((await request('10','owner/ai',body)).status,404);
 });
 
-test('Only the bot owner can explicitly install the pinned local model, even for a server admin',async t=>{
-  const {client}=discord(),request=await mount(t,client),local=require('../src/utils/aiLocal');
-  const prev=process.env.BOT_OWNER_ID;
-  delete process.env.BOT_OWNER_ID;
-  t.after(()=>{if(prev==null) delete process.env.BOT_OWNER_ID;else process.env.BOT_OWNER_ID=prev;});
-  t.mock.method(local,'canInstall',()=>true);
-  const activate=t.mock.method(local,'enable',async()=>({phase:'checking'}));
-  const confirm={confirm:'qwen3:0.6b'};
-  assert.equal((await request(null,'owner/ai',confirm)).status,401);
-  assert.equal((await request('20','owner/ai',confirm)).status,403);
-  assert.equal((await request('10','owner/ai',{confirm:'other'})).status,400);
-  assert.equal(activate.mock.callCount(),0);
-  const response=await request('10','owner/ai',confirm);
-  assert.equal(response.status,202);
-  assert.equal((await response.json()).local.phase,'checking');
-  assert.equal(activate.mock.callCount(),1);
-  assert.deepEqual(activate.mock.calls[0].arguments,[]);
-});
-
-test('Model comparisons and switches require bot ownership and a valid tested model',async t=>{
-  const {client}=discord(),request=await mount(t,client),local=require('../src/utils/aiLocal');
-  const prev=process.env.BOT_OWNER_ID;
-  process.env.BOT_OWNER_ID='10';
-  t.after(()=>{if(prev==null) delete process.env.BOT_OWNER_ID;else process.env.BOT_OWNER_ID=prev;});
-  const select=t.mock.method(local,'selectModel',name=>name==='qwen3:4b-instruct');
-  const compare=t.mock.method(local,'compareModels',()=>true);
-  t.mock.method(local,'status',async()=>({model:'qwen3:1.7b',pending:{model:'qwen3:4b-instruct'}}));
-  for(const body of [{select:'qwen3:4b-instruct'},{confirm:'compare-1.7b-4b'}]){
-    assert.equal((await request(null,'owner/ai',body)).status,401);
-    assert.equal((await request('20','owner/ai',body)).status,403);
-    assert.equal((await request('10','owner/ai',body)).status,202);
-  }
-  assert.equal(select.mock.callCount(),1);
-  assert.equal(compare.mock.callCount(),1);
-  assert.equal((await request('10','owner/ai',{select:'not-approved'})).status,409);
-});
-
-test('VPS status and idle-only AI restart require bot ownership even for a guild owner',async t=>{
+test('VPS status requires bot ownership even for the guild owner',async t=>{
   const {client}=discord(),request=await mount(t,client);
   const prev=process.env.BOT_OWNER_ID;
   process.env.BOT_OWNER_ID='10';
   t.after(()=>{if(prev==null)delete process.env.BOT_OWNER_ID;else process.env.BOT_OWNER_ID=prev;});
-  const snapshot=t.mock.method(require('../src/utils/botOperations'),'snapshot',async()=>({ai:{ready:true}}));
-  const restart=t.mock.method(require('../src/utils/aiLocal'),'restart',()=>true);
-  let active=1,waiting=1;
-  t.mock.method(require('../src/utils/aiChat'),'workload',()=>({active,waiting}));
-  const body={confirm:'restart-ai'};
-  for(const [id,code] of [[null,401],['20',403]]){
+  const snapshot=t.mock.method(require('../src/utils/botOperations'),'snapshot',async()=>({ai:{status:'off'}}));
+  for(const [id,code] of [[null,401],['20',403]])
     assert.equal((await request(id,'owner/operations')).status,code);
-    assert.equal((await request(id,'owner/ai',body)).status,code);
-  }
   assert.equal(snapshot.mock.callCount(),0);
   const result=await request('10','owner/operations');
   assert.match(result.headers.get('cache-control'),/no-store/);
-  assert.deepEqual(await result.json(),{ai:{ready:true}});
-  assert.equal((await request('10','owner/ai',body)).status,409);
-  active=0;
-  assert.equal((await request('10','owner/ai',body)).status,409);
-  waiting=0;
-  assert.equal(restart.mock.callCount(),0);
-  assert.equal((await request('10','owner/ai',body)).status,202);
-  assert.equal(restart.mock.callCount(),1);
+  assert.deepEqual(await result.json(),{ai:{status:'off'}});
 });

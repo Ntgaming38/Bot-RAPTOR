@@ -1,6 +1,6 @@
 // Chỉ phân tích tin người dùng. Không bao giờ chạy văn bản được mô hình tạo ra.
 const {MessageFlags}=require('discord.js');
-const {fold}=require('./aiLocal');
+const {fold}=require('./aiConversation');
 const policy=require('./commandPolicy');
 const buttons={
   coin:['Ví của tôi','🪙'],diemdanh:['Điểm danh','✅'],quests:['Nhiệm vụ','🎯'],
@@ -63,8 +63,7 @@ function parse(text) {
 
 function canUse(st,channelId){
   const c=st?.aiChatCfg;
-  return c?.enabled===true && c.actions!==false && (!c.channelId || c.channelId===channelId) &&
-    !st.maintenanceGroups?.includes('ai') && !st.disabledCommands?.includes('ai');
+  return c?.actions!==false && require('./aiChat').canReply(st,channelId);
 }
 async function prompt(message,keys,content){
   const ui=require('./helpMenu');

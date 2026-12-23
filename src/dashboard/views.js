@@ -211,30 +211,10 @@ function guild(gid, user) {
 ${require('./musicView').html}
 <div id="p-ai" class="card" style="display:none"><h2>Trò chuyện với RAPTOR</h2>
 ${ops.html}
-<label class="chk"><input type="checkbox" id="ai-on"> Bật AI Chat</label>
-<p class="mut">Trò chuyện miễn phí · 0 Coin mỗi tin. Trong kênh đã chọn, RAPTOR trả lời mà không cần tag. Ở kênh khác, bot im lặng.</p>
-<div class="grid">
+<label class="chk"><input type="checkbox" id="ai-on" disabled> Bật AI Chat qua VPS riêng</label>
+<p class="mut" id="ai-keystate" role="status">Đang kiểm tra cấu hình…</p>
+<p class="mut">0 Coin mỗi tin. Khi bật, RAPTOR gửi câu hỏi và ngữ cảnh liên quan tới VPS AI của chủ bot. Chọn một kênh hoặc để trống để chỉ trả lời khi được tag.</p>
 <div><label for="ai-channel">Kênh trò chuyện</label><select id="ai-channel"></select></div>
-<div><label for="ai-provider">Nguồn trả lời</label><select id="ai-provider"><option value="local">Trên VPS · Không phí API</option></select></div>
-</div>
-<p class="mut" id="ai-keystate" role="status"></p>
-<p class="mut" id="ai-progress" hidden role="status"></p>
-<div id="ai-compare-box" hidden>
-<p class="mut">Thử lần lượt Qwen3 1.7B và 4B Instruct. Tải thêm tối đa 3,86 GB. RAPTOR sẽ dùng 1.7B nếu đang chạy 0.6B và bản mới vượt qua kiểm tra.</p>
-<button id="ai-compare" type="button">Thử 1.7B và 4B</button>
-</div>
-<div id="ai-switch" hidden>
-<label for="ai-size">Mô hình dùng chung trên VPS</label>
-<select id="ai-size"></select>
-<p class="mut">1.7B ưu tiên tốc độ. 4B có thể trả lời kỹ hơn nhưng mất nhiều thời gian hơn. Đổi mô hình áp dụng cho mọi server dùng AI cục bộ.</p>
-<button id="ai-apply" type="button">Đổi mô hình</button>
-</div>
-<div id="ai-setup" hidden>
-<p class="mut">Cài Qwen3 0.6B cho các server dùng AI trên VPS. Tải một lần khoảng 547 MB, dùng khoảng 0,8–1 GB RAM khi trả lời. Mô hình nhỏ có thể trả lời sai.</p>
-<button id="ai-install" type="button">Cài Qwen trên VPS</button>
-</div>
-<div id="ai-bridgestate" class="mut" hidden></div>
-<div id="ai-model-box" hidden><label for="ai-model">Mô hình Gemini</label><input id="ai-model" maxlength="60" placeholder="Mặc định của chủ bot"></div>
 <h3>Hội thoại</h3>
 <div><label for="ai-tone">Cách trò chuyện</label><select id="ai-tone"><option value="friendly">Thân thiện</option><option value="playful">Hài hước</option><option value="formal">Chuyên nghiệp</option></select></div>
 <label class="chk"><input type="checkbox" id="ai-memory" checked> Ghi nhớ riêng từng người trong kênh</label>
@@ -437,100 +417,17 @@ async function api(m,url,body){
       }
     } catch(e) { toast('Chưa tải được bảng role. '+e.message); }
     const aic=await api('GET','/dashboard/api/guilds/'+G+'/aichat');
-    $('ai-on').checked=!!aic.enabled;
+    $('ai-on').disabled=!aic.configured;
+    $('ai-on').checked=!!aic.configured && !!aic.enabled;
+    $('ai-keystate').textContent=aic.configured?'Chủ bot đã cấu hình VPS AI riêng.':'AI đang tắt. Chủ bot chưa cấu hình VPS AI riêng.';
     const aiChannels=[{id:'',name:'Chỉ khi được tag @RAPTOR'},...levelChannels];
     if(aic.channelId && !levelChannels.some(c=>c.id===aic.channelId))aiChannels.push({id:aic.channelId,name:'Kênh cũ không khả dụng · Hãy chọn lại',lock:true});
     opt('ai-channel',aiChannels,aic.channelId||'');
-    $('ai-model').value=st.aiChatCfg?.model||'';
     $('ai-persona').value=st.aiChatCfg?.persona||'';
     $('ai-memory').checked=aic.memory!==false;
     $('ai-actions').checked=aic.actions!==false;
     $('ai-tone').value=aic.tone||'friendly';
-    const provider=$('ai-provider');
-    if(aic.external){
-      provider.add(new Option('Gemini · API bên ngoài','gemini'));
-      provider.add(new Option('Muse · Cầu nối AI','bridge'));
-    }
-    provider.value=aic.external && aic.provider?aic.provider:'local';
-    function updateSource(){
-      const local=provider.value==='local', bridge=provider.value==='bridge';
-      $('ai-model-box').hidden=local;
-      $('ai-bridgestate').hidden=!bridge;
-      $('ai-setup').hidden=!local || !aic.local?.canInstall;
-      const info=aic.local||{};
-      const pending=info.pending;
-      const progress={checking:'Đang kiểm tra',downloading:'Đang tải',starting:'Đang khởi động',testing:'Đang thử trả lời với'};
-      const reasons={memory:'RAM khả dụng chưa đủ',memory_capacity:'Ubuntu nhận ít RAM hơn mức cần thiết',memory_unknown:'không đọc được RAM khả dụng',disk:'thiếu dung lượng đĩa',download_error:'tải thất bại',checksum:'tệp không hợp lệ',invalid_reply:'sai câu thử',timeout:'quá thời gian chờ'};
-      const failures=Object.entries(info.checks||{}).filter(([,v])=>v.phase!=='passed').map(([name,v])=>name+' ('+(reasons[v.phase]||'không qua kiểm tra')+')');
-      $('ai-progress').hidden=!local || (!pending && !failures.length);
-      $('ai-progress').textContent=pending?(progress[pending.phase]||'Đang chuẩn bị')+' '+pending.model+'…':'Chưa chạy được '+failures.join(', ')+'.';
-      $('ai-compare-box').hidden=!local || !info.canCompare || !!pending;
-      $('ai-compare').disabled=!!pending;
-      $('ai-switch').hidden=!local || !info.canSelect || !!pending;
-      if(info.canSelect && info.choices?.length && !pending){
-        $('ai-size').replaceChildren(...info.choices.map(name=>new Option(name+(name===info.model?' · đang dùng':''),name)));
-        $('ai-size').value=info.model;
-        $('ai-apply').disabled=true;
-      }
-      $('ai-keystate').textContent=local?
-        (aic.local?.ready?(aic.local.engine||'Ollama')+' · '+aic.local.model+' đang sẵn sàng trên VPS.':aic.local?.note||'Chế độ cơ bản · Dùng được lệnh, hội thoại ngắn và tra cứu server.'):
-        (aic.keySet?'Gemini đã có khóa.':'Gemini chưa có khóa.')+' Dịch vụ ngoài có thể tính phí chủ bot.';
-      if(local && info.storage?.mode==='4b-only'){
-        const cleanup={clean:'Chỉ giữ Qwen3 4B Instruct.',cleaning:'Đang dọn các bản cũ.',incomplete:'Còn tệp cũ chưa thể xóa an toàn.',save_error:'Chưa lưu được lựa chọn. Giữ nguyên các tệp cũ.',kept:'4B chưa sẵn sàng. Không xóa tệp cũ.'};
-        if(cleanup[info.storage.phase])$('ai-keystate').textContent+=' '+cleanup[info.storage.phase];
-      }
-      if(bridge)$('ai-bridgestate').textContent=aic.bridge?.secretSet?'Đang chờ '+aic.bridge.pending+' tin. Sau 4 phút, Gemini dự phòng nếu có khóa.':'Chưa bật cầu nối. RAPTOR sẽ dùng chế độ trên VPS.';
-    }
-    provider.addEventListener('change',updateSource);updateSource();
-    function watchModel(){
-      if(!aic.local?.pending && !['checking','downloading','starting','testing'].includes(aic.local?.phase))return;
-      setTimeout(async()=>{
-        try {
-          const state=await api('GET','/dashboard/api/guilds/'+G+'/aichat');
-          aic.local=state.local;
-          updateSource();
-          watchModel();
-        }catch{toast('Tải lại trang để xem trạng thái Qwen.')}
-      },5000);
-    }
-    watchModel();
-    if(aic.local?.canMonitor)(${ops.mount})(async()=>{
-      const state=await api('GET','/dashboard/api/guilds/'+G+'/aichat');
-      aic.local=state.local;
-      updateSource();
-    });
-    $('ai-compare').onclick=async()=>{
-      if(!confirm('Tải tối đa 3,86 GB để thử cả hai mô hình và nâng từ 0.6B lên 1.7B nếu đạt?'))return;
-      $('ai-compare').disabled=true;
-      try{
-        const state=await api('PUT','/dashboard/api/owner/ai',{confirm:'compare-1.7b-4b'});
-        aic.local=state.local;
-        updateSource();
-        watchModel();
-      }catch(e){toast(e.message);$('ai-compare').disabled=false;}
-    };
-    $('ai-size').onchange=()=>{$('ai-apply').disabled=$('ai-size').value===aic.local?.model;};
-    $('ai-apply').onclick=async()=>{
-      const name=$('ai-size').value;
-      if(!confirm('Dùng '+name+' cho mọi server đang dùng AI trên VPS?'))return;
-      $('ai-apply').disabled=true;
-      try{
-        const state=await api('PUT','/dashboard/api/owner/ai',{select:name});
-        aic.local={...state.local,canSelect:true};
-        updateSource();
-        watchModel();
-      }catch(e){toast(e.message);$('ai-apply').disabled=false;}
-    };
-    $('ai-install').onclick=async()=>{
-      if(!confirm('Tải khoảng 547 MB và chạy Qwen3 0.6B trên VPS cho các server dùng AI cục bộ?'))return;
-      $('ai-install').disabled=true;
-      try{
-        const state=await api('PUT','/dashboard/api/owner/ai',{confirm:'qwen3:0.6b'});
-        aic.local=state.local;
-        updateSource();
-        watchModel();
-      }catch(e){toast(e.message);$('ai-install').disabled=false;}
-    };
+    if(aic.canMonitor)(${ops.mount})(true);
     loadInvites().catch(()=>{});
     const gb=await api('GET','/dashboard/api/guilds/'+G+'/goodbye');
     opt('g-channel',txt,gb.channelId,true);$('g-title').value=gb.title||'';$('g-text').value=gb.text||'';$('g-image').value=gb.imageUrl||'';if(gb.color)$('g-color').value=gb.color;
@@ -574,8 +471,8 @@ $('s-board-off').onclick=async()=>{try{await api('POST','/dashboard/api/guilds/'
 $('ai-save').onclick=async()=>{
   try{
     await api('PUT','/dashboard/api/guilds/'+G+'/aichat',{
-      enabled:$('ai-on').checked,channelId:$('ai-channel').value||null,provider:$('ai-provider').value,
-      model:$('ai-model').value||null,persona:$('ai-persona').value||null,
+      enabled:$('ai-on').checked,channelId:$('ai-channel').value||null,provider:'vps',
+      persona:$('ai-persona').value||null,
       tone:$('ai-tone').value,memory:$('ai-memory').checked,actions:$('ai-actions').checked,
     });
     toast('Đã lưu AI Chat');

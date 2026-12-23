@@ -56,7 +56,7 @@ async function show(i, client, name) {
     card.addFields(
       { name: 'Tác vụ nền', value: ops.serviceStatus().join('\n') || 'Chưa khởi động' },
       { name: 'AI Chat', value: (!st ? 'Chưa đọc được cấu hình' : st.maintenanceGroups?.includes('ai') ? 'Bảo trì' : cfg.enabled ? 'Bật' : 'Tắt') +
-        ' · ' + (cfg.provider==='local'?'VPS · 0 Coin':cfg.provider) + ' · API ngoài ' + (ai.externalAllowed()?'được phép':'đã khóa') });
+        ' · VPS AI riêng · ' + (cfg.configured?'Đã cấu hình':'Chưa kết nối') });
   }
   if (name === 'changelog') card.addFields(patchNotes()).setURL('https://github.com/Ntgaming38/Bot-RAPTOR/blob/main/CHANGELOG.md');
   if (name === 'errorlog') {

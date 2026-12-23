@@ -471,13 +471,19 @@ test('currency label in the check-in settings matches the live preview and its i
   check();
 });
 
-test('AI Chat defaults to local, previews tone and sends server preferences without a key',async t=>{
-  const {doc,$,click,input,writes,check}=await dashboard(t);
+test('AI is locked until the new VPS is configured, and there are no model controls',async t=>{
+  const {doc,$,click,check}=await dashboard(t,{aichat:{enabled:true,local:{canInstall:true}}});
   await click('t-ai');
-  assert.equal($('ai-provider').value,'local');
-  assert.equal($('ai-provider').options.length,1);
-  assert.equal($('ai-model-box').hidden,true);
-  assert.match($('ai-keystate').textContent,/cơ bản/);
+  assert.equal($('ai-on').checked,false);
+  assert.equal($('ai-on').disabled,true);
+  assert.match($('ai-keystate').textContent,/chưa cấu hình VPS AI/);
+  assert.equal(doc.querySelector('#ai-provider,#ai-install,#ai-key,#ai-model,#ops-restart,#ai-apply,#ai-compare'),null);
+  check();
+});
+test('Configured private VPS allows channel preferences but never accepts keys from a server',async t=>{
+  const {doc,$,click,input,writes,check}=await dashboard(t,{aichat:{configured:true}});
+  await click('t-ai');
+  assert.equal($('ai-on').disabled,false);
   $('ai-on').click();
   await input('ai-channel','99');
   await input('ai-tone','playful');
@@ -488,39 +494,9 @@ test('AI Chat defaults to local, previews tone and sends server preferences with
   assert.equal(writes.at(-1).key,'aichat');
   const b=writes.at(-1).body;
   assert.equal(b.actions,true);assert.equal(b.memory,false);
-  assert.equal(b.tone,'playful');assert.equal(b.provider,'local');
+  assert.equal(b.tone,'playful');assert.equal(b.provider,'vps');
   assert.equal(b.channelId,'99');assert.equal(b.enabled,true);
   assert.equal(doc.querySelector('#ai-key'),null);
-  check();
-});
-
-test('Model activation requires explicit confirmation and leaves guild switches alone',async t=>{
-  const {doc,$,click,writes,check}=await dashboard(t,{aichat:{local:{ready:false,canInstall:true}}});
-  await click('t-ai');
-  assert.equal($('ai-setup').hidden,false);
-  await click('ai-install');
-  assert.equal(writes.length,0);
-  doc.defaultView.confirm=()=>true;
-  await click('ai-install');
-  assert.deepEqual(writes,[{key:'/dashboard/api/owner/ai',body:{confirm:'qwen3:0.6b'}}]);
-  assert.equal($('ai-on').checked,false);
-  assert.equal($('ai-setup').hidden,true);
-  check();
-});
-
-test('Only an eligible owner can see tested AI models and switching requires a confirmation',async t=>{
-  const local={ready:true,canSelect:true,model:'qwen3:1.7b',choices:['qwen3:0.6b','qwen3:1.7b','qwen3:4b-instruct']};
-  const {doc,$,click,input,writes,check}=await dashboard(t,{aichat:{local}});
-  await click('t-ai');
-  assert.equal($('ai-switch').hidden,false);
-  assert.equal($('ai-size').value,'qwen3:1.7b');
-  assert.equal($('ai-apply').disabled,true);
-  await input('ai-size','qwen3:4b-instruct');
-  await click('ai-apply');
-  assert.equal(writes.length,0);
-  doc.defaultView.confirm=()=>true;
-  await click('ai-apply');
-  assert.deepEqual(writes,[{key:'/dashboard/api/owner/ai',body:{select:'qwen3:4b-instruct'}}]);
   check();
 });
 

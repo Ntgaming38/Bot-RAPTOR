@@ -727,7 +727,8 @@ test('tiered preview matches actual reward across Vietnamese midnight without ch
 
 test('legacy AI and music shortcuts open /help privately and respect disabled commands', async t => {
   const { client, i, replies } = fixture();
-  const st = { aiChatCfg: { enabled: true }, disabledCommands: ['play', 'diemdanh', 'coin'] };
+  t.mock.method(require('../src/utils/aiVps'),'configured',()=>true);
+  const st = { aiChatCfg: { enabled: true, provider:'vps' }, disabledCommands: ['play', 'diemdanh', 'coin'] };
   t.mock.method(settings, 'getGuildSettings', async () => st);
   t.mock.method(settings, 'lastKnown', () => st);
   const read = t.mock.method(require('../src/casino/store').store, 'read', async () => { throw Error('unexpected read'); });
