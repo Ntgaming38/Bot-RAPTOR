@@ -66,4 +66,43 @@ function decide({ id, cards, left, due, ante, canRaise, raises, difficulty }, ra
   return { type: 'call' };
 }
 
-module.exports = { deal, face, score, split, bots, decide };
+// Mỗi mẫu chia không hoàn lại từ 49 lá chưa biết. Đồng hạng chỉ nhận một phần quỹ.
+function equity(own, opponents, random = Math.random) {
+  const strength = score(own).value;
+  const unseen = Array.from({ length: 52 }, (_, i) => i).filter(n => !own.includes(n));
+  let wins = 0;
+  for (let i = 0; i < 360; i++) {
+    const pool = unseen.slice();
+    let ties = 1;
+    for (let k = 0; k < opponents; k++) {
+      const cards = [];
+      for (let j = 0; j < 3; j++) {
+        const pick = Math.floor(random() * pool.length);
+        cards.push(pool[pick]);
+        pool[pick] = pool[pool.length - 1];
+        pool.pop();
+      }
+      const rival = score(cards).value;
+      if (rival > strength) { ties = 0; break; }
+      if (rival === strength) ties++;
+    }
+    if (ties) wins += 1 / ties;
+  }
+  return wins / 360;
+}
+
+// Chỉ mô phỏng quyết định. Bộ bài thật luôn được xáo riêng bằng randomInt.
+function strategy({ cards, opponents, pot, due, ante, raises, canRaise, difficulty }, random = Math.random) {
+  const chance = equity(cards, opponents, random);
+  const risk = due / (pot + due);
+  const margin = { easy: 0.14, normal: 0.045, hard: 0 }[difficulty] ?? 0.045;
+  const bluff = random() < (difficulty === 'easy' ? 0.12 : 0.055);
+  if (due && !bluff && chance + margin < risk) return { type: 'fold' };
+  if (canRaise && raises < 3 && (bluff || chance > 1 / (opponents + 1) + 0.19) && random() < 0.6) {
+    const extra = Math.max(ante, Math.round(pot * (chance > 0.75 ? 0.6 : 0.3)));
+    if (Number.isSafeInteger(pot + due + extra)) return { type: 'raise', amount: due + extra };
+  }
+  return { type: 'call' };
+}
+
+module.exports = { deal, face, score, split, bots, decide, equity, strategy };

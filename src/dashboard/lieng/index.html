@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#100e13">
+  <title>RAPTOR • Bàn Liêng L4</title>
+  <link rel="icon" href="/dashboard/logo.jpg?size=icon">
+  <link rel="preload" href="/lieng/assets/l4.webp" as="image">
+  <link rel="stylesheet" href="/lieng/assets/table.css?v=1.0.69">
+</head>
+<body>
+<main id="room">
+  <header>
+    <div class="brand"><img src="/dashboard/logo.jpg?size=icon" alt=""><div><b>RAPTOR</b><span id="mode">Bàn lớn</span></div></div>
+    <div class="title"><h1>LIÊNG</h1><span id="round"></span></div>
+    <div class="account"><div class="wallet"><span class="coin">R</span><strong id="balance">—</strong></div>
+    <button id="expand" class="icon" title="Toàn màn hình" aria-label="Toàn màn hình" data-icon="expand"></button></div>
+  </header>
+  <div class="place"><a id="back" hidden target="_blank" rel="noopener"></a><span id="live">Đang kết nối…</span></div>
+  <section id="table" class="table" aria-label="Bàn Liêng">
+    <div class="felt"></div>
+    <div class="corners">
+      <div class="stake">Cược đầu ván<b id="stakeAmount"></b></div>
+      <button data-icon="style" id="skin" class="icon" aria-label="Chọn giao diện" title="Chọn giao diện"></button>
+    </div>
+    <div id="players"></div>
+    <div class="pot" id="pot"></div>
+    <div class="hand" id="hand"></div>
+    <button class="eye" id="eye" hidden title="Ẩn hoặc hiện bài"></button>
+  </section>
+  <section class="panel" aria-label="Hành động">
+    <div class="turn" id="status" aria-live="polite">Đang mở bàn Liêng…</div>
+    <div class="choices" id="choices"></div>
+  </section>
+  <footer>
+    <button id="exit" disabled data-icon="exit">Rời bàn</button>
+    <button id="setup" disabled data-icon="bot">Chọn BOT</button>
+    <button id="history" disabled data-icon="history">Lịch sử</button>
+    <button id="rules" disabled data-icon="book">Luật chơi</button>
+  </footer>
+</main>
+<dialog id="dialog" aria-labelledby="dTitle">
+ <div class="top"><h2 id="dTitle"></h2><button id="close" data-icon="close" class="icon" aria-label="Đóng"></button></div>
+ <div id="dBody"></div>
+</dialog>
+<div id="notice" role="status" hidden></div>
+<script src="/lieng/assets/app.js?v=1.0.69"></script>
+</body>
+</html>

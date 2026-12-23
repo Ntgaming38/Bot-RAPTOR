@@ -39,7 +39,7 @@ async function main() {
   }
 
   if (config.keepAlive) {
-    require('./keepAlive').startKeepAlive();
+    require('./keepAlive').startKeepAlive(() => activeClient);
   }
 
   // Tạo thư mục data/ để lưu level, giveaway, ticket (giữ được khi restart nếu dùng volume)

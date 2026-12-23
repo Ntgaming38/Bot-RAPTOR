@@ -1,4 +1,5 @@
 const {
+  ActionRowBuilder,
   MessageFlags,
   ModalBuilder,
   TextInputBuilder,
@@ -47,9 +48,12 @@ async function handle(i, open = false) {
       'Bạn không xem được kênh Liêng.',
     );
     if (open || i.channelId !== channel.id) {
+      const link = view.tableLink(i.guildId);
       const data = {
         content:
-          '🃏 [Mở bàn Liêng · RAPTOR VIP](' + url(i.guildId, t) + ') tại <#' + channel.id + '>\n' + view.note,
+          '🃏 [Liêng L4 · ' + (game.smart(t) ? 'AI chiến thuật' : 'BOT thường') + '](' +
+          url(i.guildId, t) + ') tại <#' + channel.id + '>\n' + view.note,
+        components: link ? [new ActionRowBuilder().addComponents(link)] : [],
         allowedMentions: { parse: [] },
       };
       return i.deferred ? i.editReply(data) : i.reply({ ...data, flags });
@@ -73,7 +77,11 @@ async function handle(i, open = false) {
       return await modal(i, t, key === 'ante');
     }
     const action = { type: key, expected: parts.length === 4 ? Number(parts[2]) : undefined };
-    if (key === 'set' || key === 'bet') {
+    if (key === 'mode') {
+      action.type = 'setup';
+      action.count = t.seats.filter(p => p.bot).length;
+      action.smart = !game.smart(t);
+    } else if (key === 'set' || key === 'bet') {
       const raw = i.fields.getTextInputValue('amount').trim();
       check(/^\d+$/.test(raw), 'Nhập số nguyên dương.');
       action.type = key === 'set' ? 'ante' : 'raise';
@@ -96,7 +104,7 @@ async function handle(i, open = false) {
         .replace(/[\r\n@]/g, ' '),
       avatar: i.user.displayAvatarURL({ extension: 'png', size: 128 }),
     };
-    const publicButton = ['join', 'leave', 'bot', 'start', 'train'].includes(key);
+    const publicButton = ['join', 'leave', 'bot', 'start', 'train', 'mode'].includes(key);
     const state = await service.perform(
       i.guild,
       channel.id,
@@ -114,6 +122,7 @@ async function handle(i, open = false) {
           ? 'Đã rời hàng chờ.'
           : t.hand ? 'Bạn sẽ rời bàn sau khi tính kết quả ván này.' : 'Đã rời bàn.',
         bot: 'Đã thêm BOT.',
+        setup: game.smart(after) ? 'Đã bật AI chiến thuật.' : 'Đã chọn BOT thường.',
         ante: 'Đã đổi cược đầu ván thành ' + coins(game.stake(after), game.label(state)) + '.',
         start: after.hand
           ? 'Đã chia bài. Nhấn Xem bài trên bàn để chơi.'

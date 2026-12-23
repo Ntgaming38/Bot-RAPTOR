@@ -276,7 +276,8 @@ test('only the owner sees cards through ephemeral interactions, static channel l
   start(s);
   t.mock.method(store, 'read', async () => s);
   const pub = await view.board(s);
-  assert.match(pub.embeds[0].footer.text, /chơi một mình/);
+  assert.deepEqual(pub.embeds, []);
+  assert.match(pub.content, /chơi một mình/);
   assert.ok(pub.files[0].attachment.length > 10000);
   const p = s.lieng.hand.players[0];
   const cards = p.cards.map(face).join(' ');
@@ -552,4 +553,227 @@ test('loss of channel permissions refunds the whole hand without sending to a fa
   assert.equal(s.lieng.history[0].cancel, true);
   assert.equal(s.users[1].balance, 5000);
   assert.equal(s.users[2].balance, 5000);
+});
+
+test('AI uses 360 independent samples and can fold, check or raise without seeing opponents', () => {
+  const { equity, strategy } = require('../src/lieng/cards');
+  let draws = 0;
+  assert.equal(equity([0, 1, 2], 5, () => { draws++; return 0; }), 1);
+  assert.equal(draws, 360 * 3 * 5);
+  const data = { opponents: 2, cards: [36,37,40], due: 900, pot: 1200, ante: 100,
+    canRaise: true, raises: 0, difficulty: 'normal' };
+  assert.equal(strategy(data, () => 0.9).type, 'fold');
+  assert.equal(strategy({ ...data, due: 0, canRaise: false }, () => 0.9).type, 'call');
+  const raise = strategy({ ...data, cards: [0,1,2] }, () => 0.4);
+  assert.equal(raise.type, 'raise');
+  assert.ok(raise.amount > data.due);
+});
+
+test('only the owner sets AI seats before a hand, mode survives restart and clears on last exit', () => {
+  const state = fixture([5000, 5000]);
+  const setup = (s, n, smart, id = 1) => g.lobby(s, person(id), { type: 'setup', count: n, smart }, 0);
+  assert.equal(g.smart(state.lieng), true);
+  assert.throws(() => setup(state, 2, false, 2), /chủ bàn/);
+  assert.throws(() => setup(state, 5, false), /6 ghế/);
+  assert.throws(() => setup(state, 1, 'false'), /kiểu đối thủ/);
+  setup(state, 4, false);
+  assert.throws(() => setup(state, 2, true), /ghế/);
+  start(state);
+  assert.throws(() => setup(state, 4, true), /chủ bàn/);
+  const s = JSON.parse(JSON.stringify(state));
+  assert.equal(g.smart(s.lieng), false);
+  g.finish(s, 10, true);
+  assert.deepEqual(seats(s), ['1','2','b0','b1','b2','b3']);
+  sit(s, 2, 'start');
+  setup(s, 4, true);
+  assert.deepEqual(s.lieng.ready, []);
+  sit(s, 2, 'start');
+  sit(s, 1, 'start');
+  assert.equal(g.smart(s.lieng), true);
+  delete s.lieng.hand.smart;
+  assert.equal(g.smart(s.lieng), false);
+  g.finish(s, 10, true);
+  assert.equal(g.smart(s.lieng), true);
+  setup(s, 4, false);
+  sit(s, 1, 'leave');
+  assert.equal(seats(s).length, 5);
+  sit(s, 2, 'leave');
+  assert.equal(seats(s).length, 0);
+  assert.equal(g.smart(s.lieng), true);
+});
+
+test('L4 limits private cards and wallet to their owner and hides folded hands in history', () => {
+  const { model } = require('../src/dashboard/liengTable');
+  const s = fixture([10000, 8123456]);
+  start(s);
+  s.lieng.hand.players[0].cards = [0,4,8];
+  s.lieng.hand.players[1].cards = [48,49,50];
+  const mine = model(s, '1');
+  assert.deepEqual(mine.cards, ['A♠','2♠','3♠']);
+  assert.equal(mine.currency, 'Xu');
+  assert.equal(mine.balance, 9900);
+  assert.equal(mine.turn, true);
+  assert.doesNotMatch(JSON.stringify(mine), /8123356|K♣|Sáp K|"id":|"stack":|avatar/);
+  const watching = model(s, '3');
+  assert.deepEqual(watching.cards, []);
+  assert.equal(watching.turn, false);
+  assert.ok(!s.users[3]);
+  act(s, 1, 'fold');
+  const after = model(s, '3');
+  assert.equal(after.history[0].rows.every(p => !p.cards.length && !p.hand), true);
+  assert.doesNotMatch(JSON.stringify(after), /"id":|2♠|K♠/);
+});
+
+test('an existing Discord message and a new /lieng both show the same large table button', async t => {
+  const config = require('../src/config');
+  const orig = { ...config };
+  t.after(() => Object.assign(config, orig));
+  Object.assign(config, { keepAlive: true, clientId: '123', clientSecret: 'test', dashboardUrl: 'http://unsafe.test/' });
+  assert.equal(view.tableLink('11'), null);
+  config.dashboardUrl = 'https://raptor.example/dashboard/';
+  const { db, guild, ch, messages, service } = channelFixture(t);
+  const initial = await service.configure(guild, cfg);
+  const s = await service.perform(guild, '99', person(1), { type: 'join' }, initial.lieng.revision, '1');
+  await service.perform(guild, '99', person(1), { type: 'bot' }, s.lieng.revision, '1');
+  const client = { guilds: { cache: new Map([['11', guild]]) } };
+  const restarted = createService(db, () => 100);
+  assert.equal(restarted.hasLargeBoard(), false);
+  const edit = ch.messages.edit;
+  ch.messages.edit = async (id, data) => {
+    await edit(id, data);
+    return { id, components: data.components.map(row => row.toJSON()) };
+  };
+  await restarted.start(client);
+  assert.equal(restarted.hasLargeBoard(), true);
+  const board = messages.get('1').data;
+  const rows = board.components.map(row => row.toJSON().components);
+  assert.equal(rows[0][0].url, 'https://raptor.example/lieng/11');
+  assert.ok(rows.every(r => r.length <= 5));
+  assert.match(board.content, /Liêng L4.*AI chiến thuật/s);
+  assert.ok(rows.flat().some(b => b.label === 'Đổi sang BOT thường'));
+  assert.deepEqual(seats(await db.read('11')), ['1','b0']);
+  t.mock.method(store, 'read', db.read);
+  const reply = await require('../src/lieng/interactions').handle({
+    guildId: '11', guild, channelId: '99',
+    async deferReply({flags}) { assert.equal(flags, MessageFlags.Ephemeral); this.deferred = true; },
+    editReply: data => data,
+  }, true);
+  assert.equal(reply.components[0].toJSON().components[0].url, rows[0][0].url);
+  await restarted.configure(guild, { ...cfg, enabled: false });
+  assert.equal(restarted.hasLargeBoard(), false);
+});
+
+test('large table and Discord share one hand, membership, channel policy and revision guards', async t => {
+  const { db, guild, ch, service } = channelFixture(t);
+  await service.configure(guild, cfg);
+  const member = { id: '1', displayName: 'P1', user: { displayAvatarURL: () => '' } };
+  guild.members.cache = new Map([['1', member]]);
+  guild.members.fetch = async ({user}) => guild.members.cache.get(user);
+  const client = { guilds: { cache: new Map([['11', guild]]) } };
+  let uid, settings = {};
+  t.mock.method(require('../src/utils/commandPolicy'), 'readPolicy', async () => settings);
+  const express = require('express'), app = express();
+  app.use(express.json());
+  app.use((req, res, next) => { if (uid) req.session = { user: { id: uid } }; next(); });
+  require('../src/dashboard/liengTable').mount(app, () => client, db, service);
+  const server = app.listen(0, '127.0.0.1');
+  t.after(() => { server.closeAllConnections(); server.close(); });
+  await require('node:events').once(server, 'listening');
+  const base = 'http://127.0.0.1:' + server.address().port + '/lieng/11';
+  const get = (part = '/state') => fetch(base + part, { redirect: 'manual' });
+  const post = (body, key = 'casino') => fetch(base + '/action', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Raptor-Action': key },
+    body: JSON.stringify(body),
+  });
+  assert.equal((await get('')).headers.get('location'), '/dashboard/login?game=lieng&table=11');
+  assert.equal((await get()).status, 401);
+  uid = '9';
+  assert.equal((await get()).status, 403);
+  uid = '1';
+  assert.equal((await get('')).headers.get('x-frame-options'), 'DENY');
+  const allowed = ch.permissionsFor;
+  ch.permissionsFor = () => ({has: () => false});
+  assert.equal((await get()).status, 403);
+  ch.permissionsFor = allowed;
+  settings.disabledCommands = ['lieng'];
+  assert.equal((await get()).status, 403);
+  settings = {};
+  const initial = await (await get()).json();
+  const body = { type: 'join', ref: initial.ref, id: '9', name: 'impostor' };
+  assert.equal((await post(body, '')).status, 403);
+  assert.equal((await post({ ...body, ref: { ...body.ref, messageId: '2' } })).status, 409);
+  const joined = await (await post(body)).json();
+  assert.equal(joined.seats[0].name, 'P1');
+  const setup = await (await post({ type: 'setup', count: 1, smart: true, ref: joined.ref })).json();
+  assert.equal(setup.seats.length, 2);
+  const begin = () => post({type:'start',ref:setup.ref});
+  const responses = await Promise.all([begin(), begin()]);
+  assert.deepEqual(responses.map(r => r.status).sort(), [200,409]);
+  const playing = await responses.find(r => r.ok).json();
+  assert.equal(playing.balance, initial.balance - cfg.ante);
+  assert.equal(playing.cards.length, 3);
+  const active = await db.read('11');
+  assert.deepEqual(playing.cards, g.current(active.lieng).cards.map(face));
+  const all = {type:'all',ref:playing.ref,expected:playing.balance};
+  await db.update('11', state => { state.users[1].balance += 50; });
+  assert.equal((await post(all)).status, 409);
+  await service.perform(guild, ch.id, person(1), { type: 'fold' }, playing.ref.revision, playing.ref.messageId);
+  const result = await (await get()).json();
+  assert.equal(result.rematch, true);
+  assert.equal(result.smart, true);
+  assert.equal(result.seats[1].bot, 0);
+  assert.equal(result.balance, playing.balance + 50);
+  assert.equal(result.history[0].rows[0].cards.length, 0);
+  assert.equal((await post(all)).status, 409);
+  guild.members.fetch = async () => null;
+  assert.equal((await post({ type: 'start', ref: result.ref })).status, 403);
+});
+
+test('mobile web controls select seats, hide the hand and show the same AI rematch', async t => {
+  const root = path.resolve(__dirname, '../src/dashboard/lieng');
+  const { JSDOM } = require('jsdom');
+  const { model } = require('../src/dashboard/liengTable');
+  const s = fixture([5000]);
+  const dom = new JSDOM(fs.readFileSync(path.join(root, 'index.html'), 'utf8'), {
+    url: 'https://example.test/lieng/11', runScripts: 'outside-only', pretendToBeVisual: true,
+  });
+  const { window } = dom;
+  t.after(() => window.close());
+  const doc = window.document, el = id => doc.getElementById(id);
+  const flush = () => new Promise(resolve => setImmediate(resolve));
+  const payloads = [];
+  el('dialog').showModal = function() { this.open = true; };
+  el('dialog').close = function() { this.open = false; };
+  window.fetch = async (url, opts) => {
+    if (opts.body) {
+      const body = JSON.parse(opts.body);
+      payloads.push(body);
+      assert.equal(body.ref.revision, s.lieng.revision);
+      if (body.type === 'fold') act(s, 1, 'fold');
+      else g.lobby(s, person(1), body, Date.now());
+    }
+    return Response.json({ ...model(s, '1'), guild: 'Example', channel: 'table' });
+  };
+  window.eval(fs.readFileSync(path.join(root,'app.js'), 'utf8'));
+  await flush();
+  assert.equal(el('balance').textContent, '5.000 Xu');
+  el('setup').click();
+  assert.equal(doc.querySelector('[data-mode="ai"]').getAttribute('aria-pressed'), 'true');
+  doc.querySelector('[data-seat="1"]').click();
+  el('apply').click();
+  await flush();
+  assert.equal(payloads[0].smart, true);
+  assert.equal(el('players').querySelectorAll('.seat').length, 1);
+  el('start').click();
+  el('confirm').click();
+  await flush();
+  assert.equal(el('hand').querySelectorAll('.card').length, 3);
+  el('eye').click();
+  assert.equal(el('hand').querySelectorAll('.card').length, 0);
+  el('fold').click();
+  await flush();
+  assert.match(el('start').textContent, /Chơi tiếp/);
+  assert.match(el('players').textContent, /Luna/);
+  assert.equal(el('players').querySelectorAll('.card').length, 0);
+  assert.deepEqual(payloads.map(p=>p.type), ['setup','start','fold']);
 });

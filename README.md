@@ -2,7 +2,13 @@
 
 Bot hoàn chỉnh, chạy 24/24, lệnh slash `/`, dễ thêm chức năng mới.
 
-## RAPTOR 1.0.66 · Liêng RAPTOR VIP
+## RAPTOR 1.0.69 · Bàn lớn Liêng L4
+
+Trong Discord, gõ `/lieng` hoặc đến kênh Liêng rồi chọn **Mở bàn lớn**. Điện thoại và máy tính dùng chung ván, ghế và số dư với Discord. Chỉ thành viên có quyền xem và đọc lịch sử kênh Liêng mới được mở dữ liệu bàn. Mỗi người chỉ xem được bài trên tay mình. Đóng trang vẫn giữ ghế.
+
+Chọn **Tham gia → Chọn BOT** để thêm từ 1 đến 5 đối thủ nếu còn chỗ. Mặc định **AI chiến thuật** mô phỏng 360 lần chia bài mỗi lượt từ các lá chưa biết, cân nhắc số đối thủ, tổng cược và số cần theo. Chủ bàn có thể đổi sang **BOT thường** trước khi chia bài. Cả hai chế độ chạy trực tiếp trong RAPTOR, không cần mô hình chat hay khóa API.
+
+Nút mở bàn dùng chung cấu hình với Tài Xỉu. Đặt `KEEP_ALIVE=true`, `DASHBOARD_URL` là địa chỉ HTTPS công khai, `CLIENT_ID` và `DISCORD_CLIENT_SECRET`, đăng ký đường dẫn `/dashboard/callback` trên cùng tên miền trong Discord Developer Portal. Sau khi cập nhật, bot tự làm mới bảng đang bật. Trong `/health`, `lieng.boardConfirmed` cho biết Discord đã trả về ít nhất một bảng đang bật có đúng nút mở bàn.
 
 1. Vào **Dashboard → Liêng**, bật bàn, chọn một kênh văn bản khác kênh Tài Xỉu và lưu. Bàn mặc định tắt. RAPTOR cần quyền xem kênh, đọc lịch sử, gửi tin, nhúng liên kết và đính kèm tệp.
 2. Chọn **Bám cuối kênh** để đưa bảng xuống dưới khi có tin mới, tối đa một lần mỗi 30 giây. **Ghim tin nhắn** cần thêm quyền ghim. **Giữ nguyên vị trí** chỉ sửa tin hiện có. `/lieng` và nút Liêng ở mục Giải trí của `/help` dẫn đến cùng một bàn.

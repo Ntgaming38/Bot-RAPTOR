@@ -14,8 +14,10 @@ const html = `<section id="p-lieng" class="card" style="display:none">
 <p class="mut" id="lg-note"></p>
 <p>2–6 ghế · 20 giây mỗi lượt · Không giới hạn cược và tố ngoài số dư · Không thu phí.</p>
 <button type="button" id="lg-save">Lưu cài đặt</button> <a id="lg-jump" target="_blank" rel="noopener" hidden>Mở bàn trên Discord ↗</a>
+<a id="lg-large" target="_blank" rel="noopener" hidden>Mở bàn lớn ↗</a>
 </fieldset>
-<h3>Chơi cùng BOT</h3>
+<h3>Chơi cùng AI chiến thuật</h3>
+<p class="mut">Mở bàn lớn từ /lieng để chơi trên điện thoại hoặc máy tính. AI mặc định chia thử 360 lần mỗi lượt và chỉ biết bài của chính mình. Chủ bàn có thể chọn BOT thường trước khi chia bài.</p>
 <p class="mut">BOT có tiền cược ảo không giới hạn và không dùng ví quản trị viên. Sau mỗi ván, bấm <strong>Chơi tiếp</strong> để xác nhận cược ván mới. BOT giữ ghế đến khi người chơi cuối cùng rời bàn.</p>
 </section>`;
 
@@ -49,6 +51,8 @@ function mount() {
         (d.playing ? 'Chờ ván hiện tại kết thúc để thay đổi.' : 'Chọn kênh khác với Tài Xỉu.');
       el('jump').hidden = !d.link;
       if (d.link) el('jump').href = d.link;
+      el('large').hidden = !d.link;
+      if (d.link) el('large').href = '/lieng/' + G;
       el('controls').disabled = d.playing;
       note();
     } catch (e) {

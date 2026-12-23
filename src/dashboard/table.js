@@ -1,3 +1,4 @@
+const tableEvents = require('./tableEvents');
 // Bàn lớn cho thành viên. Dùng cùng phiên Discord, ví và lịch khóa với bảng trong kênh.
 const {PermissionFlagsBits:P}=require('discord.js');
 const {store}=require('../casino/store');
@@ -71,20 +72,7 @@ function mount(app,getClient) {
       if(!settings) return res.status(503).json({error:'Chưa đọc được cài đặt. Đang kết nối lại…'});
       const denied=policy.reason(settings,{data:{name:'taixiu'},group:'fun'});
       if(denied) return res.status(403).json({error:denied});
-      if(req.path.endsWith('/events')) {
-        // Không gửi số dư trên SSE. Trang tải trạng thái qua đường có xét lại quyền.
-        res.set({'Content-Type':'text/event-stream','X-Accel-Buffering':'no','Cache-Control':'no-cache, no-transform'});
-        res.write('retry: 2000\ndata: ready\n\n');
-        let dirty;
-        const off=store.subscribe(gid,()=>{
-          if(dirty) return;
-          dirty=setTimeout(()=>{dirty=null;res.write('data: update\n\n');},100);
-        });
-        const heartbeat=setInterval(()=>res.write(': keepalive\n\n'),15000);
-        const reconnect=setTimeout(()=>res.end(),300000);
-        res.on('close',()=>{off();clearInterval(heartbeat);clearTimeout(reconnect);clearTimeout(dirty);});
-        return;
-      }
+      if(req.path.endsWith('/events')) return tableEvents(res, gid, store);
       const transferDenied = policy.reason(settings, {data:{name:'chuyencoin'},group:'fun'});
       let state=s;
       if(write) {

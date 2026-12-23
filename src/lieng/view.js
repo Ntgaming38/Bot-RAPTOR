@@ -3,6 +3,7 @@ const { coins, check } = require('../casino/game');
 const { face, score } = require('./cards');
 const game = require('./game');
 const art = require('./art');
+const tableLink = (gid) => require('../casino/board').tableLink(gid, undefined, 'lieng');
 
 const row = (...buttons) => new ActionRowBuilder().addComponents(buttons);
 function button(t, key, title, style = Style.Secondary, disabled = false) {
@@ -13,10 +14,11 @@ function button(t, key, title, style = Style.Secondary, disabled = false) {
     .setDisabled(disabled);
 }
 const name = (p) => (p.bot ? '🤖 ' : '') + escapeMarkdown(p.name);
-const note = '🤖 Bạn có thể chơi một mình! Nhấn Tham gia → Thêm BOT → Bắt đầu. BOT ở lại đến khi người chơi cuối cùng rời bàn.';
+const note = '🤖 Bạn có thể chơi một mình! Nhấn Tham gia → Thêm BOT → Bắt đầu. BOT giữ ghế đến khi người cuối cùng rời bàn.';
 const rules =
   '**Liêng · RAPTOR VIP**\n' +
   note +
+  '\n**AI chiến thuật** chỉ biết 3 lá của mình và thông tin công khai. AI chia thử 360 lần mỗi lượt để cân nhắc theo, tố hoặc bỏ bài. Chủ bàn có thể chuyển sang BOT thường trước khi chia.' +
   '\nBOT có tiền cược ảo không giới hạn. Sau mỗi ván có BOT, tất cả người chơi nhấn **Chơi tiếp** để chia bài. **Bỏ bài** vẫn giữ ghế. Chọn **Rời bàn** để kết thúc hoặc **Rời sau ván** để rời khi đã tính kết quả.' +
   '\nChủ bàn chọn cược trước khi người khác vào. Mỗi ghế đóng mức này lúc chia bài. Mỗi lượt 20 giây, quá giờ tự nhường nếu không cần theo, nếu có thì bỏ bài.' +
   '\n**Tố** là tổng số bỏ thêm trong lượt, gồm cả tiền theo. Không giới hạn số lần tố. Tất tay theo số dư, chỉ tranh phần quỹ đã góp. Không thu phí.' +
@@ -51,22 +53,22 @@ function result(r, full) {
     ),
   ].join('\n');
 }
-async function board(s) {
+async function board(s, gid) {
   const t = s.lieng,
     h = t.hand,
     player = game.current(t);
   const human = t.seats.filter((p) => !p.bot).length;
   const format = (n) => coins(n, game.label(s));
   const info = [
-    '**Liêng · RAPTOR VIP**　' +
+    '# Liêng L4 · ' +
       (h ? 'Ván #' + t.seq : t.ready ? 'Chờ chơi tiếp' : 'Chờ người chơi') +
-      '　👤 ' +
+      '\n👤 ' +
       human +
       ' · 🤖 ' +
       (t.seats.length - human) +
       '　' +
       t.seats.length +
-      '/6',
+      '/6 · ' + (game.smart(t) ? 'AI chiến thuật' : 'BOT thường'),
     (game.practice(t) ? 'Đấu tập · Không trừ ví' : 'Ví server') +
       ' · Cược đầu ván **' +
       format(game.stake(t)) +
@@ -90,7 +92,10 @@ async function board(s) {
       ),
     );
   } else {
-    if (t.history.length) info.push(result(t.history[0], true));
+    if (t.history.length) {
+      const last = result(t.history[0], true);
+      info.push(last.length <= 1400 ? last : result(t.history[0], false) + ' · Xem Lịch sử để biết chi tiết.');
+    }
     if (t.seats.length) {
       const until = game.deadline(t);
       info.push('Chủ bàn **' + name(t.seats[0]) + '**' + (until ? ' · Hết chờ <t:' + Math.ceil(until / 1000) + ':R>' : ''));
@@ -108,26 +113,19 @@ async function board(s) {
       ),
     );
   }
+  const link = tableLink(gid);
+  if (link) actions[0].setComponents(link, ...actions[0].components);
   const extra = [button(t, 'rules', 'Luật chơi'), button(t, 'history', 'Lịch sử')];
   if (!h) extra.unshift(button(t, 'ante', 'Mức cược'));
   if (!h && t.seats.length <= 1) extra.push(button(t, 'train', 'Tập với 3 BOT', Style.Primary));
+  if (!h && game.hasBots(t)) extra.push(button(t, 'mode', game.smart(t) ? 'Đổi sang BOT thường' : 'Dùng AI chiến thuật'));
+  if (!t.ready) info.push(h ? '🤖 Có thể chơi một mình với BOT ở ván sau.' : note);
   actions.push(row(...extra));
   return {
     content: info.join('\n'),
     allowedMentions: { parse: [] },
     attachments: [],
-    embeds: [
-      {
-        color: 0xdc2643,
-        image: { url: 'attachment://l4.webp' },
-        footer: {
-          text:
-            !h && t.seats.length <= 1
-              ? '🤖 Chơi một mình? Chọn Tập với 3 BOT (không trừ ví) hoặc Tham gia → Thêm BOT → Bắt đầu.'
-              : note,
-        },
-      },
-    ],
+    embeds: [],
     files: [{ name: 'l4.webp', attachment: await art.board(s) }],
     components: actions,
   };
@@ -192,4 +190,4 @@ async function personal(s, id, raising = false) {
     components: actions,
   };
 }
-module.exports = { board, personal, result, rules, note };
+module.exports = { board, personal, result, rules, note, tableLink };

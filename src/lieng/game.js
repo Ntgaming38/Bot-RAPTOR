@@ -1,6 +1,6 @@
 const { randomInt } = require('node:crypto');
 const { check, startingBalance, wallet, periods } = require('../casino/game');
-const { deal, face, score, split, bots, decide } = require('./cards');
+const { deal, face, score, split, bots, decide, strategy } = require('./cards');
 
 const defaults = {
   enabled: false,
@@ -31,6 +31,8 @@ const balance = (s, id) => s.users[id]?.balance ?? startingBalance;
 // Ghế BOT đang chơi từ 1.0.65 vẫn dùng hết ván với số tiền đã đặt trước.
 const chips = (s, p) => (p.bot ? (p.stack ?? Infinity) : practice(s.lieng) ? p.stack : balance(s, p.id));
 const hasBots = (t) => t.seats.some((p) => p.bot);
+// Ván đã chia ở bản cũ giữ thuật toán cũ đến khi quyết toán.
+const smart = (t) => t.hand ? t.hand.smart === true : t.smart !== false;
 const deadline = (t) => (t.hand ? t.hand.until : hasBots(t) ? 0 : t.expires);
 const due = (h) => Math.max(...h.players.map((p) => p.bet)) - h.players[h.turn].bet;
 const live = (p) => !p.fold && !p.all;
@@ -60,6 +62,7 @@ function resetTable(t) {
   delete t.ante;
   delete t.training;
   delete t.ready;
+  delete t.smart;
   t.expires = 0;
   t.revision++;
 }
@@ -146,10 +149,16 @@ function lobby(s, user, action, now) {
         'Nhập mức cược từ mức tối thiểu đến số dư của bạn.',
       );
       t.ante = action.amount;
-    } else if (action.type === 'bot') {
+    } else if (action.type === 'bot' || action.type === 'setup') {
       const count = t.seats.filter((p) => p.bot).length;
-      check(t.seats.length < 6, 'Bàn đã đủ 6 ghế.');
-      t.seats.push({ id: 'b' + count, name: bots[count], bot: true });
+      const target = action.type === 'bot' ? count + 1 : action.count;
+      check(Number.isInteger(target) && target >= count && target >= 1 && target <= 5 &&
+        t.seats.length + target - count <= 6, 'Không thể thêm ghế. Bàn có tối đa 6 ghế.');
+      if (action.type === 'setup') {
+        check(typeof action.smart === 'boolean', 'Chọn kiểu đối thủ.');
+        t.smart = action.smart;
+      }
+      for (let i = count; i < target; i++) t.seats.push({ id: 'b' + i, name: bots[i], bot: true });
     } else if (action.type === 'start') return start(s, now);
     else check(false, 'Thao tác không hợp lệ.');
   }
@@ -186,7 +195,7 @@ function start(s, now) {
   for (const p of players) pay(s, p, ante, now);
   delete t.ready;
   t.expires = 0;
-  t.hand = { players, turn: (t.seq % n) - 1, raises: 0, started: now };
+  t.hand = { players, turn: (t.seq % n) - 1, raises: 0, started: now, smart: smart(t) };
   t.seq++;
   next(s, now);
 }
@@ -258,9 +267,11 @@ function tick(s, now) {
   if (now - h.until > 60000) return finish(s, now, true);
   const need = due(h);
   const action = p.bot
-    ? decide({
+    ? (smart(t) ? strategy : decide)({
         id: p.id,
         cards: p.cards,
+        opponents: h.players.filter(seat => !seat.fold && seat !== p).length,
+        pot: sum(h.players),
         left: chips(s, p),
         due: need,
         ante: stake(t),
@@ -284,6 +295,7 @@ function finish(s, now, cancel) {
     }
     const show = reveal && !p.fold;
     return {
+      id: p.id,
       name: p.name,
       bot: !!p.bot,
       bet: p.bet,
@@ -329,6 +341,8 @@ module.exports = {
   resetTable,
   deadline,
   hasBots,
+  smart,
+  balance,
   lobby,
   act,
   tick,

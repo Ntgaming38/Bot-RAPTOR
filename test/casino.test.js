@@ -1474,6 +1474,14 @@ test('Discord login returns a non-manager to their table only after state valida
   assert.equal((await get('/taixiu/1',loggedIn)).status,200);
   assert.equal((await get('/dashboard/1',loggedIn)).status,302);
   assert.equal((await get('/dashboard/callback?code=test&state='+state,cookie)).status,400);
+  const second = await get('/dashboard/login?game=lieng&table=1');
+  const secondCookie = second.headers.get('set-cookie').split(';')[0];
+  const nonce = new URL(second.headers.get('location')).searchParams.get('state');
+  const back = await get('/dashboard/callback?code=test&state='+nonce,secondCookie);
+  assert.equal(back.headers.get('location'),'/lieng/1');
+  const member = back.headers.get('set-cookie').split(';')[0];
+  assert.equal((await get('/lieng/1',member)).status,200);
+  assert.equal((await get('/dashboard/1',member)).status,302);
 });
 
 test('Discord settles confirmed bets without private follow-ups, including zero balance',async t=>{

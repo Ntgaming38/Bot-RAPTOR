@@ -1,7 +1,7 @@
 const express = require('express');
 const config = require('./config');
 
-function startKeepAlive() {
+function startKeepAlive(getClient = () => null) {
   const app = express();
   app.get('/', (req, res) => {
     try {
@@ -11,7 +11,15 @@ function startKeepAlive() {
       res.send('🤖 Bot đang online 24/24!');
     }
   });
-  app.get('/health', (req, res) => res.json({ status: 'online', uptime: process.uptime(), ai: require('./utils/aiLocal').health() }));
+  app.get('/health', (req, res) => res.set('Cache-Control', 'no-store').json({
+    status: 'online', version: require('../package.json').version, uptime: process.uptime(),
+    discordReady: !!getClient()?.isReady(),
+    lieng: {
+      webConfigured: !!require('./lieng/view').tableLink('1'),
+      boardConfirmed: require('./lieng/service').service.hasLargeBoard(),
+    },
+    ai: require('./utils/aiLocal').health(),
+  }));
 
   try {
     require('./dashboard').mount(app);

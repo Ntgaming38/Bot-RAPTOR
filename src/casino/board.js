@@ -13,13 +13,14 @@ function selector(prefix,ref='',side='',currency=game.DEFAULT_CURRENCY) {
   return row(new StringSelectMenuBuilder().setCustomId(prefix+'amount'+suffix).setPlaceholder('Chọn số '+currency+' hoặc Tất tay').addOptions(options));
 }
 // Liên kết dùng chung chỉ chứa ID server. Người chơi đăng nhập bằng Discord.
-function tableLink(gid,cfg=config) {
+function tableLink(gid,cfg=config,table='taixiu') {
+  if(!['taixiu','lieng'].includes(table)) return null;
   if(!cfg.keepAlive || !cfg.clientId || !cfg.clientSecret || !/^\d{1,20}$/.test(gid)) return null;
   try {
     const u=new URL(cfg.dashboardUrl);
     if(u.protocol!=='https:' || u.username || u.password || u.search || u.hash ||
         !['/','/dashboard','/dashboard/'].includes(u.pathname)) return null;
-    const href=u.origin+'/taixiu/'+gid;
+    const href=u.origin+'/'+table+'/'+gid;
     if(href.length>512) return null;
     return new ButtonBuilder().setLabel('Mở bàn lớn').setStyle(5).setURL(href);
   } catch { return null; }

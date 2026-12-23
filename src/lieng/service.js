@@ -34,7 +34,7 @@ function createService(store = defaultStore, now = Date.now, render = view.board
       if (locks.get(gid) === work) locks.delete(gid);
     });
   }
-  function schedule(guild, t, retry = false) {
+  function schedule(guild, t, retry = false, message) {
     const gid = guild.id;
     clearTimeout(jobs.get(gid));
     jobs.delete(gid);
@@ -43,11 +43,15 @@ function createService(store = defaultStore, now = Date.now, render = view.board
       return;
     }
     const old = boards.get(gid);
+    const link = message && view.tableLink(gid)?.data.url;
     boards.set(gid, {
       channel: t.config.channelId,
       id: t.messageId,
       placement: t.config.placement,
       last: old?.id === t.messageId ? old.last : now(),
+      // Chỉ xác nhận khi Discord trả về tin nhắn có đúng nút của bàn này.
+      large: !!link && message.id === t.messageId &&
+        !!message.components?.some(row => row.components.some(b => b.label === 'Mở bàn lớn' && b.url === link)),
     });
     let when = game.deadline(t);
     if (retry) when = now() + 5000;
@@ -76,7 +80,7 @@ function createService(store = defaultStore, now = Date.now, render = view.board
       if (cfg.enabled) {
         const channel = validate(guild, cfg, s);
         msg = await channel.send({
-          ...(await render({ ...s, lieng: t })),
+          ...(await render({ ...s, lieng: t }, guild.id)),
           flags: MessageFlags.SuppressNotifications,
         });
         if (cfg.placement === 'pin') await msg.pin();
@@ -101,7 +105,7 @@ function createService(store = defaultStore, now = Date.now, render = view.board
     }
     clearTimeout(moves.get(guild.id));
     moves.delete(guild.id);
-    schedule(guild, saved.lieng);
+    schedule(guild, saved.lieng, false, msg);
     await remove(guild, old).catch((e) => {
       if (e.code !== 10008) warn(e);
     });
@@ -111,13 +115,14 @@ function createService(store = defaultStore, now = Date.now, render = view.board
     const t = s.lieng;
     if (!t?.config.enabled) return schedule(guild, t);
     const ch = validate(guild, t.config, s);
+    let message;
     try {
-      await ch.messages.edit(t.messageId, await render(s));
+      message = await ch.messages.edit(t.messageId, await render(s, guild.id));
     } catch (e) {
       if (e.code !== 10008) throw e;
       return replace(guild, s, t.config, false);
     }
-    schedule(guild, t);
+    schedule(guild, t, false, message);
   }
   function configure(guild, input) {
     return serial(guild.id, async () => replace(guild, await store.read(guild.id), game.config(input), true));
@@ -249,6 +254,9 @@ function createService(store = defaultStore, now = Date.now, render = view.board
       if (guild) await sync(guild, null, true).catch(warn);
     }
   }
-  return { configure, perform, sync, start, onChat, onDelete, channelDeleted };
+  function hasLargeBoard() {
+    return [...boards.values()].some(b => b.large);
+  }
+  return { configure, perform, sync, start, onChat, onDelete, channelDeleted, hasLargeBoard };
 }
 module.exports = { createService, service: createService(), url, validate };

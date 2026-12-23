@@ -6,6 +6,13 @@ ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
 [Lịch sử đầy đủ đến bản 1.0.64](docs/CHANGELOG-1.0.64.md)
 
+## 1.0.69 — 2026-12-23 · Bàn Liêng L4 và AI chiến thuật trong Discord
+
+- Bản trước chỉ có bàn lớn và AI chiến thuật trong demo. RAPTOR nay tự làm mới ảnh bàn trong kênh và thêm nút **Mở bàn lớn** ở bảng Liêng, `/lieng` và Dashboard. Sau khi đăng nhập Discord, người chơi trở lại đúng bàn.
+- Đồng bộ ghế, lượt và ví giữa web với Discord. Kiểm tra thành viên, quyền kênh, trạng thái lệnh, phiên bản bàn và số dư. Chỉ trả bài riêng cho đúng người. Không lộ bài đã bỏ trong lịch sử.
+- AI mặc định chia thử 360 lần mỗi lượt từ thông tin mà ghế đó được biết. Chủ bàn chọn số BOT và kiểu đối thủ trước ván. Giữ ghế qua các ván đến khi người cuối rời bàn. Ván đang chạy từ bản cũ tiếp tục dùng thuật toán cũ.
+- Chạy `npm test` để kiểm tra đăng nhập, nút Discord sau khởi động lại, đồng bộ, thao tác trùng, riêng tư và chơi tiếp. Kiểm tra giao diện ở chiều rộng 320 px, 390 px và trên máy tính.
+
 ## 1.0.68 — 2026-12-23 · Giảm dung lượng khi vào Dashboard trên điện thoại
 
 - Lần đầu mở trang có thể chậm vì biểu tượng, ảnh nền và năm ảnh xem trước dùng tệp gốc, kể cả trên màn hình nhỏ.

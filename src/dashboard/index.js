@@ -279,7 +279,7 @@ function mount(app) {
     }
     const table = typeof req.query.table === 'string' && /^\d{1,20}$/.test(req.query.table) ? req.query.table : null;
     const state = require('node:crypto').randomBytes(24).toString('hex');
-    req.session.oauth = { state, table, expires: Date.now() + 10 * 60_000 };
+    req.session.oauth = { state, table, lieng: req.query.game === 'lieng', expires: Date.now() + 10 * 60_000 };
     const url = 'https://discord.com/oauth2/authorize?client_id=' + config.clientId
       + '&state=' + state
       + '&response_type=code&redirect_uri=' + encodeURIComponent(redirectUri(req))
@@ -307,7 +307,7 @@ function mount(app) {
         avatar: me.avatar,
         guilds: guilds.filter(canManage).map((g) => ({ id: g.id, name: g.name, icon: g.icon, permissions: String(g.permissions) })),
       };
-      res.redirect(pending.table ? '/taixiu/'+pending.table : '/dashboard');
+      res.redirect(pending.table ? (pending.lieng ? '/lieng/' : '/taixiu/') + pending.table : '/dashboard');
     } catch (e) {
       console.error('[dashboard] login lỗi:', e?.message);
       res.status(500).send('Đăng nhập thất bại. Kiểm tra CLIENT_SECRET và Redirect URL đã thêm trong Discord Portal chưa.');
@@ -1156,6 +1156,7 @@ function mount(app) {
 
   // Music: xem trạng thái + điều khiển (không lưu setting)
   require('./table').mount(app, () => client);
+  require('./liengTable').mount(app, () => client);
   require('./casino').mount(app, guard, () => client);
   require('./music').mount(app, guard, () => client);
 
