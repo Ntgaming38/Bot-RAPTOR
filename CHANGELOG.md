@@ -6,6 +6,13 @@ ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
 [Lịch sử đầy đủ đến bản 1.0.64](docs/CHANGELOG-1.0.64.md)
 
+## 1.0.67 — 2026-12-23 · Mở nhanh trang Chọn server
+
+- Trang đã hiện khung nhưng phải đợi API hồ sơ và quyền chủ bot mới có danh sách. Khi Discord mất kết nối, mỗi server còn phải chờ một lượt tra cứu.
+- Trả các server được quản lý ngay trong HTML từ phiên đăng nhập và bộ nhớ của bot. Lọc và tìm kiếm dùng được ngay. Làm mới trong nền có giới hạn 8 giây và giữ danh sách khi gặp lỗi. Lúc bot đang kết nối, trang giữ trạng thái chờ và cho thử lại. Mở từng server vẫn kiểm tra quyền.
+- Dùng phông hệ thống cho trang chọn, tải ảnh server khi cần và lưu ảnh nền tĩnh trong trình duyệt 24 giờ. Trang cá nhân vẫn tắt bộ nhớ đệm.
+- Kiểm tra bằng `npm test` với API chậm, lỗi, kết nối lại, tên server chứa HTML và bộ lọc trước khi tải xong. Xác minh danh sách không gọi Discord từng server khi bot chưa sẵn sàng.
+
 ## 1.0.66 — 2026-12-23 · Liêng giữ BOT qua nhiều ván
 
 - Bản cũ yêu cầu quản trị viên nạp quỹ để thêm BOT và dọn toàn bộ ghế khi kết thúc ván. BOT giờ dùng tiền cược ảo không giới hạn. Đã bỏ nút nạp và API chuyển tiền từ ví quản trị viên.

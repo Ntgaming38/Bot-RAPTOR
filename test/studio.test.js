@@ -210,8 +210,9 @@ test('Website serves fonts and scenes, guards pages and preserves 100+ valid com
   t.mock.method(require('../src/utils/activity'),'list',async()=>[]);
   const g={...guild,channels:{fetch:async()=>new Map()},roles:{fetch:async()=>new Map()},members:{}};
   const names=Array.from({length:121},(_,i)=>'cmd'+i);
+  let membershipRequests=0;
   dash.setClient({isReady:()=>ready,guilds:{
-    cache:new Map([[g.id,g]]),fetch:async id=>id===g.id?g:null,
+    cache:new Map([[g.id,g]]),fetch:async id=>{membershipRequests++;return id===g.id?g:null;},
   },commands:new Map(names.map(name=>[name,{data:{name}}]))});
   t.after(()=>{dash.setClient(null);config.clientId=originalId;});
   app.use((req,res,next)=>{
@@ -229,6 +230,15 @@ test('Website serves fonts and scenes, guards pages and preserves 100+ valid com
   assert.equal((await request('?open=1&guest=1')).headers.get('location'),'/dashboard/login');
   assert.equal((await request('/123')).status,200);
   for(const path of ['/456','/777','/123?guest=1'])assert.equal((await request(path)).headers.get('location'),'/dashboard');
+  const page=await request('');
+  assert.equal(page.headers.get('cache-control'),'private, no-store');
+  assert.match(await page.text(),/data-state="in" href="\/dashboard\/123"/);
+  ready=false;
+  const before=membershipRequests;
+  const pending=await (await request('/api/me')).json();
+  assert.equal(membershipRequests,before);
+  assert.deepEqual(pending.guilds.map(g=>[g.bot,g.inviteUrl]),[[null,null],[null,null]]);
+  ready=true;
   const me=await (await request('/api/me')).json();
   assert.equal(me.guilds[0].bot,true);
   assert.equal(me.guilds[0].inviteUrl,null);

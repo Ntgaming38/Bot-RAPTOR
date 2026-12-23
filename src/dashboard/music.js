@@ -91,6 +91,7 @@ function mount(app, guard, getClient) {
   app.get('/dashboard/music-art/:key', (req,res) => {
     const key = req.params.key;
     if (!choices.some(c => c.value === key)) return res.sendStatus(404);
+    res.set('Cache-Control','public, max-age=86400');
     res.sendFile(path.join(__dirname, '../../assets/music', key + '.webp'));
   });
   // Kết xuất đúng thẻ của bot. Không lưu giao diện hay sửa tin nhắn.

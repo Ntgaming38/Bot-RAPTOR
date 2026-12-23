@@ -542,3 +542,55 @@ test('Liêng has its own channel, placement, mode and unlimited BOTs without fun
   assert.equal($('p-lieng').style.display,'none');
   check();
 });
+
+test('Chooser works before owner metadata, survives failed refresh and escapes guild names',async t=>{
+  let fail;
+  const pending=new Promise(resolve=>{fail=resolve;});
+  const name='Hội </b><script>window.injected=true</script>';
+  const html=views.home({username:'Minh'},[{...guild,name,bot:true,icon:'abc'},{id:'456',name:'Đêm',bot:false,inviteUrl:'https://discord.com/oauth2/authorize?guild_id=456&x=1'}]);
+  assert.doesNotMatch(html,/Đang tải server/);
+  const dom=new JSDOM(html,{
+    url:'http://localhost/dashboard',runScripts:'dangerously',beforeParse(w){
+      w.fetch=async path=>path.endsWith('/me')?pending:Response.json({},{status:403});
+    },
+  });
+  t.after(()=>dom.window.close());
+  const w=dom.window,doc=w.document;
+  assert.equal(w.injected,undefined);
+  assert.equal(doc.querySelector('#list b').textContent,name);
+  assert.equal(doc.querySelector('#list img').getAttribute('loading'),'lazy');
+  assert.equal(doc.querySelector('#list a').getAttribute('href'),'/dashboard/123');
+  doc.querySelector('[data-filter=out]').click();
+  assert.equal(doc.querySelector('#list a').href,'https://discord.com/oauth2/authorize?guild_id=456&x=1');
+  fail(Response.json({},{status:503}));
+  await flush();
+  assert.equal(doc.querySelector('#guild-notice').hidden,false);
+  assert.equal(doc.querySelector('#bot-guilds').hidden,true);
+  doc.querySelector('[data-filter=all]').click();
+  const field=doc.getElementById('guild-search');
+  field.value='hoi';
+  field.dispatchEvent(new w.Event('input'));
+  assert.equal(doc.querySelectorAll('#list a').length,1);
+  assert.equal(doc.querySelector('#list b').textContent,name);
+});
+
+test('Pending membership never offers an invitation and can be refreshed in place',async t=>{
+  let ready=false;
+  const initial=[{...guild,bot:null,inviteUrl:'https://discord.com/oauth2/authorize?guild_id=123'}];
+  const dom=new JSDOM(views.home({username:'Minh'},initial),{
+    url:'http://localhost/dashboard',runScripts:'dangerously',beforeParse(w){
+      w.fetch=async path=>path.endsWith('/me')?Response.json({guilds:ready?[{...guild,bot:true}]:initial}):Response.json({},{status:403});
+    },
+  });
+  t.after(()=>dom.window.close());
+  await flush();
+  const doc=dom.window.document;
+  assert.equal(doc.querySelector('#list a[href]'),null);
+  assert.equal(doc.querySelector('[data-filter=out] small').textContent,'0');
+  assert.equal(doc.querySelector('#guild-notice').hidden,false);
+  ready=true;
+  doc.querySelector('#guild-notice button').click();
+  await flush();
+  assert.equal(doc.querySelector('#list a').getAttribute('href'),'/dashboard/123');
+  assert.equal(doc.querySelector('#guild-notice').hidden,true);
+});

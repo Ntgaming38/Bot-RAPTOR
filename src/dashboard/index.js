@@ -178,6 +178,15 @@ function overviewToggles(st) {
   };
 }
 
+// Danh sách lấy từ phiên OAuth. Quyền truy cập từng server vẫn do guard kiểm tra.
+function chooserGuilds(user) {
+  const ready = client?.isReady?.();
+  return (user.guilds || []).filter(canManage).map(({id, name, icon}) => {
+    const bot = ready ? client.guilds.cache.has(id) : null;
+    return {id, name: name || id, icon, bot, inviteUrl: bot === false ? views.inviteUrl(id) : null};
+  });
+}
+
 async function botInGuild(gid) {
   if (!client) return false;
   if (client.guilds.cache.has(gid)) return true;
@@ -325,11 +334,8 @@ function mount(app) {
     res.set('Cache-Control','private, no-store');
     const u = req.session?.user;
     if (!u) return res.status(401).json({ error: 'login' });
-    const guilds = [];
-    for (const g of u.guilds) {
-      const bot = client?.isReady?.() ? client.guilds.cache.has(g.id) : await botInGuild(g.id);
-      guilds.push({ ...g, bot, inviteUrl: bot ? null : views.inviteUrl(g.id) });
-    }
+    const guilds = chooserGuilds(u);
+    const owners = client?.user ? await botOwnerIds() : [];
     res.json({
       user: { id: u.id, username: u.username, avatar: u.avatar },
       guilds,
@@ -337,8 +343,8 @@ function mount(app) {
         username: client.user.username,
         tag: client.user.tag,
         avatarUrl: client.user.displayAvatarURL({ size: 128 }),
-        canEdit: canEditBotProfile(u, await botOwnerIds()),
-        isOwner: await isBotOwner(u),
+        canEdit: canEditBotProfile(u, owners),
+        isOwner: !!u.id && owners.includes(String(u.id)),
         canListGuilds: await canListBotGuilds(u),
       } : null,
     });
@@ -1728,7 +1734,8 @@ function mount(app) {
       if (req.query.open === '1') return res.redirect('/dashboard/login');
       return res.send(views.landing());
     }
-    res.send(views.home(req.session.user));
+    res.set('Cache-Control','private, no-store');
+    res.send(views.home(req.session.user, chooserGuilds(req.session.user)));
   });
   app.get('/dashboard/logo.jpg', (req, res) => {
     // Logo nhung trong code (utils/logoData.js, base64) — ban 2026-11-18.
