@@ -1,5 +1,6 @@
 const path = require('node:path');
 const fs = require('node:fs');
+const { Routes } = require('discord.js');
 const session = require('express-session');
 const config = require('../config');
 const views = require('./views');
@@ -160,6 +161,32 @@ function sniffImage(buf) {
   if (buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x38) return true; // GIF
   if (buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') return true; // WebP
   return false;
+}
+
+// Nhận diện MIME ảnh qua chữ ký đầu file (dùng cho data URI avatar theo server)
+function sniffImageMime(buf) {
+  if (!buf || buf.length < 12) return null;
+  if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return 'image/png';
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'image/jpeg';
+  if (buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x38) return 'image/gif';
+  if (buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') return 'image/webp';
+  return null;
+}
+
+// Buffer ảnh → data URI để gửi lên Discord (avatar riêng từng server)
+function imageBufferToDataUri(buf) {
+  if (!Buffer.isBuffer(buf)) throw new Error('File không phải ảnh PNG/JPG/GIF/WebP.');
+  const mime = sniffImageMime(buf);
+  if (!mime) throw new Error('File không phải ảnh PNG/JPG/GIF/WebP.');
+  return `data:${mime};base64,${buf.toString('base64')}`;
+}
+
+// Đặt hoặc gỡ ảnh đại diện của bot riêng trong một server (Discord 2025-09-10:
+// PATCH /guilds/{id}/members/@me — avatar riêng chỉ thay trong server đó,
+// gửi avatar: null thì về lại ảnh chung của bot).
+async function setGuildAvatar(gid, buf) {
+  const body = buf ? { avatar: imageBufferToDataUri(buf) } : { avatar: null };
+  await client.rest.patch(Routes.guildMember(gid, '@me'), { body });
 }
 
 function friendlyDiscordError(e) {
@@ -487,6 +514,102 @@ function mount(app) {
     console.log(`[dashboard] ${u.username} (${u.id}) đã ${name ? `đặt biệt danh "${name}"` : 'gỡ biệt danh'} cho bot trong server ${gid}${owner ? ' (chủ bot)' : ' (được cấp quyền)'}.`);
     return res.json({ ok: true, nickname: name });
   });
+
+  // --- Ảnh đại diện bot riêng từng server (Discord 2025-09-10) ---
+  // Ảnh riêng chỉ thay trong server này, các server khác vẫn dùng ảnh chung.
+  // Quyền giống biệt danh: chủ bot hoặc người được cấp quyền đổi tên.
+  app.get('/dashboard/api/guilds/:gid/botavatar', guard, async (req, res) => {
+    const gid = req.params.gid;
+    if (!client?.user) return res.status(503).json({ error: 'bot-offline' });
+    const guild = await client.guilds.fetch(gid).catch(() => null);
+    if (!guild) return res.status(404).json({ error: 'bot-not-in-guild' });
+    const owner = await isBotOwner(req.session.user);
+    const granted = owner ? false : await renameGrants.hasGrant(req.session.user.id);
+    const me = guild.members.me;
+    res.json({
+      avatarUrl: me?.avatar ? me.displayAvatarURL({ size: 128 }) : null,
+      globalAvatarUrl: client.user.displayAvatarURL({ size: 128 }),
+      canEdit: owner || granted,
+      isOwner: owner,
+      granted,
+    });
+  });
+
+  app.put('/dashboard/api/guilds/:gid/botavatar', guard, async (req, res) => {
+    const gid = req.params.gid;
+    const u = req.session.user;
+    const owner = await isBotOwner(u);
+    if (!owner && !(await renameGrants.hasGrant(u.id))) {
+      return res.status(403).json({ error: 'Tài khoản của bạn chưa được chủ bot cấp quyền đổi ảnh đại diện.' });
+    }
+    if (!client?.user) return res.status(503).json({ error: 'bot-offline' });
+    const guild = await client.guilds.fetch(gid).catch(() => null);
+    if (!guild?.members?.me) return res.status(404).json({ error: 'bot-not-in-guild' });
+    const raw = (req.body || {}).avatarUrl;
+    const clearing = !(typeof raw === 'string' && raw.trim());
+    try {
+      if (!clearing) {
+        const url = raw.trim();
+        if (!/^https:\/\//i.test(url) || url.length > 2000) {
+          return res.status(400).json({ error: 'Link ảnh phải bắt đầu bằng https://' });
+        }
+        let buf;
+        try {
+          buf = await fetchImageBuffer(url);
+        } catch (e) {
+          return res.status(400).json({ error: e?.message || 'Không tải được ảnh.' });
+        }
+        if (!sniffImage(buf)) return res.status(400).json({ error: 'File không phải ảnh PNG/JPG/GIF/WebP.' });
+        await setGuildAvatar(gid, buf);
+      } else {
+        await setGuildAvatar(gid, null);
+      }
+    } catch (e) {
+      return res.status(400).json({ error: friendlyDiscordError(e) });
+    }
+    console.log(`[dashboard] ${u.username} (${u.id}) đã ${clearing ? 'gỡ ảnh đại diện riêng' : 'đặt ảnh đại diện riêng'} cho bot trong server ${gid}${owner ? ' (chủ bot)' : ' (được cấp quyền)'}.`);
+    const fresh = await guild.members.fetch(client.user.id).catch(() => null);
+    const me = fresh || guild.members.me;
+    return res.json({ ok: true, avatarUrl: me?.avatar ? me.displayAvatarURL({ size: 128 }) : null });
+  });
+
+  // Tải ảnh đại diện riêng từ máy: body là file ảnh thô (không qua JSON base64)
+  app.put(
+    '/dashboard/api/guilds/:gid/botavatar/upload',
+    guard,
+    require('express').raw({ type: () => true, limit: '8mb' }),
+    async (req, res) => {
+      const gid = req.params.gid;
+      const u = req.session?.user;
+      const owner = await isBotOwner(u);
+      if (!owner && !(await renameGrants.hasGrant(u.id))) {
+        return res.status(403).json({ error: 'Tài khoản của bạn chưa được chủ bot cấp quyền đổi ảnh đại diện.' });
+      }
+      if (!client?.user) return res.status(503).json({ error: 'bot-offline' });
+      const guild = await client.guilds.fetch(gid).catch(() => null);
+      if (!guild?.members?.me) return res.status(404).json({ error: 'bot-not-in-guild' });
+      const buf = req.body;
+      if (!Buffer.isBuffer(buf) || !buf.length) {
+        return res.status(400).json({ error: 'Chưa có dữ liệu ảnh.' });
+      }
+      if (!sniffImage(buf)) {
+        return res.status(400).json({ error: 'File không phải ảnh PNG/JPG/GIF/WebP.' });
+      }
+      try {
+        await setGuildAvatar(gid, buf);
+      } catch (e) {
+        return res.status(400).json({ error: friendlyDiscordError(e) });
+      }
+      console.log(`[dashboard] ${u.username} (${u.id}) đã tải ảnh đại diện riêng mới cho bot trong server ${gid} qua dashboard.`);
+      const fresh = await guild.members.fetch(client.user.id).catch(() => null);
+      const me = fresh || guild.members.me;
+      res.json({ ok: true, avatarUrl: me?.avatar ? me.displayAvatarURL({ size: 128 }) : null });
+    },
+    (err, req, res, next) => {
+      if (err) return res.status(400).json({ error: 'Ảnh quá lớn (tối đa 8MB) hoặc dữ liệu hỏng.' });
+      return next();
+    }
+  );
 
   // --- Cấp quyền đổi tên theo người dùng — chỉ chủ bot ---
   async function requireOwner(req, res) {
@@ -1712,4 +1835,4 @@ function mount(app) {
   console.log('📊 Dashboard: /dashboard (cần DISCORD_CLIENT_SECRET để login Discord)');
 }
 
-module.exports = { mount, setClient, canEditBotProfile, validateBotUsername, sniffImage, botOwnerId, botOwnerIds, isBotOwner, collectOwnerIds };
+module.exports = { mount, setClient, canEditBotProfile, validateBotUsername, sniffImage, imageBufferToDataUri, botOwnerId, botOwnerIds, isBotOwner, collectOwnerIds };

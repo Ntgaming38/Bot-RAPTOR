@@ -605,11 +605,11 @@ test('public green check-in works in all phases and shares the private 15-minute
   for(const phase of ['open','rolling','result']) {
     const b=await board.payload(s,now,'1');
     const buttons=b.components.at(-1).toJSON().components;
-    assert.deepEqual(buttons.map(x=>x.label),['Điểm Danh','Thống kê','Top','Luật']);
-    assert.equal(buttons[0].custom_id,'coin:daily');
-    assert.equal(buttons[0].style,3);
+    assert.deepEqual(buttons.map(x=>x.label),['Mở bàn lớn','Điểm Danh','Thống kê','Top','Luật']);
+    const daily=buttons.find(x=>x.custom_id==='coin:daily');
+    assert.equal(daily.style,3);
     if(phase==='open') {
-      i.customId=buttons[0].custom_id;
+      i.customId=daily.custom_id;
       const receipt=await ui.handle(i);
       assert.match(receipt.embeds[0].description,/\+100 Coin.*5\.130 Coin/s);
       assert.doesNotMatch(b.content,/5\.130 Coin/);

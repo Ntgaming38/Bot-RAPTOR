@@ -27,7 +27,7 @@ function login() {
 }
 
 function home(user, guilds) {
-  return shell('Chọn server', chooser.html(user, guilds)+`<div class="owner-tools"><details id="bot-profile" class="card" style="display:none;margin-bottom:14px"><summary>🤖 Hồ sơ bot</summary><div style="display:flex;gap:12px;align-items:center;margin-bottom:10px"><img id="bp-avatar" alt="" style="width:56px;height:56px;border-radius:50%;background:#22242b;object-fit:cover"><div><b id="bp-name"></b><br><span class="mut" id="bp-tag"></span></div></div><div><label>Tên bot trên Discord</label><input id="bp-username" maxlength="32"></div><div><label>Link ảnh đại diện mới (https — để trống = giữ ảnh cũ)</label><input id="bp-avatar-url" type="url" placeholder="https://..."></div><div><label>Hoặc tải ảnh từ máy lên (PNG/JPG/GIF/WebP, tối đa 8MB — nếu chọn file thì file được ưu tiên hơn link)</label><input type="file" id="bp-avatar-file" accept="image/*"></div><button id="bp-save">Lưu hồ sơ bot</button><p class="mut">Chỉ chủ bot mới thấy mục này. Tên/ảnh áp dụng cho bot ở MỌI server. Discord giới hạn số lần đổi trong giờ — đừng đổi liên tục.</p></details><details id="owner-grants" class="card" style="display:none;margin-bottom:14px"><summary>🔑 Cấp quyền đổi biệt danh bot</summary><p class="mut">Quyền đi theo NGƯỜI: nhập ID Discord của admin được cấp — chỉ đúng tài khoản đó mới đặt được biệt danh cho bot (trong trang server → mục Tên bot), admin khác cùng server không đổi được. Cách lấy ID: trong Discord bật Cài đặt → Nâng cao → Chế độ nhà phát triển, rồi chuột phải vào người dùng → Sao chép ID người dùng. Thu hồi = người đó mất quyền ngay.</p><div class="row"><input id="og-userid" placeholder="ID Discord của người được cấp (17–20 số)" style="flex:1"><input id="og-note" placeholder="Ghi chú: ai / server nào..." style="flex:1"></div><div class="row"><button id="og-create" style="margin:0">Cấp quyền</button></div><div id="og-list" style="margin-top:10px"></div></details><details id="music-diag" class="card" style="display:none;margin-bottom:14px"><summary>🩺 Lỗi nhạc gần đây</summary><div id="md-list"><p class="mut">Đang tải...</p></div><p class="mut">Chỉ chủ bot mới thấy mục này. Bot ghi lỗi phát nhạc xuống máy chủ (bền qua restart) vì Console Botkeep không giữ log runtime — mở mục này sau khi có bài lỗi để xem nguyên nhân.</p></details></div></main>`, `<script>${chooser.script}
+  return shell('Chọn server', chooser.html(user, guilds)+`<div class="owner-tools"><details id="bot-profile" class="card" style="display:none;margin-bottom:14px"><summary>🤖 Hồ sơ bot</summary><div style="display:flex;gap:12px;align-items:center;margin-bottom:10px"><img id="bp-avatar" alt="" style="width:56px;height:56px;border-radius:50%;background:#22242b;object-fit:cover"><div><b id="bp-name"></b><br><span class="mut" id="bp-tag"></span></div></div><div><label>Tên bot trên Discord</label><input id="bp-username" maxlength="32"></div><div><label>Link ảnh đại diện mới (https — để trống = giữ ảnh cũ)</label><input id="bp-avatar-url" type="url" placeholder="https://..."></div><div><label>Hoặc tải ảnh từ máy lên (PNG/JPG/GIF/WebP, tối đa 8MB — nếu chọn file thì file được ưu tiên hơn link)</label><input type="file" id="bp-avatar-file" accept="image/*"></div><button id="bp-save">Lưu hồ sơ bot</button><p class="mut">Chỉ chủ bot mới thấy mục này. Tên/ảnh áp dụng cho bot ở MỌI server. Discord giới hạn số lần đổi trong giờ — đừng đổi liên tục.</p></details><details id="owner-grants" class="card" style="display:none;margin-bottom:14px"><summary>🔑 Cấp quyền đổi biệt danh & ảnh bot</summary><p class="mut">Quyền đi theo NGƯỜI: nhập ID Discord của admin được cấp — chỉ đúng tài khoản đó mới đặt được biệt danh và ảnh đại diện riêng từng server cho bot (trong trang server → mục Tên bot), admin khác cùng server không đổi được. Cách lấy ID: trong Discord bật Cài đặt → Nâng cao → Chế độ nhà phát triển, rồi chuột phải vào người dùng → Sao chép ID người dùng. Thu hồi = người đó mất quyền ngay.</p><div class="row"><input id="og-userid" placeholder="ID Discord của người được cấp (17–20 số)" style="flex:1"><input id="og-note" placeholder="Ghi chú: ai / server nào..." style="flex:1"></div><div class="row"><button id="og-create" style="margin:0">Cấp quyền</button></div><div id="og-list" style="margin-top:10px"></div></details><details id="music-diag" class="card" style="display:none;margin-bottom:14px"><summary>🩺 Lỗi nhạc gần đây</summary><div id="md-list"><p class="mut">Đang tải...</p></div><p class="mut">Chỉ chủ bot mới thấy mục này. Bot ghi lỗi phát nhạc xuống máy chủ (bền qua restart) vì Console Botkeep không giữ log runtime — mở mục này sau khi có bài lỗi để xem nguyên nhân.</p></details></div></main>`, `<script>${chooser.script}
 function ogRender(list){
   var el=document.getElementById('og-list'); if(!el)return;
   if(!list.length){el.innerHTML='<p class=mut>Chưa cấp quyền cho ai.</p>';return}
@@ -36,7 +36,7 @@ function ogRender(list){
     var note=String(g.note||'').replace(/</g,'&lt;');
     return '<div class=row style="padding:6px 0;border-bottom:1px solid #e8eaee"><span style="flex:1">👤 <b>'+g.userId+'</b> <span class=mut>'+note+' • cấp '+when+'</span></span><button class=ghost data-u="'+g.userId+'" style="margin:0;padding:4px 10px">Thu hồi</button></div>';
   }).join('');
-  el.querySelectorAll('button[data-u]').forEach(function(b){b.onclick=async()=>{if(!confirm('Thu hồi quyền đổi biệt danh của user '+b.dataset.u+'?'))return;try{await fetch('/dashboard/api/owner/grants/'+b.dataset.u,{method:'DELETE'});toast('Đã thu hồi quyền');ogLoad()}catch(e){toast('Lỗi thu hồi')}}});
+  el.querySelectorAll('button[data-u]').forEach(function(b){b.onclick=async()=>{if(!confirm('Thu hồi quyền đổi biệt danh & ảnh của user '+b.dataset.u+'?'))return;try{await fetch('/dashboard/api/owner/grants/'+b.dataset.u,{method:'DELETE'});toast('Đã thu hồi quyền');ogLoad()}catch(e){toast('Lỗi thu hồi')}}});
 }
 function ogLoad(){fetch('/dashboard/api/owner/grants').then(r=>{if(!r.ok)throw 0;return r.json()}).then(list=>{var c=document.getElementById('owner-grants');if(c)c.style.display='';ogRender(list)}).catch(()=>{})}
 ogLoad();
@@ -111,10 +111,11 @@ function guild(gid, user) {
 <main id="main">${require('./studio').style}
 <div class="pagehead" hidden><a id="page-server" href="/dashboard"></a><h1></h1><p></p></div>
 <div id="p-nick" class="card" style="display:none"><h2>🏷️ Tên bot trong server này</h2>
-<p class="mut">Đây là <b>biệt danh</b> của bot riêng trong server này — tên gốc <b id="nk-username">RAPTOR</b> và các server khác không đổi. Quyền đổi biệt danh do chủ bot cấp theo từng tài khoản Discord: chỉ người được cấp mới đổi được.</p>
+<p class="mut">Đây là <b>biệt danh</b> và <b>ảnh đại diện</b> của bot riêng trong server này — tên gốc <b id="nk-username">RAPTOR</b> và các server khác không đổi. Quyền đổi biệt danh và ảnh đại diện do chủ bot cấp theo từng tài khoản Discord: chỉ người được cấp mới đổi được.</p>
 <div id="nk-state" class="mut">Đang tải...</div>
 <div id="nk-locked" style="display:none"><p class="mut">🔒 Tài khoản của bạn chưa được cấp quyền. Gửi ID Discord của bạn cho chủ bot để được cấp quyền — ID của bạn: <b id="nk-myid"></b> (bấm vào để copy).</p></div>
 <div id="nk-form" style="display:none"><label>Biệt danh của bot trong server này</label><div class="row"><input id="nk-name" maxlength="32" style="flex:1"><button id="nk-save" style="margin:0">Lưu biệt danh</button></div><button class="ghost" id="nk-reset">Gỡ biệt danh (về tên gốc)</button><p class="mut">Nếu lưu báo thiếu quyền: cấp quyền "Change Nickname" cho role của bot trong Cài đặt server → Roles.</p></div>
+<div id="av-form" style="display:none;margin-top:14px"><label>Ảnh đại diện của bot trong server này</label><div style="display:flex;gap:12px;align-items:center;margin-bottom:10px"><img id="av-preview" alt="" style="width:56px;height:56px;border-radius:50%;background:#22242b;object-fit:cover"><span class="mut" id="av-state">Đang tải...</span></div><div><label>Link ảnh mới (https — để trống = giữ ảnh hiện tại)</label><input id="av-link" type="url" placeholder="https://..."></div><div><label>Hoặc tải ảnh từ máy lên (PNG/JPG/GIF/WebP, tối đa 8MB — nếu chọn file thì file được ưu tiên hơn link)</label><input type="file" id="av-file" accept="image/*"></div><div class="row"><button id="av-save" style="margin:0">Lưu ảnh đại diện</button><button class="ghost" id="av-clear" style="margin:0">Gỡ ảnh riêng (về ảnh chung)</button></div><p class="mut">Ảnh riêng chỉ thay trong server này, các server khác vẫn dùng ảnh chung của bot.</p></div>
 </div>
 <div id="p-w" class="card"><h2>Tin nhắn chào mừng</h2>
 <div class="grid"><div><label>Kênh chào mừng</label><select id="w-channel"></select></div><div><label>Tiêu đề (VD: By RAPTOR)</label><input id="w-title" maxlength="100" placeholder="Để trống = theo tên server"></div>
@@ -348,7 +349,7 @@ document.getElementById('t-lieng').onclick=()=>{t('t-lieng',['p-lieng']);liengUI
 document.getElementById('t-casino').onclick=()=>{t('t-casino',['p-casino']);casinoUI.load()};
 document.getElementById('t-shop').onclick=e=>{t('t-shop',['p-shop']);loadShop()};
 document.getElementById('t-ai').onclick=e=>{t('t-ai',['p-ai'])};
-document.getElementById('t-nick').onclick=e=>{t('t-nick',['p-nick']);loadNick()};
+document.getElementById('t-nick').onclick=e=>{t('t-nick',['p-nick']);loadNick();loadAvatar()};
 document.getElementById('t-embed').onclick=e=>{t('t-embed',['p-embed']);loadEmbedPanel()};
 document.getElementById('t-set').onclick=e=>{t('t-set',['p-set']);loadMiscSettings()};
 t('t-ov',['p-ov']);
@@ -482,6 +483,28 @@ async function loadNick(){try{const d=await api('GET','/dashboard/api/guilds/'+G
 $('nk-myid').onclick=()=>{try{navigator.clipboard.writeText($('nk-myid').textContent);toast('Đã copy ID của bạn')}catch(e){}};
 $('nk-save').onclick=async()=>{try{const d=await api('PUT','/dashboard/api/guilds/'+G+'/botnick',{nickname:$('nk-name').value});toast(d.nickname?('Đã đặt biệt danh: '+d.nickname):'Đã gỡ biệt danh');loadNick()}catch(e){toast('Lỗi: '+e.message)}};
 $('nk-reset').onclick=async()=>{try{await api('PUT','/dashboard/api/guilds/'+G+'/botnick',{nickname:null});toast('Đã gỡ biệt danh');loadNick()}catch(e){toast('Lỗi: '+e.message)}};
+async function loadAvatar(){try{const d=await api('GET','/dashboard/api/guilds/'+G+'/botavatar');const img=$('av-preview');if(img){img.src=d.avatarUrl||d.globalAvatarUrl||'';img.referrerPolicy='no-referrer'}const st=$('av-state');if(st)st.textContent=d.avatarUrl?'Đang dùng ảnh riêng của server này.':'Đang dùng ảnh chung của bot.';$('av-form').style.display=d.canEdit?'block':'none'}catch(e){const st=$('av-state');if(st)st.textContent='Lỗi tải: '+e.message}}
+$('av-save').onclick=async()=>{
+  try{
+    var fileEl=$('av-file'),file=fileEl&&fileEl.files&&fileEl.files[0];
+    if(file){
+      if(file.size>8*1024*1024)throw new Error('Ảnh quá lớn (tối đa 8MB)');
+      var ra=await fetch('/dashboard/api/guilds/'+G+'/botavatar/upload',{method:'PUT',headers:{'Content-Type':file.type||'application/octet-stream'},body:file});
+      var ja=await ra.json().catch(()=>({}));
+      if(!ra.ok)throw new Error(ja.error||('HTTP '+ra.status));
+      fileEl.value='';
+      toast('Đã đặt ảnh đại diện riêng cho bot');
+    }else{
+      var link=$('av-link').value.trim();
+      if(!link)throw new Error('Chọn file ảnh hoặc dán link ảnh https://');
+      await api('PUT','/dashboard/api/guilds/'+G+'/botavatar',{avatarUrl:link});
+      toast('Đã đặt ảnh đại diện riêng cho bot');
+      $('av-link').value='';
+    }
+    loadAvatar();
+  }catch(e){toast('Lỗi: '+e.message)}
+};
+$('av-clear').onclick=async()=>{try{await api('PUT','/dashboard/api/guilds/'+G+'/botavatar',{avatarUrl:null});toast('Đã gỡ ảnh riêng (về ảnh chung)');loadAvatar()}catch(e){toast('Lỗi: '+e.message)}};
 let CHS=[{id:'',name:'— không dùng —'}];
 let KTYPES=[];
 let LROLES=[];

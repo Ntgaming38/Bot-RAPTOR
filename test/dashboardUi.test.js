@@ -12,6 +12,7 @@ async function dashboard(t,options={}) {
   const writes=[], errors=[];
   const data = {
     aichat:options.aichat||{},
+    botavatar:options.botavatar||{},
     meta:{guild,viewer:'Minh',channels:[{type:0,id:channelId,name:'welcome'}],
       roles:[{id:'22',name:'DJ'},{id:'23',name:'VIP'}],categories:[],voice:[]},
     'casino/lieng':{config:require('../src/lieng/game').defaults,channels:[{id:'98',name:'ban-lieng'}],currency:'Xu'},
@@ -93,6 +94,34 @@ test('Dashboard renders 21 categories, 18 message previews and a game preview wi
   assert.equal($('g-look-banner').value,banner);
   assert.deepEqual(writes,[]);
   check();
+});
+
+test('Guild page shows per-server avatar controls next to the nickname form', async t=>{
+  const {doc,$,click,input,check}=await dashboard(t,{botavatar:{avatarUrl:null,globalAvatarUrl:logo,canEdit:true,isOwner:true,granted:false}});
+  await click('t-nick');
+  await flush();
+  check();
+  assert.equal($('av-form').style.display,'block');
+  assert.equal($('av-preview').src,logo);
+  assert.match($('av-state').textContent,/ảnh chung/);
+  assert.ok($('av-link'));
+  assert.ok($('av-file'));
+  assert.ok($('av-save'));
+  assert.ok($('av-clear'));
+  await input('av-link',banner);
+  await click('av-save');
+  await flush();
+  check();
+  assert.match($('toast').textContent,/Đã đặt ảnh đại diện riêng/);
+  assert.equal($('av-preview').src,banner);
+  assert.match($('av-state').textContent,/ảnh riêng/);
+  assert.equal($('av-link').value,'');
+  await click('av-clear');
+  await flush();
+  check();
+  assert.match($('toast').textContent,/Đã gỡ ảnh riêng/);
+  assert.equal($('av-preview').src,logo);
+  assert.match($('av-state').textContent,/ảnh chung/);
 });
 
 test('Welcome preview, rainbow preset, validation, saved test message and template selection', async t=>{

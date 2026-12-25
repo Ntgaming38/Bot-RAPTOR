@@ -6,6 +6,13 @@ ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
 [Lịch sử đầy đủ đến bản 1.0.64](docs/CHANGELOG-1.0.64.md)
 
+## 1.0.72 — 2026-12-25 · Ảnh đại diện bot riêng từng server
+
+- Trước đây ảnh đại diện của bot là chung cho mọi server: đổi trong mục "Hồ sơ bot" thì đổi ở khắp nơi, và chỉ chủ bot mới đổi được. Từ 2025-09-10 Discord cho bot đặt ảnh riêng từng server qua `PATCH /guilds/{id}/members/@me` — ảnh riêng chỉ thay trong server đó.
+- Trang của từng server (mục "Tên bot trong server này") nay có thêm mục "Ảnh đại diện của bot trong server này": xem ảnh hiện tại (chưa đặt thì xem ảnh chung), đặt bằng link https hoặc tải file từ máy lên (PNG/JPG/GIF/WebP, tối đa 8MB), gỡ ảnh riêng để về lại ảnh chung. Quyền giống biệt danh: chủ bot hoặc người được chủ bot cấp quyền theo từng tài khoản Discord.
+- Ảnh gửi lên Discord dưới dạng data URI (tự nhận diện MIME từ chữ ký đầu file, không tin content-type người gửi). Chỉ biệt danh mới cần quyền "Change Nickname" của role bot; ảnh riêng từng server không cần thêm quyền nào.
+- Kiểm tra bằng `npm test` (test mới cho data URI theo từng loại ảnh và test hiển thị mục ảnh riêng trên trang server). Kiểm tra tay trên Dashboard: vào một server, đặt ảnh riêng rồi mở Discord xem bot đổi mặt chỉ trong server đó; các server khác vẫn giữ ảnh chung; bấm gỡ thì về lại ảnh chung.
+
 ## 1.0.71 — 2026-12-24 · Tách AI sang VPS riêng
 
 - Máy chạy Discord không còn tải, cài hoặc chạy mô hình AI. Gỡ các nút cài, đổi, thử và khởi động lại mô hình cùng các kết nối cũ. BOT Liêng vẫn tự tính nước đi.
