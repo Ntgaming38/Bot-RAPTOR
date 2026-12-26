@@ -27,7 +27,7 @@ function cards(guilds, icons, escape) {
   }).join('');
 }
 
-function html(user, guilds) {
+function html(user, guilds, arkRole) {
   return `<header class="chooser-header"><div>${brand}
     <span class="viewer">${esc(user.username)}</span>${switchTheme}
     <a class="btn ghost" href="/dashboard/logout" aria-label="Đăng xuất">${icon('logout')}<span>Đăng xuất</span></a>
@@ -37,6 +37,10 @@ function html(user, guilds) {
       <h1>Chọn server</h1><p>Đây là các server bạn có quyền quản lý trên Discord.</p>
     </div>
     ${ops.html}
+    ${arkRole ? `<a class="ark-entry" href="/dashboard/ark">
+      <span class="ark-mark" aria-hidden="true">A</span>
+      <span><strong>Quản lý máy chủ ARK</strong><small>ARK ASA Manager · ${arkRole==='owner'?'Chủ máy chủ':arkRole==='setup'?'Chọn server của bạn':'Chỉ xem'}</small></span>
+      <span aria-hidden="true">→</span></a>` : ''}
     <details id="bot-guilds" class="card" hidden>
       <summary>${icon('server')} Server RAPTOR đang tham gia <span id="bot-guilds-count"></span></summary>
       <p class="mut">Chỉ chủ bot xem được danh sách này. Quyền quản lý từng server do Discord cấp.</p>

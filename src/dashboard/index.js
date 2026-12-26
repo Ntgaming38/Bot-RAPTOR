@@ -299,6 +299,8 @@ function mount(app) {
     next();
   });
 
+  require('../ark/routes').mountArk(app, () => client);
+
   // --- Auth ---
   app.get('/dashboard/login', (req, res) => {
     if (!config.clientSecret) {
@@ -1806,13 +1808,16 @@ function mount(app) {
   });
 
   // --- Pages ---
-  app.get('/dashboard', (req, res) => {
+  app.get('/dashboard', async (req, res) => {
     if (!req.session?.user) {
       if (req.query.open === '1') return res.redirect('/dashboard/login');
       return res.send(views.landing());
     }
     res.set('Cache-Control','private, no-store');
-    res.send(views.home(req.session.user, chooserGuilds(req.session.user)));
+    const ark = require('../ark/service').service;
+    const role = await ark.webRole(client, req.session.user.id).catch(() => null)
+      || ((await ark.choices(client,req.session.user.id).catch(()=>[])).length ? 'setup' : null);
+    res.send(views.home(req.session.user, chooserGuilds(req.session.user), role));
   });
   app.get('/dashboard/logo.jpg', async (req, res) => {
     // Logo nhung trong code (utils/logoData.js, base64) — ban 2026-11-18.

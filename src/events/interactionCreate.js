@@ -7,6 +7,9 @@ module.exports = {
   name: Events.InteractionCreate,
   async execute(interaction, client) {
     const id = interaction.customId || '';
+    if (id.startsWith('ark:') || (interaction.isChatInputCommand() && interaction.commandName === 'ark')) {
+      return require('../ark/discord').discord.handle(interaction, client);
+    }
     const run = fn => client.player?.context
       ? client.player.context.provide({ guild: interaction.guild }, fn)
       : fn();

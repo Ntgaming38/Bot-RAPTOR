@@ -15,6 +15,7 @@ module.exports = {
         }), { mode: 0o600 });
       } catch (err) { console.warn('[update] Không ghi được trạng thái Discord:', err.code); }
     }
+    require('../ark/discord').discord.start(client);
     // Khôi phục đồng hồ ngay khi Discord sẵn sàng, không chờ nạp nhạc và nối lại voice.
     console.log('[casino-clock] RAPTOR '+require('../../package.json').version+' · Bật đếm giây Discord');
     require('../casino/service').service.start(client).catch(e => console.warn('[casino]', e.message));

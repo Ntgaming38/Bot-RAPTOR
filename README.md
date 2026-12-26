@@ -1,5 +1,7 @@
 # 🤖 Discord Bot 24/24 — discord.js v14 + Nhạc + Giveaway + Level + Ticket + Log
 
+[Quản lý máy chủ ARK · RAPTOR 1.0.73](docs/ARK.md) — Bảng Discord A1, Dashboard và cách ghép nối VPS.
+
 Bot hoàn chỉnh, chạy 24/24, lệnh slash `/`, dễ thêm chức năng mới.
 
 ## RAPTOR 1.0.70 · Bàn lớn Liêng L4 chơi liên tục

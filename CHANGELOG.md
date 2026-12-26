@@ -6,6 +6,14 @@ ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
 [Lịch sử đầy đủ đến bản 1.0.64](docs/CHANGELOG-1.0.64.md)
 
+## 1.0.73 — 2026-12-27 · Quản lý máy chủ ARK
+
+- Thêm mục **Quản lý máy chủ ARK** ngay trên trang Chọn server. Bảng Discord A1 cập nhật mỗi 30 giây, có The Island, Ragnarok, người chơi, CPU, RAM và ổ đĩa. Dùng `/ark panel` trong kênh được chọn.
+- Khóa các lệnh Discord và nút điều khiển theo đúng một chủ sở hữu và một server. Nếu thiếu ID, chủ RAPTOR chọn server Discord do chính mình sở hữu ngay trên điện thoại. Dashboard kiểm tra thành viên trực tiếp. Administrator của server đó và thành viên được cấp ID chỉ xem. Chỉ chủ được cấp, thu hồi, ghép nối hoặc gửi tác vụ.
+- Kết nối ARK ASA Manager 1.1.22 qua Tailscale HTTPS bằng mã một lần. Lưu, sao lưu, chạy, dừng, khởi động lại, chuyển map và bật/tắt mod theo map trên web. Xác nhận thao tác nhạy cảm, chặn yêu cầu trùng và ẩn số liệu quá hạn. Xem [hướng dẫn](docs/ARK.md).
+- Sửa bài kiểm thử Điểm Danh vốn đòi liên kết Mở bàn lớn khi trình cập nhật chạy không có cấu hình Discord. Dùng cấu hình giả trong bài kiểm thử đó, giữ nguyên hành vi Tài Xỉu khi chạy thật.
+- Kiểm chứng bằng `npm test`, thử quyền với hai server, truy cập trực tiếp API, thu hồi ID, ghép nối, kết quả tác vụ và không phát lại lệnh.
+
 ## 1.0.72 — 2026-12-25 · Ảnh đại diện bot riêng từng server
 
 - Trước đây ảnh đại diện của bot là chung cho mọi server: đổi trong mục "Hồ sơ bot" thì đổi ở khắp nơi, và chỉ chủ bot mới đổi được. Từ 2025-09-10 Discord cho bot đặt ảnh riêng từng server qua `PATCH /guilds/{id}/members/@me` — ảnh riêng chỉ thay trong server đó.

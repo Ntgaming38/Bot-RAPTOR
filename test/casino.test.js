@@ -592,6 +592,11 @@ test('claim command and wallet button share the same blocking timer and keep rep
 });
 
 test('public green check-in works in all phases and shares the private 15-minute cooldown with /diemdanh',async t=>{
+  // Auto-update runs tests without .env. Pin the HTTPS table fixture here.
+  const cfg=require('../src/config');
+  const before={keepAlive:cfg.keepAlive,clientId:cfg.clientId,clientSecret:cfg.clientSecret,dashboardUrl:cfg.dashboardUrl};
+  t.after(()=>Object.assign(cfg,before));
+  Object.assign(cfg,{keepAlive:true,clientId:'1',clientSecret:'fixture',dashboardUrl:'https://test.example/dashboard'});
   const db=json(t)(),command=require('../src/commands/fun/diemdanh');
   let now=t0;
   t.mock.method(Date,'now',()=>now);
