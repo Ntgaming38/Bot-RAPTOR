@@ -73,7 +73,7 @@ async function renderBoard(v,selected){
   c.strokeStyle=muted;c.lineWidth=3;c.beginPath();c.arc(65,914,14,0,Math.PI*2);c.stroke();
   line(64,905,3,10,muted);line(64,913,9,3,muted);
   text(v.busy?'Đang xử lý yêu cầu…':v.fresh?'Cập nhật mỗi 30 giây':v.paired?'Đang chờ VPS ARK':'Chưa ghép nối VPS',96,925,30,muted,'Inter',720);
-  const at=v.at?new Date(v.at).toLocaleTimeString('vi-VN',{timeZone:'Asia/Tokyo',hour:'2-digit',minute:'2-digit'})+' JST':'RAPTOR';
+  const at=v.at?new Date(v.at).toLocaleTimeString('vi-VN',{timeZone:'Asia/Tokyo',hour:'2-digit',minute:'2-digit'})+' JST':'ARK';
   text(at,865,924,28,muted,'Inter',187);
   return canvas.encode('jpeg',88);
 }

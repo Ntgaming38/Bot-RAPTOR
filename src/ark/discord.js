@@ -63,12 +63,12 @@ function info(m,key){
   check(m,'offline');
   const title='**'+m.name+'**\n';
   if(key==='players')return title+(m.players?.length?m.players.map(x=>'• '+escapeMarkdown(x)).join('\n').slice(0,1800):m.players?'Chưa có người chơi.':'Chưa nhận được danh sách qua RCON.');
-  if(key==='mods')return title+(m.mods.map(x=>(x.enabled?'🟢 ':'⚪ ')+x.id).join('\n')||'Không có mod.')+'\nBật/tắt từng mod trong Dashboard RAPTOR → Quản lý máy chủ ARK.';
+  if(key==='mods')return title+(m.mods.map(x=>(x.enabled?'🟢 ':'⚪ ')+x.id).join('\n')||'Không có mod.')+'\nBật/tắt từng mod trong Dashboard ARK.';
   return title+(m.pve?'PvE':'PvP')+' · '+m.max+' chỗ · Steam '+(m.build||'—')+'\nAuto Manager '+(m.auto?'bật':'tắt')+
     '\nSao lưu gần nhất · '+(m.backup?new Date(m.backup).toLocaleString('vi-VN',{timeZone:'Asia/Tokyo'})+' JST':'—')+
-    '\nMở Dashboard RAPTOR → Quản lý máy chủ ARK để xem chi tiết và cấp quyền.';
+    '\nMở Dashboard ARK để xem chi tiết và cấp quyền.';
 }
-function errorMessage(e){return ERRORS[e?.arkCode]||'Không thực hiện được. Kiểm tra quyền gửi tin, đính kèm ảnh và đọc lịch sử của RAPTOR.';}
+function errorMessage(e){return ERRORS[e?.arkCode]||'Không thực hiện được. Kiểm tra quyền gửi tin, đính kèm ảnh và đọc lịch sử của bot ARK.';}
 class DiscordArk{
   constructor(ark=service){this.ark=ark;this.updating=false;this.replies=new Map();}
   async edit(client,selected,requested){

@@ -1,12 +1,5 @@
 node_modules/
-.env
+.env*
+!.env.example
+data/
 *.log
-.DS_Store
-data/*.json
-data/casino/
-data/transcripts/
-tailscale-bin/
-tailscale-state/
-tailscale.sock
-
-data/ai-local/

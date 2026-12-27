@@ -4,13 +4,13 @@ const {ACTIONS,ERRORS}=require('./service');
 
 function render(role) {
   const owner=role==='owner';
-  const body=`<header class="ark-nav"><div><a href="/dashboard" aria-label="Chọn server">‹</a>${brand}
+  const body=`<header class="ark-nav"><div><a href="/dashboard" aria-label="Trang chủ">‹</a>${brand}
       ${switchTheme}<a class="btn ghost" href="/dashboard/logout" aria-label="Đăng xuất">${icon('logout')}</a></div></header>
     <main class="ark">
-      <div class="ark-path"><a href="/dashboard">Chọn server</a><span> / </span> Quản lý máy chủ ARK</div>
+      <div class="ark-path"><a href="/dashboard">Trang chủ</a><span> / </span> Quản lý máy chủ ARK</div>
       <div class="ark-layout">
         <section class="ark-panel">
-          <div class="ark-hero"><small>RAPTOR　 /　 ${owner?'CHỦ MÁY CHỦ':'CHỈ XEM'}</small><h1>ARK ASA</h1><b>MANAGER</b></div>
+          <div class="ark-hero"><small>ARK Bot　 /　 ${owner?'CHỦ MÁY CHỦ':'CHỈ XEM'}</small><h1>ARK ASA</h1><b>MANAGER</b></div>
           <div class="ark-data"><div id="ark-maps" aria-label="Bản đồ"><p>Đang lấy trạng thái…</p></div>
             <div class="ark-meters" id="ark-meters"></div>
             <div class="ark-time"><span id="ark-time" role="status"></span><button id="ark-reload" title="Làm mới" aria-label="Làm mới">${icon('refresh')}</button></div>
@@ -28,7 +28,7 @@ function render(role) {
           <p id="ark-note" role="status" hidden></p>
           ${owner?`<section class="ark-card">
             <details id="ark-connect"><summary>Kết nối VPS ARK <small id="ark-link"></small></summary>
-            <p>Trên VPS ARK, kết nối cùng mạng Tailscale với RAPTOR. Trong ARK ASA Manager, mở <b>Giám sát → Ghép nối RAPTOR</b> và dán mã dùng một lần.</p>
+            <p>Trên VPS ARK, kết nối cùng mạng Tailscale với ARK Bot. Trong ARK ASA Manager, mở <b>Giám sát → Ghép nối RAPTOR</b> và dán mã dùng một lần.</p>
             <div class="ark-row"><button id="ark-pair">Tạo mã ghép nối</button><button id="ark-revoke" class="ghost">Ngắt kết nối</button></div>
             <div id="ark-codebox" hidden><p>Mã hết hạn sau 5 phút. Chỉ dán vào máy chủ ARK của bạn. Ghép nối thành công sẽ thay kết nối cũ.</p>
             <input id="ark-code" readonly aria-label="Mã ghép nối" autocomplete="off" type="password"><button id="ark-copy">Sao chép mã</button></div>
@@ -60,7 +60,7 @@ function mount(owner,labels,errors){
   let value={},selected='',tab='players',polling=false,sending=false,first=true,codeTimer;
   const current=()=>value.maps?.find(m=>m.id===selected);
   async function api(name,data){
-    const res=await fetch('/dashboard/api/ark/'+name,{method:data?'POST':'GET',cache:'no-store',headers:data?{'Content-Type':'application/json','X-Raptor-Ark':'1'}:{},
+    const res=await fetch('/dashboard/api/ark/'+name,{method:data?'POST':'GET',cache:'no-store',headers:data?{'Content-Type':'application/json','X-Ark-Web':'1'}:{},
       body:data?JSON.stringify(data):undefined,signal:AbortSignal.timeout(12000)});
     if([401,403].includes(res.status)){
       document.querySelector('.ark').replaceChildren();
@@ -192,13 +192,13 @@ function mount(owner,labels,errors){
 }
 
 function setupPage(choices){
-  const html=`<header class="ark-nav"><div><a href="/dashboard" aria-label="Chọn server">‹</a>${brand}${switchTheme}</div></header>
-    <main class="ark"><div class="ark-path"><a href="/dashboard">Chọn server</a><span> / </span> Quản lý máy chủ ARK</div>
-    <section class="ark-card ark-setup"><h2>Chọn server Discord của bạn</h2>
+  const html=`<header class="ark-nav"><div><a href="/dashboard" aria-label="Trang chủ">‹</a>${brand}${switchTheme}</div></header>
+    <main class="ark"><div class="ark-path"><a href="/dashboard">Trang chủ</a><span> / </span> Quản lý máy chủ ARK</div>
+    <section class="ark-card ark-setup"><h2>Trang chủ Discord của bạn</h2>
       <p>Quyền điều khiển ARK gắn với tài khoản của bạn và duy nhất một server. Chỉ bạn dùng được lệnh và nút điều khiển.</p>
       <label for="ark-server">Server bạn sở hữu</label>
       <select id="ark-server">${choices.map(g=>`<option value="${g.id}">${esc(g.name)} · ${g.id}</option>`).join('')}</select>
-      <p>Admin của server này và thành viên bạn cấp ID chỉ được xem Dashboard. Sau khi xác nhận, muốn đổi server bạn cần sửa cấu hình trên VPS RAPTOR.</p>
+      <p>Admin của server này và thành viên bạn cấp ID chỉ được xem Dashboard. Sau khi xác nhận, muốn đổi server bạn cần sửa cấu hình trên VPS ARK Bot.</p>
       <button id="ark-bind">Xác nhận server</button><p role="status" id="ark-setup-result"></p>
     </section></main>`;
   return shell('Quản lý máy chủ ARK',html,`<script>(${setupClient})();</script>`,css('ark'));
@@ -209,10 +209,10 @@ function setupClient(){
     if(!confirm('Chỉ cho phép tài khoản của bạn quản lý ARK tại '+list.selectedOptions[0].textContent+'?'))return;
     button.disabled=true;
     try{
-      const res=await fetch('/dashboard/api/ark/setup',{method:'POST',headers:{'Content-Type':'application/json','X-Raptor-Ark':'1'},
+      const res=await fetch('/dashboard/api/ark/setup',{method:'POST',headers:{'Content-Type':'application/json','X-Ark-Web':'1'},
         body:JSON.stringify({guild:list.value})});
       if(!res.ok)throw Error();
-      if(!(await res.json()).registered)alert('Đã lưu server. RAPTOR chưa đăng ký được /ark. Kiểm tra quyền cài lệnh Discord.');
+      if(!(await res.json()).registered)alert('Đã lưu server. ARK Bot chưa đăng ký được /ark. Kiểm tra quyền cài lệnh Discord.');
       location.reload();
     }catch{
       document.getElementById('ark-setup-result').textContent='Không xác nhận được quyền sở hữu. Tải lại trang để kiểm tra.';

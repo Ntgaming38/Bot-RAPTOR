@@ -7,7 +7,6 @@ const {PermissionFlagsBits:flags,MessageFlags}=require('discord.js');
 const {Ark,ERRORS,pins}=require('../src/ark/service');
 const {mountArk}=require('../src/ark/routes');
 const {DiscordArk,scoped,registerSeparate,payload}=require('../src/ark/discord');
-const chooser=require('../src/dashboard/chooser');
 const owner='1'.repeat(18),guild='2'.repeat(18),admin='3'.repeat(18),guest='4'.repeat(18);
 const manager='5'.repeat(18),outside='6'.repeat(18),other='7'.repeat(18);
 const map='ark-the-island',target='ark-ragnarok';
@@ -58,8 +57,6 @@ test('web roles require current membership, not a second guild, nickname grants 
   const {a,active,client,file}=fixture(t);
   for(const [id,role] of [[owner,'owner'],[admin,'admin'],[manager,null],[guest,null],[outside,null]]){
     assert.equal(await a.webRole(client,id),role);
-    const html=chooser.html({id,username:'fixture'},[],role);
-    assert.equal(html.includes('href="/dashboard/ark"'),!!role);
   }
   await assert.rejects(a.grant(client,outside,true));
   await assert.rejects(a.grant(client,Number(guest),true));
@@ -88,7 +85,7 @@ test('HTTP protects deep links, status, grants, actions, pairing, disconnect and
   const call=(id,op,q,extra={})=>fetch(base+(op.startsWith('/')?op:api+op),{
     method:q?'POST':'GET',body:q?JSON.stringify(q):undefined,
     headers:{actor:id||'','X-Forwarded-Proto':'https',Origin:'https://127.0.0.1:'+s.address().port,
-      'Content-Type':'application/json','X-Raptor-Ark':'1',...extra}});
+      'Content-Type':'application/json','X-Ark-Web':'1',...extra}});
   assert.equal((await call(null,'status')).status,401);
   for(const id of [outside,manager,guest]){
     for(const endpoint of ['status','/dashboard/ark','/dashboard/ark/art.webp'])
@@ -96,7 +93,7 @@ test('HTTP protects deep links, status, grants, actions, pairing, disconnect and
   }
   const q={id:guest,allow:true,actor:owner,role:'owner'};
   assert.equal((await call(owner,'access',q,{Origin:'https://untrusted.example'})).status,403);
-  assert.equal((await call(owner,'access',q,{'X-Raptor-Ark':''})).status,403);
+  assert.equal((await call(owner,'access',q,{'X-Ark-Web':''})).status,403);
   assert.equal((await call(owner,'access',q)).status,200);
   for(const id of [admin,guest]){
     const status=await (await call(id,'status')).json();

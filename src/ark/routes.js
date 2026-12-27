@@ -16,7 +16,7 @@ function mountArk(app,getClient,ark=service){
     const user=req.session?.user?.id;
     if(!user)return res.status(401).json({error:'Đăng nhập Discord để tiếp tục.'});
     if(req.method!=='GET'&&req.method!=='HEAD'){
-      check(req.is('application/json')&&req.get('x-raptor-ark')==='1','denied');
+      check(req.is('application/json')&&req.get('x-ark-web')==='1','denied');
       const origin=req.get('origin');
       check(origin&&origin===req.protocol+'://'+req.get('host'),'denied');
     }

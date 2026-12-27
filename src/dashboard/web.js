@@ -11,7 +11,7 @@ function esc(s) {
 function normalize(text) {
   return String(text).normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replaceAll('đ','d').trim();
 }
-const brand=`<a class="brand" href="/" aria-label="RAPTOR – Trang chủ"><img src="/dashboard/logo.jpg?size=icon" alt=""><b>RAPTOR</b></a>`;
+const brand=`<a class="brand" href="/" aria-label="ARK Bot – Trang chủ"><b>ARK Bot</b></a>`;
 const switchTheme=`<button id="theme-btn" class="square" aria-label="Đổi giao diện sáng tối" title="Đổi giao diện sáng tối">${icon('sun')}${icon('moon')}</button>`;
 
 function shell(title,body,extra='',styles='',kind='admin') {
@@ -19,11 +19,10 @@ function shell(title,body,extra='',styles='',kind='admin') {
 <html lang="vi"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark light">
-<title>${esc(title)} · RAPTOR</title>
-<link rel="icon" href="/dashboard/logo.jpg?size=icon">
+<title>${esc(title)} · ARK Bot</title>
 <style>${common}${styles}</style>
 </head><body class="${kind}">
-<script>try{if(document.body.classList.contains('admin')&&localStorage.getItem('raptor-theme')==='light')document.body.classList.add('light')}catch{}</script>
+<script>try{if(document.body.classList.contains('admin')&&localStorage.getItem('ark-theme')==='light')document.body.classList.add('light')}catch{}</script>
 ${body}
 <div id="toast" role="status"></div><div id="errbox" role="alert"></div>
 <script>
@@ -38,7 +37,7 @@ window.addEventListener('error',e=>{
 });
 document.getElementById('theme-btn')?.addEventListener('click',()=>{
   const light=document.body.classList.toggle('light');
-  try{localStorage.setItem('raptor-theme',light?'light':'dark')}catch{}
+  try{localStorage.setItem('ark-theme',light?'light':'dark')}catch{}
 });
 </script>${extra}</body></html>`;
 }
