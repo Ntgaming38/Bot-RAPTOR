@@ -6,11 +6,17 @@ ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
 [Lịch sử đầy đủ đến bản 1.0.64](docs/CHANGELOG-1.0.64.md)
 
+## 1.0.74 — 2026-12-27 · Tách ARK khỏi RAPTOR
+
+- Chuyển bảng A1, lệnh, Dashboard, phân quyền và ghép nối ARK ASA Manager sang [mã nguồn bot riêng](https://github.com/Ntgaming38/Bot-RAPTOR/tree/ark-standalone). RAPTOR không còn chạy đồng hồ ARK, nhận dữ liệu hay gửi lệnh đến game.
+- Khi Discord sẵn sàng, dọn riêng lệnh `/ark` của RAPTOR và bảng đã xác minh. Lưu danh sách quyền cùng lịch sử cũ trong tệp riêng của VPS, bỏ khóa ghép nối. Nếu gặp lỗi, giữ tệp cũ để thử lại khi khởi động.
+- Giữ bản sửa kiểm thử Điểm Danh ở 1.0.73. Chạy `npm test`, kiểm tra `discordReady` và `migration1073` tại `/health`. Đường dẫn `/dashboard/ark` không còn phục vụ trang quản lý.
+
 ## 1.0.73 — 2026-12-27 · Quản lý máy chủ ARK
 
 - Thêm mục **Quản lý máy chủ ARK** ngay trên trang Chọn server. Bảng Discord A1 cập nhật mỗi 30 giây, có The Island, Ragnarok, người chơi, CPU, RAM và ổ đĩa. Dùng `/ark panel` trong kênh được chọn.
 - Khóa các lệnh Discord và nút điều khiển theo đúng một chủ sở hữu và một server. Nếu thiếu ID, chủ RAPTOR chọn server Discord do chính mình sở hữu ngay trên điện thoại. Dashboard kiểm tra thành viên trực tiếp. Administrator của server đó và thành viên được cấp ID chỉ xem. Chỉ chủ được cấp, thu hồi, ghép nối hoặc gửi tác vụ.
-- Kết nối ARK ASA Manager 1.1.22 qua Tailscale HTTPS bằng mã một lần. Lưu, sao lưu, chạy, dừng, khởi động lại, chuyển map và bật/tắt mod theo map trên web. Xác nhận thao tác nhạy cảm, chặn yêu cầu trùng và ẩn số liệu quá hạn. Xem [hướng dẫn](docs/ARK.md).
+- Kết nối ARK ASA Manager 1.1.22 qua Tailscale HTTPS bằng mã một lần. Lưu, sao lưu, chạy, dừng, khởi động lại, chuyển map và bật/tắt mod theo map trên web. Xác nhận thao tác nhạy cảm, chặn yêu cầu trùng và ẩn số liệu quá hạn. Xem [hướng dẫn](https://github.com/Ntgaming38/Bot-RAPTOR/blob/d2a0e2e0da8093b9668bff76fc6065b6742e2256/docs/ARK.md).
 - Sửa bài kiểm thử Điểm Danh vốn đòi liên kết Mở bàn lớn khi trình cập nhật chạy không có cấu hình Discord. Dùng cấu hình giả trong bài kiểm thử đó, giữ nguyên hành vi Tài Xỉu khi chạy thật.
 - Kiểm chứng bằng `npm test`, thử quyền với hai server, truy cập trực tiếp API, thu hồi ID, ghép nối, kết quả tác vụ và không phát lại lệnh.
 

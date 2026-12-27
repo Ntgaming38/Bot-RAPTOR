@@ -3,8 +3,6 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { REST, Routes } = require('discord.js');
 const config = require('./config');
-const ark = require('./ark/discord');
-const arkService = require('./ark/service').service;
 
 async function loadCommands() {
   const commands = [];
@@ -52,11 +50,10 @@ async function deploy() {
     process.exit(1);
   }
   const commands = await loadCommands();
-  const body = ark.scoped(commands.map(c => c.data.toJSON()), config.guildId);
+  const body = commands.map(c => c.data.toJSON());
   const rest = new REST({ version: '10' }).setToken(config.token);
 
   try {
-    await ark.registerSeparate(rest, config.clientId, config.guildId);
     console.log(`🔄 Đang đăng ký ${body.length} lệnh slash...`);
     if (config.guildId) {
       // Deploy theo server: hiện lệnh NGAY LẬP TỨC (dùng lúc dev/test)
@@ -104,9 +101,9 @@ async function deployIfChanged(loaded, opts = {}) {
       return { deployed: false, reason: 'no-config' };
     }
     const commands = loaded || (await loadCommands());
-    const body = ark.scoped(commands.map(c => c.data.toJSON()), config.guildId);
+    const body = commands.map((c) => c.data.toJSON());
     const scope = config.guildId ? `guild:${config.guildId}` : 'global';
-    const hash = commandsHash(arkService.pin ? scope + ':ark:' + arkService.pin.guild : scope, body);
+    const hash = commandsHash(scope, body);
     const hashFile = opts.hashFile || HASH_FILE;
     let prev = null;
     try { prev = JSON.parse(fs.readFileSync(hashFile, 'utf8')).hash; } catch {}
@@ -115,7 +112,6 @@ async function deployIfChanged(loaded, opts = {}) {
       return { deployed: false, reason: 'unchanged', hash };
     }
     const rest = opts.rest || new REST({ version: '10' }).setToken(config.token);
-    await ark.registerSeparate(rest, config.clientId, config.guildId);
     if (config.guildId) {
       await rest.put(Routes.applicationGuildCommands(config.clientId, config.guildId), { body });
     } else {

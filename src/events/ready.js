@@ -15,12 +15,12 @@ module.exports = {
         }), { mode: 0o600 });
       } catch (err) { console.warn('[update] Không ghi được trạng thái Discord:', err.code); }
     }
-    require('../ark/discord').discord.start(client);
     // Khôi phục đồng hồ ngay khi Discord sẵn sàng, không chờ nạp nhạc và nối lại voice.
     console.log('[casino-clock] RAPTOR '+require('../../package.json').version+' · Bật đếm giây Discord');
     require('../casino/service').service.start(client).catch(e => console.warn('[casino]', e.message));
     require('../lieng/service').service.start(client).catch(e => console.warn('[lieng]',e.message));
     require('../migrations/retireAiCache').retire().catch(e => console.warn('[ai-cache]', e.code || e.name));
+    void require('../migrations/retireIntegration').retire(client);
     // Chụp link mời (role theo link mời) + bật quét nhắc việc / bình chọn
     try { await require('../utils/inviteRoles').primeAll(client); } catch (e) { console.warn('[invite-prime]', e?.message); }
     try { require('../utils/reminders').startScanner(client); } catch {}

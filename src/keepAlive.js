@@ -14,6 +14,7 @@ function startKeepAlive(getClient = () => null) {
   app.get('/health', (req, res) => res.set('Cache-Control', 'no-store').json({
     status: 'online', version: require('../package.json').version, uptime: process.uptime(),
     discordReady: !!getClient()?.isReady(),
+    migration1073: require('./migrations/retireIntegration').status(),
     lieng: {
       webConfigured: !!require('./lieng/view').tableLink('1'),
       boardConfirmed: require('./lieng/service').service.hasLargeBoard(),
