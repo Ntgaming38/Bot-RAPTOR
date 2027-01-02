@@ -24,7 +24,7 @@ const categories = [
   ['system', '📡', 'Hệ thống', 'Trạng thái, bản cập nhật và bảo trì', 0x9474ff],
 ].map(([key, emoji, label, description, color]) => ({ key, emoji, label, description, color }));
 // Đây là nhóm hiển thị. Quyền và bảo trì vẫn dùng nhóm gốc của lệnh.
-const entertainment = new Set(['music', 'library', 'fun']);
+const entertainment = new Set(['music', 'tts', 'library', 'fun']);
 const walletCommands = new Set(['coin', 'chuyencoin', 'diemdanh', 'shop', 'tangcoin']);
 function helpGroup(group, name) {
   // Các bảng cũ đặt lệnh ví trong nhóm fun.
@@ -248,7 +248,7 @@ function render(i, client, group = 'home', profile = {}, images, notice = '', se
     button(owner, 'do:' + name, label, emoji);
   const daily = visible(i, client.commands.get('diemdanh')) &&
     button(owner, ['daily', 'home', ...path].join(':'), 'Điểm danh', '✅', ButtonStyle.Success);
-  const play = [quick('play', 'Phát nhạc', '🎧'), quick('taixiu', 'Tài Xỉu', '🎲'), quick('lieng', 'Liêng', '🃏'), quick('quests', 'Nhiệm vụ', '🎯')].filter(Boolean);
+  const play = [quick('play', 'Phát nhạc', '🎧'), quick('join', 'Đọc tin nhắn', '🔊'), quick('taixiu', 'Tài Xỉu', '🎲'), quick('lieng', 'Liêng', '🃏'), quick('quests', 'Nhiệm vụ', '🎯')].filter(Boolean);
   const money = [daily, quick('chuyencoin', 'Chuyển ' + (profile.currency || 'tiền'), '💸'), quick('coin', 'Mở ví', '👛')].filter(Boolean);
   if (play.length) panel.addActionRowComponents(row(...play));
   if (money.length) wallet.addActionRowComponents(row(...money));

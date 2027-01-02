@@ -87,7 +87,8 @@ test('C3 lists every registered command once and renders every instruction withi
   for (const { key } of menu.categories) {
     const view = menu.render(i, client, key);
     verify(view);
-    const n = key === 'wallet' ? 2 : ['music','library','fun'].includes(key) ? 1 : 0;
+    const section = menu.sectionFor(key);
+    const n = section === 'wallet' ? 2 : section === 'entertainment' ? 1 : 0;
     const picker = controls(view, n).find(c => c.custom_id.endsWith(':guide:' + key));
     for (const other of [0,1,2].filter(x => x !== n)) {
       assert.ok(!controls(view,other).some(c => c.custom_id.endsWith(':guide:' + key)));
@@ -595,7 +596,7 @@ test('C3 separates read-only help from live actions and keeps each balance priva
   const ids = (v,n) => controls(v,n).map(c => c.custom_id.slice(7));
   assert.deepEqual(view.components.map(c => c.toJSON().accent_color), [0x56d8fa,0xff86b8,0xffbf58]);
   assert.deepEqual(ids(view,0), ['nav:commands']);
-  assert.deepEqual(ids(view,1), ['nav:entertainment','do:play','do:taixiu','do:lieng','do:quests']);
+  assert.deepEqual(ids(view,1), ['nav:entertainment','do:play','do:join','do:taixiu','do:lieng','do:quests']);
   assert.deepEqual(ids(view,2), ['guide:wallet','daily:home','do:chuyencoin','do:coin']);
   assert.equal(controls(view,2)[1].style, 3);
   assert.match(view.files[2].description, /50\.000\.000 Xu/);
@@ -614,7 +615,7 @@ test('C3 separates read-only help from live actions and keeps each balance priva
   const shown = await click('guide:music', ['play']);
   assert.equal(play.mock.callCount(),0);
   assert.match(contents(shown,1), /\/play song:/);
-  assert.deepEqual(controls(shown,1).filter(c=>c.label).map(c=>c.label),['Phát nhạc','Tài Xỉu','Liêng','Nhiệm vụ']);
+  assert.deepEqual(controls(shown,1).filter(c=>c.label).map(c=>c.label),['Phát nhạc','Đọc tin nhắn','Tài Xỉu','Liêng','Nhiệm vụ']);
   const collapsed = await click('nav', ['home']);
   assert.deepEqual(ids(collapsed,0), ['nav:commands']);
   assert.deepEqual(state, original);
@@ -737,7 +738,7 @@ test('legacy AI and music shortcuts open /help privately and respect disabled co
   assert.equal(replies[0].flags, MessageFlags.Ephemeral);
   const home = replies[1];
   assert.equal(read.mock.callCount(), 0);
-  assert.deepEqual(controls(home,1).filter(c=>c.label).map(c=>c.label), ['Tài Xỉu','Liêng','Nhiệm vụ']);
+  assert.deepEqual(controls(home,1).filter(c=>c.label).map(c=>c.label), ['Đọc tin nhắn','Tài Xỉu','Liêng','Nhiệm vụ']);
   assert.deepEqual(controls(home,2).filter(c=>c.label).map(c=>c.label), ['Chuyển tiền']);
   assert.doesNotMatch(contents(home,0), /play|coin/);
   await actions.handle(privateClick(i, 'rp:123:deck:more', ['panel']), client);
@@ -802,8 +803,8 @@ test('C3 routes every category and shortcut to just one panel and hides empty gr
   i.memberPermissions = { has: () => true };
   const home = menu.render(i, client);
   const options = n => controls(home,n)[0].options.map(o => o.value);
-  assert.deepEqual(options(0), ['tts','level','utility','ticket','giveaway','moderation','ai','system']);
-  assert.deepEqual(options(1), ['music','library','fun']);
+  assert.deepEqual(options(0), ['level','utility','ticket','giveaway','moderation','ai','system']);
+  assert.deepEqual(options(1), ['music','tts','library','fun']);
   assert.deepEqual(options(2), ['home','chuyencoin','coin','diemdanh','shop','tangcoin']);
   assert.doesNotMatch(contents(home,0), /giải trí|trò chơi|nhạc|ví của tôi/i);
   for (const n of [1,2]) {

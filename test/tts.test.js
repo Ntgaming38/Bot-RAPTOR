@@ -11,6 +11,7 @@ const { generateSecMsGecV2 } = require('../src/tts/drm');
 const { defaultGuild, dictionaryMap, defaultUser } = require('../src/tts/settings');
 const { TtsPlayer } = require('../src/tts/player');
 const { loadCommands } = require('../src/deploy-commands');
+const myvoice = require('../src/commands/tts/myvoice');
 
 function waitFor(fn, timeoutMs = 3000) {
   const start = Date.now();
@@ -248,4 +249,23 @@ test('tts commands: /myvoice có tùy chọn user để quản lý đổi giọn
   assert.equal(userOpt.required, false, 'tùy chọn user của /myvoice phải không bắt buộc');
   // Vẫn đủ 7 lệnh slash + 1 menu, tổng 100 — thêm tùy chọn không thêm lệnh.
   assert.equal(cmds.length, 100);
+});
+
+test('tts commands: /myvoice không kèm giọng thì hiện danh sách giọng có sẵn', async () => {
+  const replies = [];
+  const fake = {
+    guildId: 'g-myvoice-list',
+    user: { id: 'u-myvoice-list' },
+    memberPermissions: { has: () => true },
+    options: { getString: () => null, getUser: () => null },
+    reply: async (data) => { replies.push(data); },
+  };
+  await myvoice.execute(fake, {});
+  assert.equal(replies.length, 1);
+  const desc = replies[0].embeds[0].toJSON().description;
+  for (const label of ['Hoài My', 'Nam Minh', 'Aria', 'Guy', 'Jenny', 'Sonia']) {
+    assert.ok(desc.includes(label), 'thiếu giọng ' + label);
+  }
+  assert.ok(desc.includes('▶️'), 'phải đánh dấu giọng đang dùng');
+  assert.ok(desc.includes('/myvoice voice:'), 'phải hướng dẫn cách đổi giọng');
 });

@@ -6,6 +6,11 @@ ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
 [Lịch sử đầy đủ đến bản 1.0.64](docs/CHANGELOG-1.0.64.md)
 
+## 1.0.77 — 2027-01-02 · TTS vào mục Giải trí của /help, /myvoice hiện danh sách giọng
+
+- Nhóm lệnh TTS chuyển từ mục "Hướng dẫn lệnh" sang mục **Giải trí** của bảng /help (dropdown "Xem lệnh giải trí" có thêm "Đọc tin nhắn (TTS)"), kèm nút nhanh **Đọc tin nhắn** (chạy /join) bên cạnh Phát nhạc / Tài Xỉu / Liêng / Nhiệm vụ.
+- `/myvoice` không kèm giọng thì hiện **danh sách 6 giọng có sẵn** (Hoài My, Nam Minh, Aria, Guy, Jenny, Sonia) kèm giọng đang dùng, thay vì chỉ báo giọng hiện tại — để biết mà chọn. `/voices` vốn đã hiện danh sách này.
+
 ## 1.0.76 — 2027-01-02 · /myvoice đổi được giọng của người khác
 
 - Quản lý server đổi được giọng đọc của một người cụ thể sang giọng khác: `/myvoice voice:<giọng> user:<@người>` (cần quyền Quản lý server). Không kèm `user` thì vẫn đổi giọng của chính mình như cũ. Chọn "Theo giọng của bot" để đưa người đó về giọng chung của server. Không thêm lệnh mới nên tổng vẫn đúng 100 lệnh (giới hạn Discord).

@@ -5,7 +5,7 @@ const { SlashCommandBuilder, MessageFlags, PermissionFlagsBits } = require('disc
 const { successEmbed, errorEmbed } = require('../../utils/embeds');
 const { voiceChoices, requireGuild } = require('./_helpers');
 const { getUserSettings, saveUserSettings, getGuildSettings } = require('../../tts/settings');
-const { voiceLabel } = require('../../tts/voices');
+const { VOICES, voiceLabel } = require('../../tts/voices');
 
 module.exports = {
   group: 'tts',
@@ -31,8 +31,10 @@ module.exports = {
     const choice = interaction.options.getString('voice');
     if (!choice) {
       const mine = userSettings.voice ? voiceLabel(userSettings.voice) : `Theo giọng của bot (${voiceLabel(settings.voice)})`;
+      const effective = userSettings.voice || settings.voice;
+      const lines = VOICES.map((v) => `${v.id === effective ? '▶️' : '·'} **${v.label}** — \`${v.id}\` (${v.langLabel}, ${v.gender})`);
       return interaction.reply({
-        embeds: [successEmbed(`🎙️ **Giọng riêng của ${targetName}:** ${mine}\n\nĐổi bằng \`/myvoice voice:<giọng>${target ? ` user:${targetName}` : ''}\`. Chọn "Theo giọng của bot" để quay về giọng chung của server.`)],
+        embeds: [successEmbed(`🎙️ **Giọng riêng của ${targetName}:** ${mine}\n\n${lines.join('\n')}\n\nĐổi bằng \`/myvoice voice:<giọng>${target ? ` user:${targetName}` : ''}\`. Chọn "Theo giọng của bot" để quay về giọng chung của server.`)],
         flags: MessageFlags.Ephemeral,
       });
     }
