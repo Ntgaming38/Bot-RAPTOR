@@ -6,6 +6,11 @@ ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
 [Lịch sử đầy đủ đến bản 1.0.64](docs/CHANGELOG-1.0.64.md)
 
+## 1.0.78 — 2027-01-02 · Ẩn danh thật sự khi tắt đọc tên (names:false)
+
+- Chức năng tắt tên vốn đã có từ 1.0.75 (`/tts-settings config names:false` — tin chat, /tts, "Đọc to" đều không đọc "X nói:" nữa), nhưng tin chỉ có ảnh/video/GIF/nhãn dán vẫn đọc tên ("X đã gửi một ảnh") vì `formatMessage` tự gắn tên người gửi. Bản này sửa: `formatMessage` nhận thêm `anonymous` (khi `names:false`), tin chỉ có ảnh/sticker thì đọc "Ai đó đã gửi một ảnh" thay vì tên thật. Áp dụng cả cho đọc tự động lẫn "Đọc to".
+- Kiểm chứng: test mới `tts format: ẩn danh (names:false)…` (ảnh, ảnh động, video, nhãn dán đều về "Ai đó"); tin có chữ không đổi.
+
 ## 1.0.77 — 2027-01-02 · TTS vào mục Giải trí của /help, /myvoice hiện danh sách giọng
 
 - Nhóm lệnh TTS chuyển từ mục "Hướng dẫn lệnh" sang mục **Giải trí** của bảng /help (dropdown "Xem lệnh giải trí" có thêm "Đọc tin nhắn (TTS)"), kèm nút nhanh **Đọc tin nhắn** (chạy /join) bên cạnh Phát nhạc / Tài Xỉu / Liêng / Nhiệm vụ.

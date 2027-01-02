@@ -70,6 +70,16 @@ test('tts format: tin chỉ có ảnh/video/GIF/nhãn dán thì báo ngắn', ()
   assert.equal(formatMessage(msg({ content: 'đẹp quá', attachments: [{ contentType: 'image/png', url: 'https://x/a.png' }] })), 'đẹp quá (kèm một ảnh)');
 });
 
+test('tts format: ẩn danh (names:false) thì tin chỉ có ảnh/sticker không đọc tên', () => {
+  const anon = { anonymous: true };
+  assert.equal(formatMessage(msg({ attachments: [{ contentType: 'image/png', url: 'https://x/a.png' }] }), {}, anon), 'Ai đó đã gửi một ảnh');
+  assert.equal(formatMessage(msg({ attachments: [{ contentType: 'image/gif', url: 'https://x/a.gif' }] }), {}, anon), 'Ai đó đã gửi một ảnh động');
+  assert.equal(formatMessage(msg({ attachments: [{ contentType: 'video/mp4', url: 'https://x/a.mp4' }] }), {}, anon), 'Ai đó đã gửi một video');
+  assert.equal(formatMessage(msg({ stickers: [{ name: 'sticker' }] }), {}, anon), 'Ai đó đã gửi một nhãn dán');
+  // Tin có chữ thì formatMessage không tự thêm tên (tên do service.js thêm theo names).
+  assert.equal(formatMessage(msg({ content: 'Chào mọi người' }), {}, anon), 'Chào mọi người');
+});
+
 test('tts format: bỏ markdown và custom emoji', () => {
   assert.equal(formatMessage(msg({ content: '**in đậm** và `code`' })), 'in đậm và code');
   assert.equal(formatMessage(msg({ content: 'hello <:pepe:123> bạn' })), 'hello bạn');

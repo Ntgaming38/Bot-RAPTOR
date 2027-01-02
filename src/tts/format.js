@@ -76,7 +76,8 @@ function formatMessage(message, dict, opts = {}) {
   const content = (message.content || '').trim();
   const hasAttachments = (message.attachments?.length || 0) > 0;
   const stickers = message.stickers || [];
-  const author = message.author?.username || 'Ai đó';
+  // Ẩn danh (names:false): không đọc tên người gửi, kể cả khi tin chỉ có ảnh/sticker.
+  const author = opts.anonymous ? 'Ai đó' : (message.author?.username || 'Ai đó');
 
   // Chỉ có ảnh/video/GIF/sticker, không có chữ -> báo ngắn.
   if (!content) {

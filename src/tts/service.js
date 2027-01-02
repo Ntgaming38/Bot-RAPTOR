@@ -78,7 +78,7 @@ async function onMessage(client, message) {
     if (settings.allowedRoleId && !message.member?.roles?.cache?.has(settings.allowedRoleId)) return;
     const voiceChannel = message.guild.channels.cache.get(player.voiceChannelId);
     if (!voiceChannel || !everyoneCanSee(voiceChannel, message.channel)) return;
-    const text = formatMessage(message, dictionaryMap(settings));
+    const text = formatMessage(message, dictionaryMap(settings), { anonymous: !settings.names });
     if (!text) return;
     const name = settings.names ? `${message.author.username} nói: ` : '';
     await enqueueSpeech(client, message.guild, {

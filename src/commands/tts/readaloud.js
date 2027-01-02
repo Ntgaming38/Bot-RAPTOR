@@ -33,7 +33,7 @@ module.exports = {
     if (senderSettings.privacyStop) {
       return interaction.reply({ embeds: [errorEmbed('Người gửi tin này đã tắt đọc tin của họ (riêng tư).')], flags: MessageFlags.Ephemeral });
     }
-    const text = formatMessage(target, dictionaryMap(settings), { maxWords: 40 });
+    const text = formatMessage(target, dictionaryMap(settings), { maxWords: 40, anonymous: !settings.names });
     if (!text) {
       return interaction.reply({ embeds: [errorEmbed('Tin này không đọc được (trống, là lệnh, hoặc dài quá 40 từ).')], flags: MessageFlags.Ephemeral });
     }
