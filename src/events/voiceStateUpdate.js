@@ -19,5 +19,21 @@ module.exports = {
     } catch (e) {
       console.warn('[tempVoice]', e?.message);
     }
+    // TTS: báo người vào/rời phòng và bắt đầu chia sẻ màn hình
+    try {
+      await require('../tts/service').onVoiceState(client, oldState, newState);
+    } catch (e) {
+      console.warn('[tts voiceState]', e?.message);
+    }
+    // Bot bị ngắt khỏi kênh thoại (bị kick, mất mạng): dọn player TTS
+    try {
+      const botId = client?.user?.id;
+      const leftChannel = oldState.channelId && oldState.channelId !== newState.channelId;
+      if (botId && oldState.member?.id === botId && leftChannel) {
+        await require('../tts/service').onBotDisconnected(client, oldState.guild);
+      }
+    } catch (e) {
+      console.warn('[tts disconnect]', e?.message);
+    }
   },
 };

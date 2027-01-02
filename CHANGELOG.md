@@ -6,6 +6,19 @@ ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
 [Lịch sử đầy đủ đến bản 1.0.64](docs/CHANGELOG-1.0.64.md)
 
+## 1.0.75 — 2027-01-02 · Đọc tin nhắn trong kênh thoại (TTS, kiểu Voxy)
+
+- Bot vào kênh thoại bằng `/join` rồi đọc to tin nhắn trong kênh chat đã gắn, theo thứ tự, bằng giọng Edge TTS miễn phí (không tính credit). Tự đọc tin thường; bỏ qua lệnh (`/` hoặc `!`) và lệnh nhạc (`m!play`…); link đọc thành “link YouTube/TikTok/Facebook/Spotify/SoundCloud/Instagram” hoặc “đường dẫn”, GIF đọc thành “ảnh động”, tin chỉ có ảnh/video/nhãn dán thì báo ngắn. Không đọc thread; chỉ đọc kênh mà mọi người trong phòng đều xem được.
+- Đọc ngay bằng `/tts` (tối đa 40 từ), hoặc chuột phải vào một tin nhắn rồi chọn **Đọc to** (tối đa 40 từ, dùng giọng riêng của người gửi, báo tên người gửi nếu bật đọc tên). `/skip` bỏ qua câu TTS đang đọc trước rồi mới bỏ qua nhạc. Xóa câu đang chờ bằng `/tts-settings clear`.
+- Giọng: `/voices` xem/đổi giọng của bot (Hoài My, Nam Minh, Aria, Guy, Jenny, Sonia — tiếng Việt/Anh), `/myvoice` đặt giọng riêng của bạn (“Theo giọng của bot” để về giọng chung). `/speed` đổi tốc độ phiên hiện tại 0.5x–2.0x (về 1.0x mỗi lần `/join`); hàng chờ dài tự đọc nhanh hơn một chút; câu chờ quá 60 giây tự bỏ.
+- Từ điển phát âm (`/tts-settings dictionary add/remove/list/role`, tối đa 300 từ, khớp nguyên từ, không phân biệt hoa thường; teencode `ko/dc/mn…` có sẵn; để trống “đọc thành” là bỏ qua từ đó). Mặc định chỉ Quản lý server sửa được; `/tts-settings dictionary role` cho thêm một role.
+- Cài đặt (`/tts-settings config`): đọc tên người gửi, báo người vào/rời phòng, báo chia sẻ màn hình, cho chọn giọng riêng — mặc định đều BẬT. `/tts-settings set channel` đổi kênh được đọc; `/tts-settings set roles` chỉ đọc tin của một role; `/tts-settings channel` xem kênh đang gắn. `/leave` cho bot rời phòng (phòng còn người khác thì cần vào cùng phòng hoặc quyền Di chuyển thành viên).
+- Thống kê miễn phí, không giới hạn: `/tts-settings quota` (ký tự hôm nay), `/tts-settings usage` (tháng này, top người dùng/giọng), `/tts-settings dashboard` (hôm nay/7 ngày/tháng, theo người). Không có mua credit, nạp tiền hay giới thiệu (RAPTOR là bot riêng, Edge TTS miễn phí). Góp ý (`/tts-settings feedback`, tối đa 3/ngày) ghi vào log của bot. Riêng tư (`/tts-settings privacy status/stop/resume/delete`): tắt đọc tin của bạn hoặc xóa hết dữ liệu TTS của bạn.
+- Khi nhạc đang phát, TTS tạm dừng nhạc, mượn kết nối thoại để nói, đọc xong 2 giây thì trả nhạc lại và tiếp tục phát. `/leave` của TTS ngắt cả nhạc nếu bot rời phòng.
+- Kỹ thuật: client Edge TTS viết tay bằng WebSocket có sẵn của Node (không thêm dependency; gỡ `edge-tts` vì gói này không dùng được trên Node — entry point là TypeScript). Token Sec-MS-GEC v2 tạo mới mỗi lần tổng hợp theo thuật toán công khai của thư viện edge-tts. Trình phát dùng `discord-voip` (thư viện voice của discord-player v7). Cài đặt và thống kê lưu trong MongoDB (TtsGuild/TtsUser/TtsUsage); chưa có Mongo thì dùng mặc định trong bộ nhớ.
+- Giới hạn 100 lệnh của Discord: bot đã có 92 lệnh nên TTS gộp các lệnh cài đặt/thống kê vào một lệnh hub `/tts-settings` (subcommand), tổng cộng thêm 7 lệnh slash + 1 menu “Đọc to” = 100 lệnh đúng giới hạn. Bài kiểm tra panel được cập nhật để bỏ qua kiểm tra độ dài mô tả với lệnh menu (lệnh menu của Discord không có mô tả).
+- Kiểm chứng bằng `npm test` và tổng hợp thử giọng Hoài My/Nam Minh thành MP3 thật (ffprobe đọc đúng 24kHz/48kbps). Cần kiểm tra tay sau khi deploy: `/join` rồi gửi tin để nghe đọc, đổi giọng từng server, từ điển, đọc khi nhạc đang phát, và menu “Đọc to”.
+
 ## 1.0.74 — 2026-12-27 · Tách ARK khỏi RAPTOR
 
 - Chuyển bảng A1, lệnh, Dashboard, phân quyền và ghép nối ARK ASA Manager sang [mã nguồn bot riêng](https://github.com/Ntgaming38/Bot-RAPTOR/tree/ark-standalone). RAPTOR không còn chạy đồng hồ ARK, nhận dữ liệu hay gửi lệnh đến game.

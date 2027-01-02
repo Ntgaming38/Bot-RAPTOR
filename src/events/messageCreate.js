@@ -4,7 +4,7 @@ const { addXp } = require('../utils/levels');
 
 module.exports = {
   name: Events.MessageCreate,
-  async execute(message) {
+  async execute(message, client) {
     if (message.author.bot || !message.guild) return;
 
     require('../casino/service').service.onChat(message);
@@ -41,6 +41,12 @@ module.exports = {
           return;
         }
       }
+    } catch {}
+
+    // 1b2) TTS: đọc tin nhắn thường trong kênh đã gắn với /join (sau khi qua
+    // AutoMod/lọc lừa đảo để tin vi phạm không bị đọc thành tiếng).
+    try {
+      await require('../tts/service').onMessage(client, message);
     } catch {}
 
     // 1c) Custom Commands: tin nhắn "!tên" khớp lệnh tự tạo của server thì bot trả lời sẵn

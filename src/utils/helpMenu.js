@@ -11,6 +11,7 @@ const radio = require('../music/radio');
 
 const categories = [
   ['music', '🎧', 'Nhạc', 'Phát nhạc, hàng chờ, hiệu ứng và radio', 0x24d9bf],
+  ['tts', '🔊', 'Đọc tin nhắn (TTS)', 'Bot đọc tin nhắn trong kênh thoại, kiểu Voxy', 0x2fd4a8],
   ['library', '🎶', 'Thư viện nhạc', 'Bài ghim, nhạc chung, giao diện và cài đặt', 0xff92b6],
   ['fun', '🎲', 'Trò chơi & cộng đồng', 'Liêng, Tài Xỉu, gacha, nhiệm vụ và tương tác', 0xffb454],
   ['wallet', '💰', 'Ví của tôi', 'Số dư, chuyển tiền, điểm danh và cửa hàng', 0xffca64],
@@ -149,10 +150,11 @@ const examples = new Map([
 ]);
 function instructions(path, entry) {
   const fields = (entry.options || []).filter(o => o.type > 2);
-  const lines = ['**/' + path + '** · ' + entry.description];
+  const isMenu = entry.type === 3; // menu chuột phải (vd: Đọc to) không có mô tả kiểu lệnh slash
+  const lines = [isMenu ? '**/' + path + '** · menu chuột phải (không phải lệnh slash)' : '**/' + path + '** · ' + (entry.description || '')];
   for (const opt of fields) lines.push('• `' + opt.name + '`' + (opt.required ? '' : ' (tùy chọn)') + ' — ' + opt.description);
   if (examples.has(path)) lines.push('Ví dụ  `' + examples.get(path) + '`');
-  else if (!fields.length) lines.push('Gõ `/' + path + '` trong Discord.');
+  else if (!fields.length) lines.push(isMenu ? 'Chuột phải vào một tin nhắn rồi chọn “' + path + '”.' : 'Gõ `/' + path + '` trong Discord.');
   return lines.join('\n');
 }
 
@@ -197,8 +199,12 @@ function addDirectory(container, i, client, section, group, selected, sub, unit)
   const cmd = active && cmds.find(c => c.data.name === selected);
   if (active && !cmd) display(cmds.map(c => '`/' + c.data.name + '`').join(' '));
   const path = active ? [key] : [];
-  const items = cmds.map(({ data }) => ({ label: '/' + data.name, description: localize(data.description).slice(0, 100),
-    value: data.name, default: cmd?.data.name === data.name }));
+  const items = cmds.map(({ data }) => {
+    const desc = localize(data.description || '').slice(0, 100);
+    const item = { label: '/' + data.name, value: data.name, default: cmd?.data.name === data.name };
+    if (desc) item.description = desc; // mô tả rỗng không hợp lệ trong select menu
+    return item;
+  });
   if (wallet) {
     items.unshift({ label: 'Làm mới số dư', value: 'home', emoji: '🔄' });
   }

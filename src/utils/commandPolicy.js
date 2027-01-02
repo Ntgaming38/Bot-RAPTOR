@@ -4,6 +4,7 @@ const settings = require('./guildSettings');
 const groups = {
   music: 'Nhạc', ai: 'AI Chat', fun: 'Giải trí và kinh tế', level: 'Lệnh cấp độ',
   ticket: 'Lệnh ticket', giveaway: 'Lệnh giveaway', moderation: 'Lệnh quản trị',
+  tts: 'Đọc tin nhắn (TTS)',
 };
 function groupOf(cmd) {
   if (cmd.data.name === 'ai') return 'ai';

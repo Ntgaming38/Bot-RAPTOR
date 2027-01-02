@@ -1,11 +1,11 @@
 {
   "name": "discord-bot-24-7",
-  "version": "1.0.74",
+  "version": "1.0.75",
   "description": "Bot Discord chạy 24/24 - dễ mở rộng thêm chức năng",
   "main": "src/index.js",
   "type": "commonjs",
   "scripts": {
-    "test": "node --test test/ai.test.js test/aiVps.test.js test/retireAiCache.test.js test/music.test.js test/panel.test.js test/upgrades.test.js test/dashboardMusic.test.js test/dashboardUi.test.js test/guildAvatar.test.js test/studio.test.js test/casino.test.js test/transfers.test.js test/funnel.test.js test/levelAccess.test.js test/autoUpdate.test.js test/operations.test.js test/lieng.test.js test/retireIntegration.test.js",
+    "test": "node --test test/ai.test.js test/aiVps.test.js test/retireAiCache.test.js test/music.test.js test/panel.test.js test/upgrades.test.js test/dashboardMusic.test.js test/dashboardUi.test.js test/guildAvatar.test.js test/studio.test.js test/casino.test.js test/transfers.test.js test/funnel.test.js test/levelAccess.test.js test/autoUpdate.test.js test/operations.test.js test/lieng.test.js test/retireIntegration.test.js test/tts.test.js",
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
     "deploy": "node src/deploy-commands.js",
@@ -26,6 +26,7 @@
     "@snazzah/davey": "^0.1.12",
     "discord-player": "^7.2.0",
     "discord-player-youtubei": "^3.1.4",
+    "discord-voip": "^7.2.0",
     "discord.js": "^14.16.3",
     "dotenv": "^16.4.5",
     "express": "^4.19.2",
@@ -34,8 +35,8 @@
     "libsodium-wrappers": "^0.8.4",
     "mongoose": "^8.24.4",
     "opusscript": "^0.1.1",
-    "youtube-dl-exec": "^3.1.20",
-    "simple-ytdl-core": "^1.2.2"
+    "simple-ytdl-core": "^1.2.2",
+    "youtube-dl-exec": "^3.1.20"
   },
   "engines": {
     "node": ">=18.0.0"

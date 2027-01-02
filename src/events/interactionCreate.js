@@ -80,6 +80,23 @@ module.exports = {
       return;
     }
 
+    // 1b) Menu chuột phải (context menu) — ví dụ "Đọc to" của TTS
+    if (interaction.isMessageContextMenuCommand() || interaction.isUserContextMenuCommand()) {
+      const cmd = client.commands.get(interaction.commandName);
+      if (!cmd) return;
+      try {
+        if (!(await allowed(interaction, client, interaction.commandName))) return;
+        await run(() => cmd.execute(interaction, client));
+      } catch (err) {
+        report(client, 'command', interaction.guildId, interaction.commandName);
+        console.error(`[Lỗi menu ${interaction.commandName}]`, err);
+        const payload = { embeds: [errorEmbed('Có lỗi khi chạy lệnh này.')], ephemeral: true };
+        if (interaction.replied || interaction.deferred) await interaction.followUp(payload).catch(() => {});
+        else await interaction.reply(payload).catch(() => {});
+      }
+      return;
+    }
+
     // 2) Chọn loại ticket (select menu) + priority ticket + select-menu role + menu trợ giúp /help + bảng chọn bài nhạc
     if (interaction.isStringSelectMenu() && (interaction.customId === 'ticket-select' || interaction.customId === 'ticket-priority' || interaction.customId.startsWith('help:') || interaction.customId.startsWith('musicpick:'))) {
       try {

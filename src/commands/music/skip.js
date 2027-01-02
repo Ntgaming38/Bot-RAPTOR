@@ -22,6 +22,13 @@ module.exports = {
       if (!await require('../../utils/commandPolicy').allowed(interaction, client, 'voteskip')) return;
       return require('./voteskip').execute(interaction, client);
     }
+    // TTS đang đọc thì /skip bỏ qua câu TTS trước (rồi mới tới nhạc).
+    const ttsPlayer = require('../../tts/service').players.get(interaction.guildId);
+    if (ttsPlayer?.isSpeaking) {
+      if (ttsPlayer.skipCurrent()) {
+        return interaction.reply({ embeds: [successEmbed('⏭️ Đã bỏ qua câu TTS đang đọc.')] });
+      }
+    }
     const queue = getQueue(interaction, client);
     if (!queue || !(queue.currentTrack || queue.current)) {
       return interaction.reply({ embeds: [errorEmbed('Không có gì đang phát.')], flags: MessageFlags.Ephemeral });

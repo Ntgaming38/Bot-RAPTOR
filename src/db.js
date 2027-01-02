@@ -506,4 +506,45 @@ const socialProfileSchema = new mongoose.Schema({
 socialProfileSchema.index({ guildId: 1, userId: 1 }, { unique: true });
 const SocialProfile = mongoose.models.SocialProfile || mongoose.model('SocialProfile', socialProfileSchema);
 
-module.exports = { mongoose, connectDB, isMongo, storageMode, Level, Giveaway, Ticket, TicketRating, WelcomeSettings, LeaderboardSettings, GuildSettings, AnnounceSettings, StatsSettings, RolePanel, GoodbyeSettings, LogSettings, Warn, RoleBoard, TicketCounter, ClosedTicket, TicketBlacklist, TempRole, ActivityEvent, Reminder, MusicQueue, MusicLibrary, MusicHistory, InviteStat, QuestProgress, Playlist, FeedState, TempChannel, SocialProfile, CustomCommand, RenameKey, RenameGrant };
+// === TTS (đọc tin nhắn trong kênh thoại, kiểu Voxy) — 1.0.75 ===
+// Cài đặt theo server: kênh chat được đọc, giọng bot, tốc độ phiên, các
+// công tắc (đọc tên người nói / báo vào-rời / báo chia sẻ màn hình / cho
+// chọn giọng riêng), role được đọc, role được sửa từ điển, từ điển phát âm.
+const ttsGuildSchema = new mongoose.Schema({
+  guildId: { type: String, required: true, unique: true },
+  channelId: { type: String, default: null },
+  voice: { type: String, default: 'vi-VN-HoaiMyNeural' },
+  names: { type: Boolean, default: true },
+  joins: { type: Boolean, default: true },
+  screenshare: { type: Boolean, default: true },
+  myvoiceAllowed: { type: Boolean, default: true },
+  allowedRoleId: { type: String, default: null },
+  dictRoleId: { type: String, default: null },
+  dictionary: { type: [{ term: String, say: String }], default: undefined },
+}, { timestamps: false });
+const TtsGuild = mongoose.models.TtsGuild || mongoose.model('TtsGuild', ttsGuildSchema);
+
+// Cài đặt theo người dùng, dùng chung mọi server: giọng riêng, dừng lưu tin
+// (privacy), đếm góp ý trong ngày (giới hạn 3/ngày/người).
+const ttsUserSchema = new mongoose.Schema({
+  userId: { type: String, required: true, unique: true },
+  voice: { type: String, default: null },
+  privacyStop: { type: Boolean, default: false },
+  feedbackDay: { type: String, default: null },
+  feedbackCount: { type: Number, default: 0 },
+}, { timestamps: false });
+const TtsUser = mongoose.models.TtsUser || mongoose.model('TtsUser', ttsUserSchema);
+
+// Thống kê dùng TTS: một dòng cho mỗi (server, người, giọng, ngày) để
+// /usage và /dashboard cộng dồn theo ngày/tháng/người/giọng.
+const ttsUsageSchema = new mongoose.Schema({
+  guildId: { type: String, required: true, index: true },
+  userId: { type: String, required: true },
+  voice: { type: String, required: true },
+  date: { type: String, required: true },
+  chars: { type: Number, default: 0 },
+}, { timestamps: false });
+ttsUsageSchema.index({ guildId: 1, userId: 1, voice: 1, date: 1 }, { unique: true });
+const TtsUsage = mongoose.models.TtsUsage || mongoose.model('TtsUsage', ttsUsageSchema);
+
+module.exports = { mongoose, connectDB, isMongo, storageMode, Level, Giveaway, Ticket, TicketRating, WelcomeSettings, LeaderboardSettings, GuildSettings, AnnounceSettings, StatsSettings, RolePanel, GoodbyeSettings, LogSettings, Warn, RoleBoard, TicketCounter, ClosedTicket, TicketBlacklist, TempRole, ActivityEvent, Reminder, MusicQueue, MusicLibrary, MusicHistory, InviteStat, QuestProgress, Playlist, FeedState, TempChannel, SocialProfile, CustomCommand, RenameKey, RenameGrant, TtsGuild, TtsUser, TtsUsage };

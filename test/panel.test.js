@@ -109,7 +109,8 @@ test('C3 lists every registered command once and renders every instruction withi
   }
   assert.deepEqual(shown.sort(), [...commands.keys()].sort());
   assert.ok(commands.size <= 100);
-  for (const cmd of commands.values()) assert.ok(cmd.data.toJSON().description.length <= 100);
+  // Lệnh menu chuột phải của Discord không có mô tả (không cho phép đặt) nên bỏ qua kiểm tra này.
+  for (const cmd of commands.values()) { const d = cmd.data.toJSON().description; if (d !== undefined) assert.ok(d.length <= 100); }
 });
 
 test('C3 sends one private response with three separate banners, or text headings when uploads are unavailable', async () => {
@@ -801,7 +802,7 @@ test('C3 routes every category and shortcut to just one panel and hides empty gr
   i.memberPermissions = { has: () => true };
   const home = menu.render(i, client);
   const options = n => controls(home,n)[0].options.map(o => o.value);
-  assert.deepEqual(options(0), ['level','utility','ticket','giveaway','moderation','ai','system']);
+  assert.deepEqual(options(0), ['tts','level','utility','ticket','giveaway','moderation','ai','system']);
   assert.deepEqual(options(1), ['music','library','fun']);
   assert.deepEqual(options(2), ['home','chuyencoin','coin','diemdanh','shop','tangcoin']);
   assert.doesNotMatch(contents(home,0), /giải trí|trò chơi|nhạc|ví của tôi/i);
