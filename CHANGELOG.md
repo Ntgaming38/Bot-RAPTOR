@@ -6,6 +6,10 @@ ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
 [Lịch sử đầy đủ đến bản 1.0.64](docs/CHANGELOG-1.0.64.md)
 
+## 1.0.76 — 2027-01-02 · /myvoice đổi được giọng của người khác
+
+- Quản lý server đổi được giọng đọc của một người cụ thể sang giọng khác: `/myvoice voice:<giọng> user:<@người>` (cần quyền Quản lý server). Không kèm `user` thì vẫn đổi giọng của chính mình như cũ. Chọn "Theo giọng của bot" để đưa người đó về giọng chung của server. Không thêm lệnh mới nên tổng vẫn đúng 100 lệnh (giới hạn Discord).
+
 ## 1.0.75 — 2027-01-02 · Đọc tin nhắn trong kênh thoại (TTS, kiểu Voxy)
 
 - Bot vào kênh thoại bằng `/join` rồi đọc to tin nhắn trong kênh chat đã gắn, theo thứ tự, bằng giọng Edge TTS miễn phí (không tính credit). Tự đọc tin thường; bỏ qua lệnh (`/` hoặc `!`) và lệnh nhạc (`m!play`…); link đọc thành “link YouTube/TikTok/Facebook/Spotify/SoundCloud/Instagram” hoặc “đường dẫn”, GIF đọc thành “ảnh động”, tin chỉ có ảnh/video/nhãn dán thì báo ngắn. Không đọc thread; chỉ đọc kênh mà mọi người trong phòng đều xem được.

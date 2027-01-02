@@ -237,3 +237,15 @@ test('tts commands: /tts-settings có đủ nhóm con', async () => {
   const set = json.options.find((o) => o.name === 'set');
   assert.deepEqual(set.options.map((o) => o.name).sort(), ['channel', 'roles']);
 });
+
+test('tts commands: /myvoice có tùy chọn user để quản lý đổi giọng người khác', async () => {
+  const cmds = await loadCommands();
+  const myvoice = cmds.find((c) => c.data.name === 'myvoice');
+  const json = myvoice.data.toJSON();
+  const userOpt = (json.options || []).find((o) => o.name === 'user');
+  assert.ok(userOpt, '/myvoice thiếu tùy chọn user');
+  assert.equal(userOpt.type, 6, 'tùy chọn user của /myvoice phải là kiểu User');
+  assert.equal(userOpt.required, false, 'tùy chọn user của /myvoice phải không bắt buộc');
+  // Vẫn đủ 7 lệnh slash + 1 menu, tổng 100 — thêm tùy chọn không thêm lệnh.
+  assert.equal(cmds.length, 100);
+});
