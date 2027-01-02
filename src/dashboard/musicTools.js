@@ -38,9 +38,11 @@ async function stats(ctx, body) {
   if (month && !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new UserError('Tháng phải có dạng YYYY-MM.');
   if (month) check(ctx.st,'wrapped');
   const disabled = new Set(ctx.st.disabledCommands || []);
-  const showUsers = month || !disabled.has('musicrank');
+  // Bảng xếp hạng (người nghe) luôn hiện trên dashboard — lệnh /musicrank
+  // đã bỏ nên không còn gắn với lệnh nào nữa.
+  const showUsers = true;
   const showSongs = month || !disabled.has('musicstats');
-  if (!month) check(ctx.st,showUsers ? 'musicrank' : showSongs ? 'musicstats' : 'wrapped');
+  if (!month) check(ctx.st, showSongs ? 'musicstats' : 'wrapped');
   const all = await collection.stats(ctx.gid);
   const s = month ? all.months?.[month] : showUsers || showSongs ? all : null;
   const users = Object.entries(showUsers && s?.listeners || {}).filter(([,ms]) => ms > 0).sort((a,b) => b[1]-a[1]);
@@ -94,7 +96,7 @@ async function audio(ctx, action, body) {
       if (!room.ballot(q,ctx.uid).joined) throw new UserError('Bạn phải đang nghe trong phòng.',403);
       return { message:(await room.vote(q,ctx.uid)).replaceAll('**','') };
     case 'seek': {
-      const ms = require('../commands/music/seek').parseTime(input(body.time,12));
+      const ms = require('../music/helpers').parseTime(input(body.time,12));
       if (!Number.isFinite(ms) || !q.node.totalDuration || ms >= q.node.totalDuration || q.node.isPaused()) {
         throw new UserError('Hãy tiếp tục phát và chọn thời điểm trước khi hết bài.');
       }

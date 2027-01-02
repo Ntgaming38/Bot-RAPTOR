@@ -243,7 +243,7 @@ test('dashboard settings reject unknown themes, cross-server roles and invalid l
 test('loads all expected new commands and serializes the live board with real attachments', async t => {
   const cmds = await require('../src/deploy-commands').loadCommands();
   const commands = new Map(cmds.map(c => [c.data.name, c]));
-  for (const name of ['musicboard','theme','previous','musicsettings','sleep','voteskip','shared','pin','musicrank','wrapped','aidj']) {
+  for (const name of ['musicboard','theme','previous','musicsettings','sleep','voteskip','shared','pin','wrapped','aidj']) {
     assert.equal(commands.get(name).data.toJSON().name,name);
   }
   const st = { musicTheme:'rain' };

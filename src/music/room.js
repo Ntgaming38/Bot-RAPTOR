@@ -1,7 +1,7 @@
 const { PermissionFlagsBits: P } = require('discord.js');
 const settings = require('../utils/guildSettings');
 const ballots = new WeakMap(), timers = new WeakMap();
-const controls = new Set(['previous','pause','resume','disconnect','seek','volume','clearqueue','shuffle','remove','radio','autoplay','loop','equalizer','sleep']);
+const controls = new Set(['previous','pause','resume','disconnect','volume','clearqueue','shuffle','remove','radio','autoplay','loop','equalizer','sleep']);
 function privileged(i, st) {
   return Boolean(i.memberPermissions?.has(P.ManageGuild) ||
     (st?.musicDjRoleId && i.member?.roles?.cache?.has(st.musicDjRoleId)));

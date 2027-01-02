@@ -224,8 +224,8 @@ test('tts commands: đủ 7 lệnh slash + 1 menu, tổng đúng 100 (giới h�
   assert.ok(byName.has('Đọc to'), 'thiếu menu Đọc to');
   assert.equal(byName.get('Đọc to').group, 'tts');
   assert.equal(byName.get('Đọc to').data.toJSON().type, 3, 'Đọc to phải là menu tin nhắn');
-  // Tổng số lệnh đúng giới hạn 100 của Discord (panel test bắt <= 100).
-  assert.equal(cmds.length, 100);
+  // Tổng số lệnh: 97 sau khi bỏ /musicrank, /seek, /remind (giới hạn 100 của Discord, panel test bắt <= 100).
+  assert.equal(cmds.length, 97);
   // Lệnh chat nào cũng có mô tả <= 100 ký tự (menu không có mô tả).
   for (const c of cmds) {
     const d = c.data.toJSON().description;
@@ -257,8 +257,8 @@ test('tts commands: /myvoice có tùy chọn user để quản lý đổi giọn
   assert.ok(userOpt, '/myvoice thiếu tùy chọn user');
   assert.equal(userOpt.type, 6, 'tùy chọn user của /myvoice phải là kiểu User');
   assert.equal(userOpt.required, false, 'tùy chọn user của /myvoice phải không bắt buộc');
-  // Vẫn đủ 7 lệnh slash + 1 menu, tổng 100 — thêm tùy chọn không thêm lệnh.
-  assert.equal(cmds.length, 100);
+  // Vẫn đủ 7 lệnh slash + 1 menu, tổng 97 sau khi bỏ 3 lệnh (musicrank/seek/remind) — thêm tùy chọn không thêm lệnh.
+  assert.equal(cmds.length, 97);
 });
 
 test('tts commands: /myvoice không kèm giọng thì hiện danh sách giọng có sẵn', async () => {

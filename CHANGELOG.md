@@ -6,6 +6,13 @@ ngày, tình huống gây lỗi, cách sửa, cách kiểm chứng.
 
 [Lịch sử đầy đủ đến bản 1.0.64](docs/CHANGELOG-1.0.64.md)
 
+## 1.0.80 — 2027-01-02 · Bỏ 3 lệnh: /musicrank, /seek, /remind (100 → 97 lệnh)
+
+- Xóa 3 lệnh slash theo yêu cầu: `/musicrank` (hạng nghe nhạc), `/seek` (tua nhạc), `/remind` (hẹn nhắc việc). Tổng lệnh 100 → 97, còn 3 chỗ trống dưới giới hạn Discord.
+- Dọn rác đi kèm: nút/mục "Tua nhạc" và "Huy hiệu và xếp hạng" khỏi bảng nhạc (board) và panel (`direct`/`inputs`), ví dụ `/seek` khỏi /help, 'seek' khỏi danh sách điều khiển DJ của phòng nhạc.
+- Giữ lại những gì không phải lệnh slash: **/wrapped vẫn chạy** (dùng chung logic hạng trong `src/music/rank.js`); **tua nhạc trên dashboard web vẫn chạy** (nút tua + thanh trượt) — hàm `parseTime` chuyển từ lệnh /seek sang `src/music/helpers.js` dùng chung; **nhắc việc đã hẹn vẫn nhắc** (bộ quét `reminders.js` chạy khi bot khởi động, model Reminder giữ nguyên) — chỉ không tạo nhắc mới bằng lệnh được nữa. Bảng xếp hạng trên dashboard web vẫn hiện (không còn gắn với lệnh /musicrank).
+- Kiểm chứng: test toàn bộ (xem dưới); rà soát bằng grep không còn chỗ nào gọi 3 lệnh đã bỏ.
+
 ## 1.0.78 — 2027-01-02 · Ẩn danh thật sự khi tắt đọc tên (names:false)
 
 - Chức năng tắt tên vốn đã có từ 1.0.75 (`/tts-settings config names:false` — tin chat, /tts, "Đọc to" đều không đọc "X nói:" nữa), nhưng tin chỉ có ảnh/video/GIF/nhãn dán vẫn đọc tên ("X đã gửi một ảnh") vì `formatMessage` tự gắn tên người gửi. Bản này sửa: `formatMessage` nhận thêm `anonymous` (khi `names:false`), tin chỉ có ảnh/sticker thì đọc "Ai đó đã gửi một ảnh" thay vì tên thật. Áp dụng cả cho đọc tự động lẫn "Đọc to".

@@ -117,4 +117,13 @@ function isYoutubeExtractorDead(player) {
   }
 }
 
-module.exports = { requireVoice, requireSameVoice, getQueue, currentOf, upcomingOf, trackTitle, friendlyPlayError, playerOf, isYoutubeExtractorDead };
+// Chuyển "01:25" / "85" / "1:05:11" thành mili-giây; sai định dạng -> NaN.
+// (Trước đây nằm trong lệnh /seek; lệnh đã bỏ nhưng bảng nhạc web vẫn dùng
+// để tua — nên giữ ở đây làm hàm dùng chung.)
+function parseTime(value) {
+  const str = String(value).trim();
+  if (!/^\d{1,6}(?::[0-5]\d){0,2}$/.test(str)) return NaN;
+  return str.split(':').reduce((sec, n) => sec * 60 + Number(n), 0) * 1000;
+}
+
+module.exports = { requireVoice, requireSameVoice, getQueue, currentOf, upcomingOf, trackTitle, friendlyPlayError, playerOf, isYoutubeExtractorDead, parseTime };

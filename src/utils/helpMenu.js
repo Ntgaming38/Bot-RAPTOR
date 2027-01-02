@@ -146,7 +146,6 @@ const examples = new Map([
   ['play', '/play song:Nơi này có anh'],
   ['chuyencoin', '/chuyencoin nguoi_nhan:@Minh so_coin:500'],
   ['volume', '/volume volume:50'],
-  ['seek', '/seek time:01:25'],
 ]);
 function instructions(path, entry) {
   const fields = (entry.options || []).filter(o => o.type > 2);

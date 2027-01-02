@@ -6,7 +6,7 @@ const flags = MessageFlags.Ephemeral;
 
 // Chỉ chuyển tiếp các thao tác đã khai báo. Lệnh quản trị có tham số đối
 // tượng/kênh/role dùng liên kết slash để Discord tự kiểm tra và nhập liệu.
-const direct = new Set(['taixiu', 'lieng', 'coin', 'diemdanh', 'musicrank', 'wrapped', 'voteskip', 'previous', 'pause', 'resume', 'queue', 'skip', 'shuffle', 'history', 'lyrics', 'nowplaying',
+const direct = new Set(['taixiu', 'lieng', 'coin', 'diemdanh', 'wrapped', 'voteskip', 'previous', 'pause', 'resume', 'queue', 'skip', 'shuffle', 'history', 'lyrics', 'nowplaying',
   'musiccheck', 'musicstats', 'botstatus', 'errorlog', 'diagnose', 'changelog', 'join',
   'rank', 'roll', 'quests', 'colors', 'uptime', 'ping', 'botinfo', 'serverinfo', 'userinfo', 'avatar']);
 const confirm = new Set(['disconnect', 'clearqueue']);
@@ -20,7 +20,6 @@ const inputs = new Map([
   ['sleep', ['minutes', 'Hẹn giờ ngủ', 'Nhập 1–720 phút, 0 để hủy', 3]],
   ['play', ['song', 'Phát nhạc', 'Tên bài hoặc liên kết YouTube, SoundCloud', 500]],
   ['volume', ['volume', 'Âm lượng', 'Nhập số từ 0 đến ' + config.maxVolume, 4]],
-  ['seek', ['time', 'Tua nhạc', 'Ví dụ 01:25 hoặc 85 giây (nhập 85)', 12]],
   ['remove', ['position', 'Bỏ bài trong hàng chờ', 'Số thứ tự bài trong /queue', 5]],
   ['playlist:save', ['name', 'Lưu playlist', 'Tên playlist', 40]],
   ['playlist:play', ['name', 'Phát playlist', 'Tên playlist', 40]],

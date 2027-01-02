@@ -22,20 +22,20 @@ function controls(q, owner = 'board', theme) {
   const btn = (name, label, icon, disabled = off, style) => button(owner, 'deck:' + name, label, icon, style, disabled);
   const notes = {
     panel: 'Mở các nhóm lệnh trong bảng riêng.', commands: 'Chọn lệnh phát nhạc, hàng chờ hoặc hiệu ứng.',
-    library: 'Đổi giao diện, quản lý bảng, DJ và các tiện ích nhạc.', seek: 'Nhập vị trí muốn nghe trong bài đang phát.',
+    library: 'Đổi giao diện, quản lý bảng, DJ và các tiện ích nhạc.',
     volume: 'Chọn mức âm lượng theo phần trăm.', 'favorite:list': 'Chọn phát lại bài bạn đã lưu riêng.',
     history: 'Xem và phát lại bài đã nghe.', remove: 'Xóa một bài theo vị trí trong hàng chờ.',
     clearqueue: 'Giữ bài đang phát và xóa toàn bộ bài chờ.', aidj: 'Chọn tâm trạng để nhận gợi ý rồi chọn bài.',
     shared: 'Góp bài, phát cả danh sách hoặc gỡ bài của bạn.', pin: 'Ghim bài hiện tại hoặc nghe lại bài đã ghim.',
-    musicrank: 'Xem hạng và huy hiệu theo tổng thời gian nghe.', wrapped: 'Xem bài nổi bật và thời gian nghe tháng này.',
+    wrapped: 'Xem bài nổi bật và thời gian nghe tháng này.',
     voteskip: 'Cần hơn nửa số người trong phòng đồng ý.', sleep: 'Đặt 1–720 phút để rời voice, nhập 0 để hủy.',
     autoplay: 'Bật hoặc tắt phát bài liên quan khi hết hàng chờ.', musicstats: 'Xem lượt phát và bài phổ biến.',
     musiccheck: 'Kiểm tra nguồn nhạc, công cụ âm thanh và quyền voice.',
   };
   const more = [
-    ['panel','Trang chủ RAPTOR'], ['commands','Tất cả lệnh nhạc'], ['library','Thư viện và cài đặt'], ['seek','Tua nhạc'], ['volume','Chọn âm lượng'],
+    ['panel','Trang chủ RAPTOR'], ['commands','Tất cả lệnh nhạc'], ['library','Thư viện và cài đặt'], ['volume','Chọn âm lượng'],
     ['favorite:list','Mở yêu thích'], ['history','Lịch sử'], ['remove','Bỏ bài chờ'], ['clearqueue','Xóa hàng chờ'],
-    ['aidj','AI DJ theo tâm trạng'], ['shared','Playlist chung'], ['pin','Bài ghim'], ['musicrank','Huy hiệu và xếp hạng'], ['wrapped','Tổng kết tháng'],
+    ['aidj','AI DJ theo tâm trạng'], ['shared','Playlist chung'], ['pin','Bài ghim'], ['wrapped','Tổng kết tháng'],
     ['voteskip','Bỏ phiếu qua bài'], ['sleep','Hẹn giờ ngủ'], ['autoplay','Tự phát'], ['musicstats','Thống kê'], ['musiccheck','Kiểm tra nhạc'],
   ];
   const find = btn('play','Tìm bài','🔎',false,ButtonStyle.Success);
@@ -54,7 +54,6 @@ function controls(q, owner = 'board', theme) {
       ['loop','Lặp bài','Chọn lặp một bài, hàng chờ hoặc tắt lặp.'],
       ['shuffle','Trộn bài','Đảo thứ tự các bài đang chờ.'],
       ['previous','Bài trước','Phát lại bài vừa nghe trước bài này.'],
-      ['seek','Tua nhạc',notes.seek],
       ['lyrics','Lời bài hát','Đọc lời đồng bộ theo bài đang nghe nếu có.'],
       ['equalizer','Hiệu ứng EQ','Đổi hiệu ứng âm thanh hoặc trở về âm gốc.'],
       ['favorite:add','Lưu vào yêu thích','Lưu bài đang phát vào tủ nhạc riêng.'],
@@ -66,7 +65,7 @@ function controls(q, owner = 'board', theme) {
       ['playlist','Playlist','Lưu hoặc phát playlist cá nhân của bạn.'],
     ];
     const common = ['favorite:list','history','autoplay','commands','library','panel'];
-    const idle = ['aidj','shared','pin','musicrank','wrapped','musicstats','musiccheck'];
+    const idle = ['aidj','shared','pin','wrapped','musicstats','musiccheck'];
     const labels = new Map(more);
     for (const value of [...common, ...(off ? idle : [])]) options.push([value,labels.get(value),notes[value]]);
     if (q) options.push(['disconnect','Dừng và rời voice','Xác nhận để xóa hàng chờ và ngắt kết nối.']);

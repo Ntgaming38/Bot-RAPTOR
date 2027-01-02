@@ -14,7 +14,7 @@ const actions = require('../src/utils/panelActions');
 const policy = require('../src/utils/commandPolicy');
 const settings = require('../src/utils/guildSettings');
 const { makeStore } = require('../src/music/collection');
-const { parseTime } = require('../src/commands/music/seek');
+const { parseTime } = require('../src/music/helpers');
 const { register, changeStream } = require('../src/music/monitor');
 const radio = require('../src/music/radio');
 const ai = require('../src/utils/aiChat');
@@ -213,17 +213,11 @@ test('maintenance group command changes only the selected guild and can be rever
   assert.equal(await ai.maybeReply({}, st), false);
 });
 
-test('seek rejects time outside duration and malformed positions without skipping', async () => {
+test('parseTime chuyển đổi thời gian tua và từ chối định dạng sai', async () => {
   assert.equal(parseTime('01:05:11'), 3911000);
   assert.equal(parseTime('85'), 85000);
+  assert.equal(parseTime('01:30'), 90000);
   for (const bad of ['1:60', '1:2', '-1', 'NaN', '']) assert.ok(Number.isNaN(parseTime(bad)));
-  const { i, node, client } = fixture();
-  const calls = [];
-  node.seek = ms => { calls.push(ms); return true; };
-  for (const v of ['02:00', '01:30']) {
-    await actions.handle({ ...i, customId: 'rp:123:form:seek', isModalSubmit: () => true, fields: { getTextInputValue: () => v } }, client);
-  }
-  assert.deepEqual(calls, [90000]);
 });
 
 test('Discord EQ handles valid presets live, rejecting invalid, paused and stale requests', async t => {
